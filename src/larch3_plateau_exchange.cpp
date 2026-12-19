@@ -110,7 +110,6 @@ struct cover {
   uint64_t hash{}, next{none}, first{none};
 };
 struct production { row_span parts{}; uint64_t next{none}; };
-struct binding { uint64_t rule{none}; bool visible{}; };
 
 // All slots refer to complete named leaf sets. The hash is an index only.
 // A distinct production is one entire partition of its parent's names.
@@ -171,15 +170,13 @@ struct grammar {
     return true;
   }
 
-  bool add(const graph& g, const buffer<uint64_t>& leaves,
-           buffer<uint64_t>* incidence=nullptr, uint64_t bit=0,
-           buffer<uint64_t>* partitions=nullptr, buffer<binding>* trace=nullptr) noexcept {
-    if (trace) {
-      if (g.edges.size()+1!=g.nodes.size())
-        return invalid(err, "partition replacement requires literal TREEs");
-      const auto size=sets.size()+g.nodes.size();
-      if (!work.take(size) || !trace->resize(size,err)) return false;
-    }
+  bool add(const graph& g, const buffer<uint64_t>& leaves) noexcept {
+    return add(g, leaves, [](uint64_t, uint64_t, uint64_t) { return true; });
+  }
+
+  // The observer receives the input node and interned cover and partition.
+  template<class Observer>
+  bool add(const graph& g, const buffer<uint64_t>& leaves, Observer observe) noexcept {
     buffer<uint64_t> mapped{memory, true}, parts{memory, true}, key{memory, true};
     if (!mapped.resize(g.nodes.size(), err)) return false;
     for (size_t i = 0; i < leaves.size(); ++i) {
@@ -221,97 +218,15 @@ struct grammar {
       ogi::sort(parts.begin(), parts.end(), [](auto a, auto b) { return a < b; });
       uint64_t rule{};
       if (!intern(key, mapped[u]) || !insert(mapped[u], parts, rule)) return false;
-      if (trace) {
-        const auto above=g.edges[g.incoming[parent.incoming_begin]].parent;
-        int cmp{};
-        if (above!=g.root && (!work.take(1+parent.genome.count+g.nodes[above].genome.count) ||
-            !g.genome_storage.compare(parent.genome,g.nodes[above].genome,cmp,err))) return false;
-        (*trace)[mapped[u]]={rule,above==g.root || cmp!=0};
-      }
-      if (partitions) {
-        if (!work.take() || (partitions->size()<rules.size() && !partitions->resize(rules.size(), err)))
-          return false;
-        (*partitions)[rule] |= bit;
-      }
-      if (incidence && key.size()<leaves.size()) {
-        if (incidence->size()<sets.size() && !incidence->resize(sets.size(), err)) return false;
-        (*incidence)[mapped[u]] |= bit;
-      }
+      if (!observe(u, mapped[u], rule)) return false;
     }
     return true;
   }
 };
 
-// A zero-change edge is invisible only for ranking. Compare the exact
-// child covers reached after expanding all neutral descendants. A cover
-// that itself disappeared receives no contracted partition.
-bool contracted(grammar& lang, const buffer<binding>& trace, uint64_t cover_id,
-                buffer<uint64_t>& pending, buffer<uint64_t>& out) noexcept {
-  out.clear();
-  if (!trace[cover_id].visible) return true;
-  pending.clear();
-  if (!pending.push(cover_id,lang.err)) return false;
-  for (size_t i=0;i<pending.size();++i) {
-    const auto parts=lang.rules[trace[pending[i]].rule].parts;
-    if (!lang.work.take(parts.count+1)) return false;
-    for (size_t j=0;j<parts.count;++j) {
-      const auto child=lang.slots[parts.begin+j];
-      auto& queue=lang.sets[child].leaves.count==1 || trace[child].visible ? out : pending;
-      if (!queue.push(child,lang.err)) return false;
-    }
-  }
-  if (!lang.work.take(20*out.size())) return false;
-  ogi::sort(out.begin(),out.end(),[](auto a,auto b) {return a<b;});
-  return true;
-}
-
-bool replace_partition(grammar& lang, const buffer<binding>& base, const buffer<binding>& donor,
-                       uint64_t rank, replacement_report& receipt) noexcept {
-  struct choice { uint64_t id{}, a{}, b{}; bool change{}; };
-  buffer<choice> options{lang.memory,true};
-  buffer<uint64_t> queue{lang.memory,true},a{lang.memory,true},b{lang.memory,true};
-  if (!lang.work.take(2*lang.sets.size())) return false;
-  for (size_t i=0;i<lang.sets.size() && i<base.size();++i) {
-    if (base[i].rule==none || donor[i].rule==none || base[i].rule==donor[i].rule) continue;
-    if (!contracted(lang,base,i,queue,a) || !contracted(lang,donor,i,queue,b)) return false;
-    bool change=false;
-    if (!a.empty() && !b.empty()) {
-      change=a.size()!=b.size();
-      for (size_t j=0;!change && j<a.size();++j) change=a[j]!=b[j];
-    }
-    receipt.contracted_changes+=change;
-    if (!options.push({i,a.size(),b.size(),change},lang.err)) return false;
-  }
-  receipt.alternatives=options.size();
-  if (rank>options.size())
-    return fail(lang.err,errc::unsupported,rank,"no such shared partition alternative");
-  if (!lang.work.take(20*options.size())) return false;
-  ogi::sort(options.begin(),options.end(),[&](choice x,choice y) {
-    if (x.change!=y.change) return x.change;
-    const auto& left=lang.sets[x.id];
-    const auto& right=lang.sets[y.id];
-    if (left.leaves.count!=right.leaves.count) return left.leaves.count<right.leaves.count;
-    return left.hash!=right.hash ? left.hash<right.hash : x.id<y.id;
-  });
-  const auto picked=options[rank-1];
-  const auto& parent=lang.sets[picked.id];
-  receipt.leaves=parent.leaves.count;
-  receipt.cover_hash=parent.hash;
-  receipt.original_arity=lang.rules[base[picked.id].rule].parts.count;
-  receipt.donor_arity=lang.rules[donor[picked.id].rule].parts.count;
-  receipt.original_contracted=picked.a;
-  receipt.donor_contracted=picked.b;
-  receipt.contracted_change=picked.change;
-  // All ancestors keep the base choice, so this cover cannot be bypassed.
-  // Donor-only descendants fill gaps until a shared cover is reached.
-  for (const auto& option:options) {
-    const auto id=option.id;
-    const auto rule=id==picked.id ? donor[id].rule : base[id].rule;
-    lang.sets[id].first=rule;
-    lang.rules[rule].next=none;
-  }
-  return true;
-}
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_partitions.inc"
+#endif
 
 struct row {
   uint64_t cost{}, atom{none};
@@ -597,7 +512,10 @@ struct chart {
       }
       if (price < value) { value = price; winner = top.begin + i; }
     }
-    if (!limits.replace_rule && value > source.total)
+#ifdef LARCH3_RESEARCH_CONTROLS
+    if (limits.replace_rule) return true;
+#endif
+    if (value > source.total)
       return invalid(err, "exchange lost its incumbent derivation");
     return true;
   }
@@ -665,8 +583,10 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
   auto& err = work.problem;
   if (!paths || !count || count > 64 || !output || !*output)
     return invalid(err, "exchange requires 1..64 inputs and a new output path");
+#ifdef LARCH3_RESEARCH_CONTROLS
   if (limits.replace_rule && (count!=2 || limits.novelty))
     return invalid(err, "partition replacement needs two trees and a private chart");
+#endif
   graph incumbent;
   tree source{original};
   buffer<uint64_t> leaves{scratch, true}, children{scratch, true};
@@ -682,17 +602,22 @@ bool run(const char* const* paths, size_t count, const char* output, const excha
   {
     const auto prior = scratch.current();
     grammar lang{scratch, work, err};
-    buffer<binding> base{scratch,true}, alternative{scratch,true};
-    if (!lang.add(incumbent, leaves,nullptr,0,nullptr,limits.replace_rule ? &base : nullptr)) return false;
+#ifdef LARCH3_RESEARCH_CONTROLS
+    partition_trial inputs{lang, limits};
+#else
+    auto& inputs = lang;
+#endif
+    if (!inputs.add(incumbent, leaves)) return false;
     for (size_t i = 1; i < count; ++i) {
       graph donor;
       buffer<uint64_t> ranks{scratch, true};
       if (!read(paths[i], donor, scratch, work) ||
           !matching(incumbent, leaves, donor, ranks, scratch, work) ||
-          !lang.add(donor,ranks,nullptr,0,nullptr,limits.replace_rule ? &alternative : nullptr)) return false;
+          !inputs.add(donor,ranks)) return false;
     }
-    if (limits.replace_rule &&
-        !replace_partition(lang,base,alternative,limits.replace_rule,result.replacement)) return false;
+#ifdef LARCH3_RESEARCH_CONTROLS
+    if (!inputs.constrain(result)) return false;
+#endif
     const auto held = scratch.current()-prior;
     {
       uint64_t winner{};
@@ -744,161 +669,9 @@ bool exchange_io::save(const tree& source, const buffer<uint64_t>& leaves,
   return true;
 }
 
-bool measure_clades(const char* const* paths, size_t count, const uint64_t* totals,
-                    size_t anchor, size_t winner, unsigned keep, const exchange_limits& limits,
-                    clade_report& result, error& err, bool partitions, bool prune, bool families) noexcept {
-  err = {};
-  result = {};
-  if (!paths || !totals || !count || count>64 || anchor>=count || winner>=count || keep>64 ||
-      (prune && !partitions) || (families && (!prune || keep)))
-    return invalid(err, "invalid named clade comparison");
-  memory_budget memory{limits.memory_bytes};
-  meter work{limits.work_limit, 0, limits.deadline_ns, clock_ns(), nullptr, err, limits.cancellation};
-  struct receipt {
-    meter& paid;
-    clade_report& output;
-    ~receipt() { output.work=paid.spent; }
-  } charge{work, result};
-  grammar lang{memory, work, err};
-  graph basis{};
-  buffer<uint64_t> names{memory,true}, incidence{memory,true}, rules{memory,true};
-  if (!read(paths[0], basis, memory, work) || !ranked(basis, names, work)) return false;
-  uint64_t paid{};
-  const auto bit = [](size_t i) noexcept { return uint64_t{1}<<i; };
-  for (size_t i=0; i<count; ++i) {
-    graph donor{};
-    buffer<uint64_t> ids{memory,true};
-    if (i && (!read(paths[i], donor, memory, work) ||
-              !matching(basis, names, donor, ids, memory, work))) return false;
-    const graph& g = i ? donor : basis;
-    if (g.edges.size()+1!=g.nodes.size())
-      return invalid(err, "clade comparison requires literal trees");
-    if (!lang.add(g, i ? ids : names, &incidence, bit(i), partitions ? &rules : nullptr)) return false;
-    if (totals[i]<totals[anchor]) paid |= bit(i);
-  }
-  // The interning dictionary compares sorted leaf ranks after hash
-  // lookup. Leaf aliases and observed genomes have already been matched.
-  if (!work.take((count+1)*incidence.size())) return false;
-  for (auto mask : incidence) {
-    if (!mask || (mask&bit(anchor))) continue;
-    ++result.novel;
-    if (mask&paid) ++result.productive;
-    if ((mask&paid) && (mask&bit(winner))) ++result.retained;
-    for (size_t i=0; i<count; ++i) if (mask&bit(i)) {
-      ++result.introduced[i];
-      if (mask&bit(winner)) ++result.survived[i];
-    }
-  }
-  if (partitions) {
-    if (!work.take((count+1)*rules.size())) return false;
-    if (prune && !keep) {
-      // Exact topology comparisons for subsequent matched continuations.
-      // Ignore internal labels, sibling order and serialization differences.
-      if (!work.take(count*rules.size())) return false;
-      const auto all=count==64 ? UINT64_MAX : bit(count)-1;
-      for (auto mask : rules) {
-        for (size_t i=0; i<count; ++i)
-          result.different[i] |= (mask&bit(i)) ? (all^mask) : mask;
-      }
-      // Repeated serializations of one topology are one family. A rule
-      // stays private when all its owners have the same topology.
-      if (families && !work.take((count+1)*rules.size())) return false;
-      if (families) for (auto mask : rules)
-        if (mask && !(result.different[__builtin_ctzll(mask)]&mask))
-          for (size_t i=0; i<count; ++i) if (mask&bit(i)) ++result.private_partitions[i];
-    }
-    for (auto mask : rules) {
-      if (mask&bit(anchor)) continue;
-      ++result.novel_partitions;
-      if (mask&paid) ++result.productive_partitions;
-      if ((mask&paid) && (mask&bit(winner))) ++result.retained_partitions;
-      for (size_t i=0; i<count; ++i) if (mask&bit(i)) {
-        ++result.introduced_partitions[i];
-        if (mask&bit(winner)) ++result.survived_partitions[i];
-      }
-    }
-  }
-  // Keep the strongest literal. Partition mode gives priority to a new
-  // production at a named leaf set already reached by a selected tree.
-  // New subtrees below those contacts break ties. Count the root as a
-  // contact even though it is excluded from the proper-clade census.
-  if (keep) result.selected=bit(winner);
-  size_t order[64]{winner}, used=1;
-  for (unsigned n=1; n<keep && n<count; ++n) {
-    if (!work.take((count+1)*incidence.size())) return false;
-    uint64_t gain[64]{};
-    for (auto mask : incidence) if (!(mask&result.selected))
-      for (size_t i=0; i<count; ++i) gain[i]+=bool(mask&bit(i));
-    uint64_t alternatives[64]{}, added[64]{};
-    if (partitions) {
-      if (!work.take(lang.sets.size()) || !work.take((count+1)*rules.size())) return false;
-      for (size_t j=0; j<lang.sets.size(); ++j) {
-        const bool shared=j==lang.root || (j<incidence.size() && (incidence[j]&result.selected));
-        for (auto k=lang.sets[j].first; k!=none; k=lang.rules[k].next) {
-          if (rules[k]&result.selected) continue;
-          for (size_t i=0; i<count; ++i) if (rules[k]&bit(i)) {
-            ++added[i];
-            if (shared) ++alternatives[i];
-          }
-        }
-      }
-    }
-    size_t pick=count;
-    const auto* coverage=partitions ? added : gain;
-    for (size_t i=0; i<count; ++i) {
-      if (!coverage[i]) continue;
-      if (pick==count || alternatives[i]>alternatives[pick] ||
-          (alternatives[i]==alternatives[pick] && (coverage[i]>coverage[pick] ||
-           (coverage[i]==coverage[pick] && totals[i]<totals[pick])))) pick=i;
-    }
-    if (pick==count) break;
-    order[used++]=pick;
-    result.selected |= bit(pick);
-    result.marginal[pick]=gain[pick];
-    result.marginal_partitions[pick]=added[pick];
-    result.alternatives[pick]=alternatives[pick];
-  }
-  if (prune && keep) {
-    // Drop one parent at a time in reverse order. A simultaneous test
-    // could remove every owner of a shared production. Keep the strongest
-    // literal even when its topology is reproducible from the others.
-    for (size_t n=used; n>1; --n) {
-      const auto x=bit(order[n-1]);
-      if (!work.take(rules.size())) return false;
-      bool redundant=true;
-      for (auto mask : rules)
-        if ((mask&result.selected)==x) { redundant=false; break; }
-      if (redundant) {
-        result.selected^=x;
-        result.pruned|=x;
-      }
-    }
-    // Reattribute coverage in surviving order. In particular, a contact
-    // may now be first reached by a different parent.
-    uint64_t covered=bit(winner);
-    for (size_t n=0; n<used; ++n) {
-      const auto i=order[n];
-      const auto x=bit(i);
-      result.marginal[i]=result.marginal_partitions[i]=result.alternatives[i]=0;
-      if (!(result.selected&x)) continue;
-      if (!work.take(incidence.size()) || !work.take(lang.sets.size()) || !work.take(rules.size()))
-        return false;
-      for (auto mask : incidence) if ((mask&x) && !(mask&covered)) ++result.marginal[i];
-      for (size_t j=0; j<lang.sets.size(); ++j) {
-        const bool shared=j==lang.root || (j<incidence.size() && (incidence[j]&covered));
-        for (auto k=lang.sets[j].first; k!=none; k=lang.rules[k].next) {
-          if ((rules[k]&result.selected)==x) ++result.private_partitions[i];
-          if ((rules[k]&x) && !(rules[k]&covered)) {
-            ++result.marginal_partitions[i];
-            if (shared) ++result.alternatives[i];
-          }
-        }
-      }
-      covered|=x;
-    }
-  }
-  return work.take(0);
-}
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_clades.inc"
+#endif
 
 bool exchange(const char* const* paths, size_t count, const char* output,
               const exchange_limits& limits, exchange_result& result, error& err) noexcept {

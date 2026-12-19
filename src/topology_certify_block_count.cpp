@@ -1,4 +1,5 @@
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_edit_count.hpp"
 #include "topology_certify_network_catalog.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
@@ -363,6 +364,105 @@ bool count_topology_block(topology_bound_input input, const uint64_t* sites, siz
                           error& err) noexcept {
   return project_topology_block(input, sites, count, memory, work, out, err) &&
          count_projected(count, memory, work, out, err);
+}
+
+bool project_topology_edit(topology_bound_input input, const uint64_t* sites, size_t count,
+                           memory_budget& memory, topology_bound_meter& work, topology_counted_block& out,
+                           error& err) noexcept {
+  return project_topology_block(input, sites, count, memory, work, out, err);
+}
+
+bool count_topology_edit(topology_bound_input input, const uint64_t* sites, size_t count,
+                         memory_budget& memory, topology_bound_meter& work, topology_counted_block& out,
+                         error& err) noexcept {
+  if (!project_topology_block(input, sites, count, memory, work, out, err)) return false;
+  const auto n = out.rows.size();
+  constexpr size_t limit = 128;
+  if (n > limit || n > count * 8) return count_projected(count, memory, work, out, err);
+  // For a small number of observed words it is cheaper to visit each
+  // pair than to look up all 3*width possible neighbors of every word.
+  buffer<uint64_t> labels{memory};
+  if (!work.take(n * n + 4 * n) || !labels.resize(n, err)) return false;
+  for (auto& i : labels) i = no_component;
+  const auto changed = [](uint64_t diff) noexcept {
+    return (diff | (diff >> 1)) & 0x5555555555555555ULL;
+  };
+  size_t queue[limit], components{}, boundary = n * 3 * count;
+  for (size_t seed = 0; seed < n; ++seed) {
+    if (labels[seed] != no_component) continue;
+    queue[0] = seed;
+    labels[seed] = components;
+    size_t tail = 1;
+    for (size_t k = 0; k < tail; ++k) {
+      const auto x = out.rows[queue[k]];
+      for (size_t j = 0; j < n; ++j) {
+        const auto bits = changed(x ^ out.rows[j]);
+        if (!bits || (bits & (bits - 1))) continue;
+        --boundary;
+        if (labels[j] != no_component) continue;
+        labels[j] = components;
+        queue[tail++] = j;
+      }
+    }
+    ++components;
+  }
+  if (components > exact_components) return count_projected(count, memory, work, out, err);
+  out.components = components;
+  out.boundary_incidences = boundary;
+  out.row_components = static_cast<buffer<uint64_t>&&>(labels);
+  if (components == 1) return seal_connectors(out, 0, true, err);
+  if (!seal_connectors(out, (components + count - 1) / count, false, err)) return false;
+
+  // A contact shared by two different components has observed
+  // neighbors exactly two coordinates apart. Both intermediates are
+  // unobserved (otherwise the components would be connected). Union the
+  // component masks of all such pairs through the same intermediate.
+  struct contact { uint64_t word{}, touched{}; };
+  size_t pairs{};
+  const auto visit = [&](auto apply) noexcept {
+    if (!work.take(n * n)) return false;
+    for (size_t i = 1; i < n; ++i)
+      for (size_t j = 0; j < i; ++j) {
+        if (out.row_components[i] == out.row_components[j]) continue;
+        const auto diff = out.rows[i] ^ out.rows[j];
+        const auto bits = changed(diff);
+        if (__builtin_popcountll(bits) == 2 && !apply(i, j, diff & (3 * (bits & -bits)))) return false;
+      }
+    return true;
+  };
+  if (!visit([&](size_t, size_t, uint64_t) noexcept { ++pairs; return true; })) return false;
+  if (!pairs) return seal_connectors(out, components, true, err);
+  const size_t slots = 4 * pairs + 1, states = size_t{1} << components;
+  if (slots * sizeof(contact) + states > memory.limit() - memory.current()) return true;
+  buffer<contact> table{memory, true};
+  buffer<uint8_t> masks{memory, true};
+  if (!work.take(slots + states) || !table.resize(slots, err) || !masks.resize(states, err)) return false;
+  const auto add = [&](uint64_t word, uint64_t mask) noexcept {
+    size_t slot = (word * 0x9e3779b97f4a7c15ULL) % slots;
+    while (table[slot].touched && table[slot].word != word) {
+      if (!work.take()) return false;
+      if (++slot == slots) slot = 0;
+    }
+    table[slot].word = word;
+    table[slot].touched |= mask;
+    return work.take();
+  };
+  if (!visit([&](size_t i, size_t j, uint64_t change) noexcept {
+        const auto mask = (uint64_t{1} << out.row_components[i]) | (uint64_t{1} << out.row_components[j]);
+        return add(out.rows[i] ^ change, mask) && add(out.rows[j] ^ change, mask);
+      }) || !work.take(slots + components)) return false;
+  // Each component has some boundary contact. Allowing a singleton
+  // even when a larger mask dominates it cannot change the minimum.
+  for (size_t i = 0; i < components; ++i) masks[size_t{1} << i] = 1;
+  size_t widest = 1;
+  for (const auto& entry : table) {
+    if (!entry.touched) continue;
+    masks[entry.touched] = 1;
+    const auto size = size_t(__builtin_popcountll(entry.touched));
+    if (size > widest) widest = size;
+  }
+  if (!seal_connectors(out, (components + widest - 1) / widest, widest == components, err)) return false;
+  return out.cover_exact || solve_contact_cover(masks, memory, work, out, err);
 }
 
 bool project_topology_components(topology_bound_input input, const uint64_t* sites, size_t count,

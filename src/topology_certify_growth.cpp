@@ -4,6 +4,7 @@
 #include "topology_certify_counter.hpp"
 #include "topology_certify_wide.hpp"
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_edit_count.hpp"
 #include "topology_certify_network_catalog.hpp"
 #include "topology_certify_tighten.hpp"
 #include <ogi/fallible_sort_u64.hpp>
@@ -263,6 +264,95 @@ struct grow {
     return true;
   }
 };
+
+// Price the connectivity effect of every possible insertion into the
+// same partial projection. Each old class splits into a connected clique
+// along the new coordinate. Two old Hamming-one neighbors remain adjacent
+// after contracting those cliques iff some allele occurs on both sides.
+// The component count is exact, its contribution to the ranking is only
+// advice. A full contact/metric/attachment check still prices each offer.
+struct insertion_graph {
+  using mask = __uint128_t;
+  static constexpr size_t capacity = 128;
+  mask neighbors[capacity], all;
+  unsigned components{};
+
+  unsigned count(const mask* states = nullptr) const noexcept {
+    auto unseen = all;
+    unsigned total{};
+    while (unseen) {
+      ++total;
+      mask queue = unseen & -unseen;
+      unseen ^= queue;
+      while (queue) {
+        const auto v = queue & -queue;
+        const auto index = uint64_t(v) ? __builtin_ctzll(uint64_t(v)) :
+                                         64 + __builtin_ctzll(uint64_t(v >> 64));
+        auto next = neighbors[index] & unseen;
+        if (next && states) {
+          mask shared{};
+          for (size_t j = 0; j < 4; ++j)
+            if (states[j] & v) shared |= states[j];
+          next &= shared;
+        }
+        queue = (queue ^ v) | next;
+        unseen ^= next;
+      }
+    }
+    return total;
+  }
+
+  bool prepare(grow& g, const uint64_t* sites, size_t width) noexcept {
+    const auto n = g.count;
+    if (!g.work.take(n * n + 4 * n + width)) return false;
+    all = ~mask{0} >> (capacity - n);
+    uint64_t words[capacity];
+    for (size_t i = 0; i < n; ++i) {
+      neighbors[i] = 0;
+      words[i] = 0;
+    }
+    for (size_t i = 0; i < width; ++i) {
+      const auto& c = g.input.columns[sites[i] - 1];
+      if (!g.work.take(c.size)) return false;
+      for (size_t j = 0; j < c.size; ++j) {
+        const auto [tip, allele] = c.deviations[j];
+        const auto state = __builtin_ctz(unsigned(allele)) ^ __builtin_ctz(unsigned(c.reference_mask));
+        words[g.membership[tip]] |= uint64_t(state) << (2 * i);
+      }
+    }
+    for (size_t i = 1; i < n; ++i)
+      for (size_t j = 0; j < i; ++j) {
+        const auto diff = words[i] ^ words[j];
+        const auto changed = (diff | (diff >> 1)) & 0x5555555555555555ULL;
+        if (!changed || (changed & (changed - 1))) continue;
+        neighbors[i] |= mask{1} << j;
+        neighbors[j] |= mask{1} << i;
+      }
+    components = count();
+    return true;
+  }
+
+  // gain() has already counted non-reference observations in each
+  // touched class for the current candidate.
+  bool score(grow& g, const pattern& p, double& value) const noexcept {
+    const auto& c = g.input.columns[p.site];
+    if (!g.work.take(1 + c.size + 2 * g.count)) return false;
+    mask states[4]{};
+    auto& reference = states[__builtin_ctz(unsigned(c.reference_mask))];
+    reference = all;
+    for (size_t j = 0; j < c.size; ++j) {
+      const auto [tip, allele] = c.deviations[j];
+      const auto i = g.membership[tip];
+      const auto bit = mask{1} << i;
+      states[__builtin_ctz(unsigned(allele))] |= bit;
+      if (g.cells[i].deviations == g.cells[i].size) reference &= ~bit;
+    }
+    const auto after = count(states);
+    if (after > components)
+      value = (components == 1 ? 0.6 : 0.0) + 0.4 * double(after - components);
+    return true;
+  }
+};
 } // namespace
 
 bool discover_growth(topology_bound_input input, const double* prices, size_t columns, uint64_t pass,
@@ -388,23 +478,81 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
       !work.take(tips) || !joint.states.resize(tips, err) || !work.take(tips) ||
       !joint.cells.resize(tips, err))) return false;
 
-  // Try the intact parent, then up to three different one-site deletions.
+  // Every alternative has to earn its own integer debit before it can
+  // be paired. Joint split counts only rank the finite candidate menu.
+  const bool wide = widths && widths->wide_edits;
+  const auto probe = [&](const uint64_t* sites, size_t width, size_t floor, double price,
+                         double challenge, bool paired) noexcept {
+    if (wide) ++widths->wide_probes;
+    topology_counted_block computed{memory};
+    uint64_t metric{};
+    const auto price_block = wide ? count_topology_edit : count_topology_block;
+    if (!price_block(input, sites, width, memory, work, computed, err) ||
+        !topology_structure_detail::metric_floor(computed, width, memory, work, metric, err))
+      return false;
+    if (widths) {
+      ++widths->checked_all;
+      if (width >= 27) ++widths->checked[width - 27];
+    }
+    const auto common = metric > computed.lower ? metric : computed.lower;
+    auto lower = common;
+    if (paired && width >= 27 && width <= 30) ++widths->partner_prefixes;
+    if ((paired || wide) && computed.components >= 3 && computed.components <= 8 && computed.rows.size() <= 512) {
+      topology_attachment_result bound{};
+      if (!topology_attachment_floor(computed.rows.data(), computed.rows.size(), width,
+                                     memory, work, bound, err)) return false;
+      ++widths->partner_charts;
+      if (bound.lower > common) {
+        ++widths->partner_raises;
+        lower = bound.lower;
+      }
+    }
+    if (lower <= floor) return true;
+    const auto debit = lower - floor;
+    if (price > double(debit) + (paired ? 3.01 : 1.01) && (!target || challenge > double(debit))) return true;
+    const auto kind = lower > common ? hybrid_kind::network :
+                      lower > computed.rows.size() - 1 ? hybrid_kind::connector : hybrid_kind::diversity;
+    if (!g.issue(sites, width, debit, kind)) return false;
+    if (widths) {
+      ++widths->offered_all;
+      if (wide) ++widths->wide_offers;
+      if (width >= 27) ++widths->offered[width - 27];
+    }
+    return true;
+  };
+
+  // Spread the wide offers across sweeps so early insertions cannot take
+  // every slot. Interleave local changes with a longer regrowth on half
+  // of the last sweep, rotating the retained core between passes.
   // A full sweep of parents precedes each new deletion position.
   for (size_t trial = 0; trial < 4; ++trial) {
+    const auto ceiling = wide ? limit - (limit / 4) * (3 - trial) : limit;
     size_t ordinal{};
     for (const auto& parent : parents.primitives) {
       if (!work.take()) return false;
       if (!is_projection(parent.kind) || parent.count < 2 || parent.count > max_width ||
           parent.first > parents.labels.size() || parent.count > parents.labels.size() - parent.first)
         return fail(err, errc::malformed, parent.first, "invalid mutation parent");
+      if (candidates.primitives.size() >= ceiling) break;
       const auto salt = mix(++ordinal ^ mix(pass));
       const bool paired = ordinal <= 2 * partner_pairs;
-      if ((!paired && !trial && parent.count == max_width) || trial > parent.count) continue;
+      if ((!wide && !paired && !trial && parent.count == max_width) || trial > parent.count) continue;
       const auto drop = trial || parent.count == max_width
                       ? (salt % parent.count + trial + parent.count - 1) % parent.count : parent.count;
       // One sweep truncates long parents to a rotating prefix of at most
       // 26 sites. The other sweeps retain insertions and substitutions.
-      const auto remove = paired && trial == 1 && parent.count > 26 ? parent.count - 26 : size_t{1};
+      const auto remove = paired && trial == 1 && parent.count > 26 ? parent.count - 26 :
+                          wide && trial >= 2 && parent.count > trial + 1 ? trial : size_t{1};
+      const bool regrow = wide && trial == 3 && parent.count >= 16 && !((ordinal + pass) % 2);
+      bool erase[max_width]{};
+      if (regrow) {
+        size_t remaining = parent.count * (10 + mix(salt) % 39) / 100;
+        if (!work.take(parent.count)) return false;
+        for (size_t j = 0; remaining && j < parent.count; ++j) {
+          erase[j] = mix(salt ^ mix(j + 1)) % (parent.count - j) < remaining;
+          remaining -= erase[j];
+        }
+      }
       if (paired) {
         const auto& other = parents.primitives[(ordinal - 1) ^ 1];
         if (!is_projection(other.kind) || other.count < 2 || other.count > max_width ||
@@ -437,7 +585,7 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
         if (!j || j > input.sites || label.tip != 1 ||
             (i && j <= parents.labels[parent.first + i - 1].block))
           return fail(err, errc::malformed, j, "invalid mutation site");
-        if (drop < parent.count && (i + parent.count - drop) % parent.count < remove) {
+        if (regrow ? erase[i] : drop < parent.count && (i + parent.count - drop) % parent.count < remove) {
           omitted = j;
           continue;
         }
@@ -454,26 +602,65 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
       }
 
       const auto start = width;
-      while (width < max_width && g.count < tips) {
-        const pattern* winner{};
-        double best{};
+      while (width < max_width && candidates.primitives.size() < ceiling) {
+        // Price several substitutions on the same core before following
+        // the best insertion. Use the full representative catalogue on
+        // every step, preserving the original physical site capacities.
+        const bool fork = wide && (width == start || width + 1 == max_width);
+        const bool connect = wide && g.count <= insertion_graph::capacity;
+        if (!connect && g.count == tips) break;
+        insertion_graph graph;
+        if (connect && !graph.prepare(g, sites, width)) return false;
+        const size_t breadth = fork ? 4 : 1;
+        const pattern* shortlist[4]{};
+        double scores[4]{};
         for (const auto& p : g.patterns) {
           size_t more{};
           if (!g.gain(p, more)) return false;
           ++mutations;
-          if (!more || (width == start && p.site + 1 == omitted)) continue;
+          if (width == start && p.site + 1 == omitted) continue;
+          double fragmentation{};
+          if (connect && !graph.score(g, p, fragmentation)) return false;
+          if (!more) {
+            if (!fragmentation) continue;
+            if (!work.take(width)) return false;
+            bool duplicate{};
+            for (size_t j = 0; j < width; ++j) duplicate |= sites[j] == p.site + 1;
+            if (duplicate) continue;
+          }
           const auto cost = guided ? 0.75 * target[p.site] + 0.25 * p.excess : p.excess;
           const auto draw = mix(salt ^ mix(trial * max_width + width) ^ mix(p.site));
           size_t edges{};
           if (paired && !joint.gain(p, edges)) return false;
           const auto benefit = paired ? 0.25 * double(more) + 0.75 * double(edges) : double(more);
-          const auto value = benefit - (p.states - 1) - cost + double(draw >> 32) / 8589934592.0;
-          if (!winner || value > best) {
-            winner = &p;
-            best = value;
+          const auto value = benefit + fragmentation - (p.states - 1) - cost + double(draw >> 32) / 8589934592.0;
+          if (fork && !work.take(breadth)) return false;
+          size_t pos{};
+          while (pos < breadth && shortlist[pos] && scores[pos] >= value) ++pos;
+          if (pos == breadth) continue;
+          for (size_t j = breadth - 1; j > pos; --j) {
+            shortlist[j] = shortlist[j-1];
+            scores[j] = scores[j-1];
           }
+          shortlist[pos] = &p;
+          scores[pos] = value;
         }
+        const auto* winner = shortlist[0];
         if (!winner) break;
+        for (size_t j = 1; j < breadth && shortlist[j] && candidates.primitives.size() + 1 < ceiling; ++j) {
+          const auto& next = *shortlist[j];
+          uint64_t variant[max_width]{};
+          if (!work.take(width + 1)) return false;
+          size_t pos{};
+          while (pos < width && sites[pos] < next.site + 1) {
+            variant[pos] = sites[pos];
+            ++pos;
+          }
+          variant[pos] = next.site + 1;
+          for (size_t k = pos; k < width; ++k) variant[k+1] = sites[k];
+          if (!probe(variant, width + 1, floor + next.states - 1, price + next.excess,
+                     challenge + (target ? target[next.site] : 0), paired)) return false;
+        }
         if (!g.split(*winner) || (paired && !joint.split(*winner)) || !work.take(width + 1)) return false;
         const auto next = winner->site + 1;
         size_t pos = width++;
@@ -491,38 +678,7 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
         const bool prefix = paired && width >= 27 && width <= 30;
         if (!prefix && g.count < tips && width < g.patterns.size() &&
             !mutation_probe(width, start, ordinal - 1, trial, pass, widths && widths->staggered)) continue;
-        topology_counted_block computed{memory};
-        uint64_t metric{};
-        if (!count_topology_block(input, sites, width, memory, work, computed, err) ||
-            !topology_structure_detail::metric_floor(computed, width, memory, work, metric, err))
-          return false;
-        if (widths) {
-          ++widths->checked_all;
-          if (width >= 27) ++widths->checked[width - 27];
-        }
-        const auto common = metric > computed.lower ? metric : computed.lower;
-        auto lower = common;
-        if (prefix) ++widths->partner_prefixes;
-        if (paired && computed.components >= 3 && computed.components <= 8 && computed.rows.size() <= 512) {
-          topology_attachment_result bound{};
-          if (!topology_attachment_floor(computed.rows.data(), computed.rows.size(), width,
-                                         memory, work, bound, err)) return false;
-          ++widths->partner_charts;
-          if (bound.lower > common) {
-            ++widths->partner_raises;
-            lower = bound.lower;
-          }
-        }
-        if (lower <= floor) continue;
-        const auto debit = lower - floor;
-        if (price > double(debit) + (paired ? 3.01 : 1.01) && (!target || challenge > double(debit))) continue;
-        const auto kind = lower > common ? hybrid_kind::network :
-                          lower > computed.rows.size() - 1 ? hybrid_kind::connector : hybrid_kind::diversity;
-        if (!g.issue(sites, width, debit, kind)) return false;
-        if (widths) {
-          ++widths->offered_all;
-          if (width >= 27) ++widths->offered[width - 27];
-        }
+        if (!probe(sites, width, floor, price, challenge, paired)) return false;
         if (candidates.primitives.size() >= limit) return true;
       }
     }

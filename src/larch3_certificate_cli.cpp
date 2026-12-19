@@ -441,34 +441,9 @@ bool improve(const certificate_options& q, const staging& files, const limits& b
   return !status || status == ENOENT || fail(err, errc::io, 0, "cannot discard tentative certificate");
 }
 
-void describe_attribution(io::json_writer& json,
-                          const topology_receipt_detail::attribution_report& a) noexcept {
-  const auto fit = [&](const char* name, const topology_receipt_detail::attribution_fit& f) noexcept {
-    json.key(name).object()
-        .field("available", f.available).field("converged", f.converged)
-        .field("limited", f.limited).field("restored", f.restored)
-        .field("numerator", f.numerator).field("denominator", f.denominator)
-        .field("lower", f.lower).field("pivots", f.pivots).field("work", f.work).field("paid", f.paid)
-        .end();
-  };
-  json.key("attribution").object().field("complete", a.complete).field("work", a.work)
-      .field("reactivated", a.reactivated)
-      .field("unique", a.unique).field("shared", a.shared).field("paid", a.paid);
-  fit("base", a.base);
-  fit("all", a.all);
-  constexpr const char* names[]{"network", "wedges", "exchange", "growth", "targeted", "transfer", "compose", "anchor"};
-  static_assert(sizeof(names) / sizeof(*names) == size_t(topology_receipt_detail::attribution_generator::count));
-  for (size_t i = 0; i < sizeof(names) / sizeof(*names); ++i) {
-    if (!(a.families & (1ULL << i))) continue;
-    const auto& g = a.family[i];
-    json.key(names[i]).object().field("offered", g.offered)
-        .field("unique", g.unique).field("shared", g.shared).field("violated", g.violated)
-        .field("paid", g.paid).field("paid_shared", g.paid_shared);
-    fit("without", g.without);
-    json.end();
-  }
-  json.end();
-}
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_certify_reports.inc"
+#endif
 
 void describe_temporal(io::json_writer& json, const topology_receipt_detail::temporal_report& t) noexcept {
   if (t.policy == topology_receipt_detail::probe_policy::off) return;
@@ -511,192 +486,10 @@ void describe_temporal(io::json_writer& json, const topology_receipt_detail::tem
   json.end().end();
 }
 
-void describe_activation(io::json_writer& json, const topology_receipt_detail::activation_audit& a) noexcept {
-  using policy = topology_receipt_detail::activation_policy;
-  if (a.mode == policy::off) return;
-  const auto* name = a.mode == policy::none ? "none" : a.mode == policy::same ? "same" :
-                     a.mode == policy::frozen ? "frozen" : a.mode == policy::refit ? "refit" : "integer";
-  json.key("activation").object().field("mode", name)
-      .field("triggered", a.triggered)
-      .field("trigger_pass", a.trigger_pass)
-      .field("trigger_work", a.trigger_work)
-      .field("trigger_lower", a.trigger_lower)
-      .field("trigger_rows", a.trigger_rows)
-      .field("trigger_columns", a.trigger_columns)
-      .field("intervention_work", a.intervention_work)
-      .field("intervention_lower", a.intervention_lower)
-      .field("intervention_complete", a.intervention_complete)
-      .field("frozen", a.frozen)
-      .field("observed", a.observed)
-      .field("fingerprint", a.fingerprint)
-      .field("dormant", a.dormant)
-      .field("checked", a.checked)
-      .field("rounded", a.rounded)
-      .field("violated", a.violated)
-      .field("checked_violated", a.checked_violated)
-      .field("rounded_violated", a.rounded_violated)
-      .field("top_k", a.top_k)
-      .field("overlap", a.overlap)
-      .field("direct_mean", a.direct_mean)
-      .field("residual_mean", a.residual_mean)
-      .field("spectral_share", a.spectral_share)
-      .field("evaluated", a.evaluated)
-      .field("limited", a.limited)
-      .field("work", a.work)
-      .field("activated", a.activated)
-      .field("activated_mass", a.activated_mass)
-      .field("direct_hits", a.direct_hits)
-      .field("direct_mass", a.direct_mass)
-      .field("residual_hits", a.residual_hits)
-      .field("residual_mass", a.residual_mass).end();
-}
-
-void describe_profile(io::json_writer& json, const topology_receipt_detail::campaign_report& m) noexcept {
-  if (!m.profile_basis) return;
-  const auto& p = m.profile;
-  using topology_receipt_detail::prefix_policy;
-  json.field("basis_reuse", m.paired_basis ? "paired" : m.reuse_growth ? "both" : m.reuse_basis ? "siblings" : "measure")
-      .field("prefix", m.prefix == prefix_policy::large ? "large" :
-                       m.prefix == prefix_policy::compact ? "compact" : "standard")
-      .field("checkpoint_open", m.log_nodes && m.log_nodes + 1 >= 2 * m.log_leaves
-                                   ? m.log_nodes + 1 - 2 * m.log_leaves : uint64_t{})
-      .field("checkpoint_repeats", m.checkpoint_repeats)
-      .field("checkpoint_savings", m.checkpoint_savings)
-      .field("checkpoint_write_work", m.checkpoint_write_work)
-      .field("repeated_leaves", m.repeated_leaves)
-      .field("initial_splits", m.initial_splits)
-      .field("initial_leaves", m.initial_leaves)
-      .field("survivor_work", m.survivor_work)
-      .field("paired_attempts", p.paired_attempts)
-      .field("paired_completed", p.paired_completed)
-      .field("paired_restored", p.paired_restored)
-      .field("paired_equal", p.paired_equal)
-      .field("paired_both_closed", p.paired_both_closed)
-      .field("paired_parent_only", p.paired_parent_only)
-      .field("paired_previous_only", p.paired_previous_only)
-      .field("paired_shadow_work", p.paired_shadow_work)
-      .field("paired_shadow_pivots", p.paired_shadow_pivots)
-      .field("paired_parent_work", p.paired_parent_work)
-      .field("paired_previous_work", p.paired_previous_work)
-      .field("paired_parent_pivots", p.paired_parent_pivots)
-      .field("paired_previous_pivots", p.paired_previous_pivots)
-      .field("paired_exclusions", p.paired_exclusions)
-      .field("closed_parent_work", p.closed_parent_work)
-      .field("closed_previous_work", p.closed_previous_work)
-      .field("closed_parent_pivots", p.closed_parent_pivots)
-      .field("closed_previous_pivots", p.closed_previous_pivots)
-      .field("closed_parent_cheaper", p.closed_parent_cheaper)
-      .field("closed_work_ties", p.closed_work_ties)
-      .field("sibling_snapshots", p.sibling_snapshots)
-      .field("sibling_restores", p.sibling_restores)
-      .field("sibling_fallbacks", p.sibling_fallbacks)
-      .field("sibling_work", p.sibling_work)
-      .field("growth_restores", p.growth_restores)
-      .field("growth_fallbacks", p.growth_fallbacks)
-      .field("growth_work", p.growth_work)
-      .key("depth_profile").array();
-  constexpr uint64_t depth[]{0, 1, 2, 3, 4, 8, 16, 32};
-  static_assert(sizeof(depth) / sizeof(*depth) == topology_receipt_detail::branch_profile::depth_bins);
-  for (size_t i = 0; i < p.depth_bins; ++i) {
-    const auto& d = p.profile[i];
-    json.object().field("depth", depth[i])
-        .field("solves", d.solves)
-        .field("pivots", d.pivots)
-        .field("restored", d.restored)
-        .field("cold", d.cold)
-        .field("changes", d.changes)
-        .field("replayed", d.replayed)
-        .field("truncated", d.truncated)
-        .end();
-  }
-  json.end();
-}
-
-void describe_repairs(io::json_writer& json, const topology_receipt_detail::repair_trace& trace,
-                      bool admissions = false) noexcept {
-  json.field("admitted", trace.admitted).field("selection_work", trace.selection_work)
-      .field("mapping_work", trace.mapping_work)
-      .field("active_sum", trace.active_sum).field("first_hit_sum", trace.first_sum)
-      .field("events_recorded", trace.recorded)
-      .key("rejections").array();
-  for (size_t i = 0; i < trace.recorded; ++i) {
-    const auto& e = trace.events[i];
-    json.object().field("active", e.active).field("first_hit", e.first_hit)
-        .field("violations", e.violations).field("work", e.work)
-        .field("trial_work", e.trial_work).field("leaves", e.leaves)
-        .field("replayed", e.replayed);
-    if (admissions) json.field("admitted", e.admitted);
-    json.end();
-  }
-  json.end();
-}
-
-void describe_splits(io::json_writer& json, const topology_receipt_detail::split_comparison& panel) noexcept {
-  if (!panel.requested) return;
-  json.key("comparison").object()
-      .field("attempted", panel.attempted)
-      .field("winner", panel.winner < panel.size() ? panel.name(panel.winner) : "none")
-      .field("total_work", panel.total)
-      .field("copy_work", panel.copy_work).field("scratch_limit", panel.scratch_limit)
-      .field("branch_limit", panel.branch_limit).field("check_limit", panel.check_limit)
-      .field("nodes_limit", panel.nodes_limit).field("pivot_limit", panel.pivot_limit)
-      .key("arms").object();
-  for (size_t i = 0; i < panel.attempted; ++i) {
-    const auto& a = panel.arms[i];
-    const auto& e = a.experiment;
-    hash_text hash{};
-    json.key(panel.name(i)).object()
-        .field("started", a.started).field("limited", a.limited).field("timed_out", a.timed_out)
-        .field("initial_rows", a.initial_rows).field("rows", a.rows)
-        .field("work", a.work).field("check_work", a.check_work).field("pin_work", a.pin_work)
-        .field("elapsed_ns", a.elapsed_ns).field("peak_bytes", a.peak).field("solves", a.solves)
-        .field("tree_solves", a.solves - e.trials)
-        .field("tree_nodes", a.solves - e.trials + e.retained_closed)
-        .field("leaves", a.leaves).field("pivots", a.pivots)
-        .field("root_trials", e.root_trials).field("root_overrides", e.root_overrides)
-        .field("candidates", e.candidates).field("trials", e.trials)
-        .field("trial_work", e.trial_work).field("trial_pivots", e.trial_pivots)
-        .field("trial_closed", e.trial_closed).field("retained_closed", e.retained_closed)
-        .field("changed_splits", e.changed_splits)
-        .field("separated", a.separated).field("excluded", a.excluded)
-        .field("repairs", a.repairs).field("violations", a.violations)
-        .field("separation_work", a.separation_work).field("sampled", a.sampled)
-        .field("survived", a.survived).field("candidate", a.candidate)
-        .field("verified", a.verified).field("lower", a.lower).field("bytes", a.bytes);
-    if (panel.repairs) {
-      json.field("cumulative_trials", a.cumulative).field("trial_limit", a.trial_limit)
-          .field("revalidate", a.revalidate).field("offered", a.offered)
-          .field("reused_splits", a.reused_splits).field("reused_leaves", a.reused_leaves)
-          .field("revalidated_leaves", a.revalidated).field("discarded_leaves", a.discarded)
-          .field("replayed_leaf_work", a.replay_work).field("checkpoint_write_work", a.write_work)
-          .field("proof_leaves", a.proof_leaves);
-      describe_repairs(json, a.trace, panel.admissions);
-    }
-    if (e.root_column != UINT64_MAX)
-      json.field("root_column", e.root_column).field("root_cut", e.root_cut);
-    if (a.started) {
-      format_hash(a.initial, hash);
-      json.field("initial_sha256", hash);
-    }
-    if (a.sample_hashed) {
-      format_hash(a.sample, hash);
-      json.field("excluded_sha256", hash);
-    }
-    if (a.survivor_hashed) {
-      format_hash(a.survivor, hash);
-      json.field("survivor_sha256", hash);
-    }
-    if (a.verified) {
-      format_hash(a.proof, hash);
-      json.field("proof_sha256", hash);
-    }
-    json.end();
-  }
-  json.end().end();
-}
-
 void describe_searches(io::json_writer& json, const topology_receipt_detail::campaign_report& m) noexcept {
+#ifdef LARCH3_RESEARCH_CONTROLS
   describe_splits(json, m.comparison);
+#endif
   if (m.paid.attempted) {
     const auto& p = m.paid;
     json.key("paid").object()
@@ -754,6 +547,12 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
           .field("refresh_work", w.refresh_work).field("refresh_before", w.refresh_before)
           .field("refresh_after", w.refresh_after).field("refresh_repairs", w.refresh_repairs)
           .field("refresh_triples", w.refresh_triples);
+      if (w.leaf_operands || w.wide_edits)
+        json.field("leaf_operands", w.leaf_operands).field("wide_edits", w.wide_edits)
+            .field("leaf_rows", w.leaf_rows).field("leaf_supports", w.leaf_supports)
+            .field("leaf_kept", w.leaf_kept).field("leaf_parents", w.leaf_parents)
+            .field("wide_probes", w.wide_probes).field("wide_offers", w.wide_offers)
+            .field("wide_kept", w.wide_kept);
     }
     const auto counts = [&](const char* name, const uint64_t (&values)[6]) noexcept {
       json.key(name).array();
@@ -765,35 +564,9 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
     counts("kept", w.kept);
     json.end();
   }
-  if (m.fixed.requested) {
-    const auto& f = m.fixed;
-    hash_text hash{};
-    json.key("fixed_bank").object()
-        .field("mode", m.comparison.admissions ? "comparison" :
-                         topology_receipt_detail::admission_name(m.selected_admission))
-        .field("ready", f.ready).field("started", f.started)
-        .field("target", f.target).field("rows", f.rows).field("columns", f.columns)
-        .field("initial_rows", f.initial_rows)
-        .field("discarded_prefix_bytes", f.discarded_prefix_bytes)
-        .field("separated", f.separated).field("excluded", f.excluded)
-        .field("separation_work", f.separation_work).field("pin_work", f.pin_work)
-        .field("sampled", f.sampled);
-    if (!m.comparison.requested) describe_repairs(json, f.repairs);
-    if (f.ready) {
-      format_hash(f.full, hash);
-      json.field("full_sha256", hash);
-    }
-    if (f.started) {
-      format_hash(f.initial, hash);
-      json.field("initial_sha256", hash);
-    }
-    json.key("excluded_sha256").array();
-    for (size_t i = 0; i < f.sampled; ++i) {
-      format_hash(f.sample[i], hash);
-      json.string(hash);
-    }
-    json.end().end();
-  }
+#ifdef LARCH3_RESEARCH_CONTROLS
+  describe_fixed(json, m);
+#endif
   if (m.requested_portfolios) {
     const auto& p = m.portfolios;
     json.key("portfolios").object()
@@ -814,6 +587,8 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
         .field("parents", p.parents)
         .field("ingredients", p.ingredients)
         .field("groups", p.groups)
+        .field("compact_groups", p.compact_groups)
+        .field("compact_added", p.compact_added)
         .field("wide_groups", p.wide_groups)
         .field("productive_groups", p.productive_groups)
         .field("extensions", p.extensions)
@@ -912,13 +687,19 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
   if (producing) {
     const auto& d = r.discovery;
     const auto& m = d.details;
+#ifdef LARCH3_RESEARCH_CONTROLS
     if (m.diagnostic) describe_attribution(json, m.attribution);
     if (r.portfolio.published) describe_portfolio(json, r.portfolio);
-    const auto starter = r.portfolio.completion_restart ?
+#endif
+    const auto starter =
+#ifdef LARCH3_RESEARCH_CONTROLS
+                         r.portfolio.completion_restart ?
                          (r.portfolio.keep_incumbent ? "completion-keep" : "completion-restart") :
                          r.portfolio.adaptive_restart ? "adaptive-restart" :
                          r.portfolio.restart_race ? "restart-race" :
-                         r.portfolio.published ? "portfolio" : r.prior_proof_sha256[0] ? "resume" :
+                         r.portfolio.published ? "portfolio" :
+#endif
+                         r.prior_proof_sha256[0] ? "resume" :
                          r.plan_sha256[0] ? "plan" :
                          r.starter == topology_starter::classic ? "classic" :
                          r.starter == topology_starter::early ? "early" :
@@ -988,37 +769,20 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("network_aliases", d.aliases)
         .field("regrown_checked", d.regrown_checked)
         .field("regrown_probed", d.regrown_probed)
-        .field("regrown_offered", d.regrown_offered)
-        .field("donor_status", m.donor_status)
-        .field("donor_work", m.donor_work)
-        .field("donor_supports", m.donor_supports)
-        .field("donor_proposed", m.donor_proposed)
-        .field("donor_violated", m.donor_violated)
-        .field("donor_added", m.donor_added)
-        .field("donor_batch", m.donor_batch)
-        .field("donor_batches", m.donor_batches)
-        .field("donor_refits", m.donor_refits)
-        .field("donor_paid", m.donor_paid)
-        .field("donor_refit_work", m.donor_refit_work)
-        .field("donor_first_work", m.donor_first_work)
-        .field("donor_first_lower", m.donor_first_lower)
-        .field("donor_last_lower", m.donor_last_lower)
-        .field("donor_cached", m.donor_cached)
-        .field("startup_work", m.startup_work)
+        .field("regrown_offered", d.regrown_offered);
+#ifdef LARCH3_RESEARCH_CONTROLS
+    describe_transfer(json, m);
+#endif
+    json.field("startup_work", m.startup_work)
         .field("startup_rows", m.startup_rows)
         .field("startup_columns", m.startup_columns)
         .field("startup_pivots", m.startup_pivots)
         .field("first_round_pivots", m.first_round_pivots)
-        .field("first_attempt_work", m.first_attempt_work)
-        .field("kept_live", m.kept_live)
-        .field("root_attempted", m.root_attempted)
-        .field("root_proved", m.root_proved)
-        .field("root_target", m.root_target)
-        .field("root_work", m.root_work)
-        .field("root_pivots", m.root_pivots)
-        .field("root_nodes", m.root_nodes)
-        .field("root_pass", m.root_pass)
-        .field("snapshot_pass", m.snapshot_pass)
+        .field("first_attempt_work", m.first_attempt_work);
+#ifdef LARCH3_RESEARCH_CONTROLS
+    describe_restart(json, m);
+#endif
+    json.field("snapshot_pass", m.snapshot_pass)
         .field("first_round_work", m.first_round_work)
         .field("first_round_lower", m.first_round_lower)
         .field("restore_policy", topology_receipt_detail::restore_name(m.restore))
@@ -1078,33 +842,11 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("guard_truncated", m.guard_truncated)
         .field("guard_points", m.guard_points)
         .field("guard_anchors", m.guard_anchors)
-        .field("guard_pairs", m.guard_pairs)
-        .field("compose_work", m.composed.work)
-        .field("compose_scanned", m.composed.scanned)
-        .field("compose_refined", m.composed.refined)
-        .field("compose_triples", m.composed.triples)
-        .field("compose_sixes", m.composed.sixes)
-        .field("compose_negative", m.composed.negative)
-        .field("compose_offered", m.composed.offered)
-        .field("compose_added", m.composed.added)
-        .field("compose_limited", m.composed.limited)
-        .field("anchor_work", m.anchor.work)
-        .field("anchor_scanned", m.anchor.scanned)
-        .field("anchor_refined", m.anchor.refined)
-        .field("anchor_triples", m.anchor.triples)
-        .field("anchor_sixes", m.anchor.sixes)
-        .field("anchor_negative", m.anchor.negative)
-        .field("anchor_offered", m.anchor.offered)
-        .field("anchor_added", m.anchor.added)
-        .field("anchor_limited", m.anchor.limited)
-        .field("focus_work", m.focus_work)
-        .field("focus_checked", m.focus_checked)
-        .field("focus_probed", m.focus_probed)
-        .field("focus_offered", m.focus_offered)
-        .field("focus_added", m.focus_added)
-        .field("panel_work", m.panel_work)
-        .field("panel_added", m.panel_added)
-        .field("last_pack_n", d.pack_n)
+        .field("guard_pairs", m.guard_pairs);
+#ifdef LARCH3_RESEARCH_CONTROLS
+    describe_composition(json, m);
+#endif
+    json.field("last_pack_n", d.pack_n)
         .field("last_pack_d", d.pack_d)
         .field("last_residue", d.pack_extra)
         .field("branch_nodes", d.branch_nodes)
@@ -1139,8 +881,10 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("branch_proved", d.branch_proved)
         .field("limited", d.limited);
     describe_temporal(json, m.temporal);
+#ifdef LARCH3_RESEARCH_CONTROLS
     describe_profile(json, m);
     describe_activation(json, m.activation);
+#endif
     describe_searches(json, m);
     json.end();
   }
@@ -1170,7 +914,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   const bool compose = c.composition != topology_receipt_detail::composition_policy::off;
   const bool selective = c.restore_set || c.restore_percent || c.restore != topology_receipt_detail::restore_policy::full;
   if (c.restore_percent > 100 || (c.restore_percent && c.restore == topology_receipt_detail::restore_policy::proof))
-    return fail(err, errc::malformed, 0, "--restore-percent requires a checkpoint policy and a value from 1 to 100");
+    return fail(err, errc::malformed, 0, "restore share requires a checkpoint policy and a value from 1 to 100");
   const bool activation = c.activation != topology_receipt_detail::activation_policy::off;
   const bool compare = c.compare_splits || c.compare_repairs || c.compare_admission;
   const bool fixed = c.fixed_bank || compare;
@@ -1178,28 +922,32 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   if (c.depth_sweeps && (!c.portfolios || (c.depth_sweeps != 1 && c.depth_sweeps != 2 && c.depth_sweeps != 4)))
     return fail(err, errc::malformed, 0, "depth sweeps require a portfolio with 1, 2 or 4 sweeps");
   if (c.release && !c.depth_sweeps)
-    return fail(err, errc::malformed, 0, "--release requires --depth-sweeps");
+    return fail(err, errc::malformed, 0, "capacity release requires depth sweeps");
   if (c.dual_shapes && (!c.portfolios || c.depth_sweeps))
-    return fail(err, errc::malformed, 0, "--dual-shapes requires a portfolio without depth sweeps");
+    return fail(err, errc::malformed, 0, "dual shape search requires a portfolio without depth sweeps");
+  if ((c.compact || c.repeated || c.weighted) && (!c.portfolios || c.dual_shapes || c.depth_sweeps))
+    return fail(err, errc::malformed, 0, "compact and repeated-site searches need a separate portfolio pass");
   if (c.operand_reserve && (!c.operands || c.operand_reserve > 3))
-    return fail(err, errc::malformed, 0, "--operand-reserve requires --operands and a policy from 1 to 3");
+    return fail(err, errc::malformed, 0, "operand reservation requires an operand search and a policy from 1 to 3");
   if (c.bundle_slots && (!c.operands || c.operand_reserve || c.bundle_slots > 4096 || c.paid_projections))
-    return fail(err, errc::malformed, 0, "--bundle-slots needs --operands, 1..4096 slots and no other reserve or paid preflight");
+    return fail(err, errc::malformed, 0, "bundling requires an operand search with 1 to 4096 slots and no other reserve or paid preflight");
   if (c.mutation_cursor != UINT64_MAX && (!c.stagger_widths || c.mutation_cursor > UINT32_MAX))
-    return fail(err, errc::malformed, 0, "--mutation-cursor requires --stagger-widths and a 32-bit offset");
+    return fail(err, errc::malformed, 0, "mutation cursor requires staggered widths and a 32-bit offset");
   if (c.mutation_period && (c.mutation_cursor == UINT64_MAX || c.mutation_period > UINT32_MAX))
-    return fail(err, errc::malformed, 0, "--mutation-period requires --mutation-cursor and a 32-bit period");
+    return fail(err, errc::malformed, 0, "mutation cycle requires a cursor and a 32-bit period");
   if (c.stagger_widths && !c.operands)
-    return fail(err, errc::malformed, 0, "--stagger-widths requires --operands");
+    return fail(err, errc::malformed, 0, "staggered widths require an operand search");
   if (c.edited_partners && (!c.stagger_widths || !c.bundle_slots))
-    return fail(err, errc::malformed, 0, "--edited-partners requires --stagger-widths and --bundle-slots");
+    return fail(err, errc::malformed, 0, "partner edits require staggered widths and bundle slots");
+  if ((c.leaf_operands || c.wide_edits) && !c.edited_partners)
+    return fail(err, errc::malformed, 0, "leaf operands and wide edits require partner edits");
   if (c.refresh_challengers && (!c.operands || !c.pilot_rounds))
-    return fail(err, errc::malformed, 0, "--refresh-challengers requires --operands and --pilot-rounds");
+    return fail(err, errc::malformed, 0, "challenger refresh requires an operand search with pilot rounds");
   if (c.paid_projections && (!options.resume || fixed || trace || c.pilot_rounds || c.stagger_widths ||
                             c.restore != topology_receipt_detail::restore_policy::full))
-    return fail(err, errc::malformed, 0, "--paid-projections requires ordinary full checkpoint resume");
+    return fail(err, errc::malformed, 0, "paid projections require an ordinary full checkpoint resume");
   if (c.admission_set && (!c.fixed_bank || compare || c.branch_bank == branch_bank_policy::full))
-    return fail(err, errc::malformed, 0, "--admission requires a single compact --fixed-bank");
+    return fail(err, errc::malformed, 0, "admission policy requires a single compact fixed bank");
   const bool advanced = searches || activation || c.root_integral || c.prefix_set ||
                         selective || c.pilot_rounds || c.early_challenger || c.cache_leaves ||
                         c.branch_scale != 1 || trace || c.profile_basis;
@@ -1224,7 +972,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
         c.operands || c.portfolios || c.targeted || compose || c.guards || c.early_challenger ||
         c.root_integral || c.pilot_rounds || c.donor || c.attribute || trace || activation ||
         c.restore != topology_receipt_detail::restore_policy::full || c.prefix_set)
-      return fail(err, errc::malformed, 0, "--fixed-bank requires resume and a branch-only search");
+      return fail(err, errc::malformed, 0, "fixed bank requires a resumed branch-only search");
     inputs.branch_percent = 100;
     inputs.campaign.fixed_bank = true;
     inputs.campaign.strong = c.strong || c.root_only;
@@ -1233,7 +981,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   if (searches && (c.attribute || activation || schedule || c.donor))
     return fail(err, errc::malformed, 0, "experimental searches require ordinary discovery without a donor or schedule");
   if (c.portfolios && (c.operands || compose || c.targeted))
-    return fail(err, errc::malformed, 0, "--portfolios conflicts with --compose, --targeted and --operands");
+    return fail(err, errc::malformed, 0, "portfolio search conflicts with composition, targeted search and operand search");
   if (c.strong && (!options.branch_percent || c.pilot_rounds))
     return fail(err, errc::malformed, 0, "strong branching requires integer search");
   if (selective && !options.resume)
@@ -1304,7 +1052,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   }
   if (!files.start(inputs, staged, err)) return false;
   if (c.paid_projections && !staged.prior_state)
-    return fail(err, errc::malformed, 0, "--paid-projections requires discovery.bin");
+    return fail(err, errc::malformed, 0, "paid projections require discovery.bin");
   if (!produce(inputs, staged, budget, r, err) ||
       !replay(staged, budget, r, err))
     return false;
@@ -1315,7 +1063,7 @@ bool build(const certificate_options& options, certificate_result& r, error& err
   if (!improve(staged, files, budget, r, err))
     return false;
   if (fixed && !r.discovery.restored)
-    return fail(err, errc::malformed, 0, "--fixed-bank requires a replayable discovery checkpoint within budget");
+    return fail(err, errc::malformed, 0, "fixed bank requires a replayable discovery checkpoint within budget");
   // Preserve the request even when a closed interval or exhausted
   // intake budget left discovery with no opportunity to run.
   r.discovery.details.restore = staged.campaign.restore;
@@ -1351,116 +1099,17 @@ int problem(byte_sink diagnostics, const char* message) noexcept {
 }
 
 bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept {
-  bool seen_work{}, seen_verify{}, seen_memory{}, seen_seconds{}, seen_starter{}, seen_time{}, seen_branch{};
-  bool seen_rounds{}, seen_scale{}, seen_split_work{};
+  bool seen_work{}, seen_verify{}, seen_memory{}, seen_seconds{};
+#ifdef LARCH3_RESEARCH_CONTROLS
+  bool seen_starter{}, seen_time{}, seen_branch{}, seen_rounds{}, seen_scale{}, seen_split_work{};
+#endif
   for (int i = 2; i < argc; ++i) {
     const ogi::string_view key{argv[i]};
-    if (certify && key == "--root-integral" && !q.campaign.root_integral) {
-      q.campaign.root_integral = true;
-      continue;
-    }
-    if (certify && key == "--adaptive-restart" && !q.adaptive_restart) {
-      q.adaptive_restart = true;
-      continue;
-    }
-    if (certify && key == "--restart-race" && !q.restart_race) {
-      q.restart_race = true;
-      continue;
-    }
-    if (certify && key == "--early-challenger" && !q.campaign.early_challenger) {
-      q.campaign.early_challenger = true;
-      continue;
-    }
-    if (certify && key == "--leaf-cache" && !q.campaign.cache_leaves) {
-      q.campaign.cache_leaves = true;
-      continue;
-    }
-    if (certify && key == "--guards" && !q.campaign.guards) {
-      q.campaign.guards = true;
-      continue;
-    }
-    if (certify && key == "--portfolio" && !q.portfolio) {
-      q.portfolio = true;
-      continue;
-    }
-    if (certify && key == "--release" && !q.campaign.release) {
-      q.campaign.release = true;
-      continue;
-    }
-    if (certify && key == "--portfolios" && !q.campaign.portfolios) {
-      q.campaign.portfolios = true;
-      continue;
-    }
-    if (certify && key == "--dual-shapes" && !q.campaign.dual_shapes) {
-      q.campaign.dual_shapes = true;
-      continue;
-    }
-    if (certify && key == "--edited-partners" && !q.campaign.edited_partners) {
-      q.campaign.edited_partners = true;
-      continue;
-    }
-    if (certify && key == "--refresh-challengers" && !q.campaign.refresh_challengers) {
-      q.campaign.refresh_challengers = true;
-      continue;
-    }
-    if (certify && key == "--compare-admission" && !q.campaign.compare_admission) {
-      q.campaign.compare_admission = true;
-      continue;
-    }
-    if (certify && key == "--paid-projections" && !q.campaign.paid_projections) {
-      q.campaign.paid_projections = true;
-      continue;
-    }
-    if (certify && key == "--stagger-widths" && !q.campaign.stagger_widths) {
-      q.campaign.stagger_widths = true;
-      continue;
-    }
-    if (certify && key == "--operands" && !q.campaign.operands) {
-      q.campaign.operands = true;
-      continue;
-    }
-    if (certify && key == "--compare-splits" && !q.campaign.compare_splits) {
-      q.campaign.compare_splits = true;
-      continue;
-    }
-    if (certify && key == "--compare-repairs" && !q.campaign.compare_repairs) {
-      q.campaign.compare_repairs = true;
-      continue;
-    }
-    if (certify && key == "--cumulative-trials" && !q.campaign.cumulative_trials) {
-      q.campaign.cumulative_trials = true;
-      continue;
-    }
-    if (certify && key == "--root-trials" && !q.campaign.root_only) {
-      q.campaign.root_only = true;
-      continue;
-    }
-    if (certify && key == "--resolve-children" && !q.campaign.resolve_children) {
-      q.campaign.resolve_children = true;
-      continue;
-    }
-    if (certify && key == "--fixed-bank" && !q.campaign.fixed_bank) {
-      q.campaign.fixed_bank = true;
-      continue;
-    }
-    if (certify && key == "--strong" && !q.campaign.strong) {
-      q.campaign.strong = true;
-      continue;
-    }
-    if (certify && key == "--revalidate" && !q.campaign.revalidate) {
-      q.campaign.revalidate = true;
-      continue;
-    }
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_certify_flags.inc"
+#endif
     if (certify && key == "--no-improve" && q.improve) {
       q.improve = false;
-      continue;
-    }
-    if (certify && key == "--targeted" && !q.campaign.targeted) {
-      q.campaign.targeted = true;
-      continue;
-    }
-    if (certify && key == "--attribute" && !q.campaign.attribute) {
-      q.campaign.attribute = true;
       continue;
     }
     if (++i == argc)
@@ -1476,31 +1125,10 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     };
     if (key == "--source" && !q.source)
       q.source = value;
-    else if (certify && key == "--admission" && !q.campaign.admission_set) {
-      using topology_receipt_detail::admission_policy;
-      const ogi::string_view mode{value};
-      if (mode == "first") q.campaign.admission = admission_policy::first;
-      else if (mode == "light") q.campaign.admission = admission_policy::light;
-      else if (mode == "diverse") q.campaign.admission = admission_policy::diverse;
-      else if (mode != "all") return false;
-      q.campaign.admission_set = true;
-    } else if (certify && key == "--operand-reserve" && !q.campaign.operand_reserve) {
-      auto& n = q.campaign.operand_reserve;
-      if (!ogi::parse_decimal_u64(value, n) || !n || n > 3) return false;
-    } else if (certify && key == "--bundle-slots" && !q.campaign.bundle_slots) {
-      auto& n = q.campaign.bundle_slots;
-      if (!ogi::parse_decimal_u64(value, n) || !n || n > 4096) return false;
-    } else if (certify && key == "--mutation-cursor" && q.campaign.mutation_cursor == UINT64_MAX) {
-      auto& n = q.campaign.mutation_cursor;
-      if (!ogi::parse_decimal_u64(value, n) || n > UINT32_MAX) return false;
-    } else if (certify && key == "--mutation-period" && !q.campaign.mutation_period) {
-      auto& n = q.campaign.mutation_period;
-      if (!ogi::parse_decimal_u64(value, n) || !n || n > UINT32_MAX) return false;
-    } else if (certify && key == "--depth-sweeps" && !q.campaign.depth_sweeps) {
-      uint64_t n{};
-      if (!ogi::parse_decimal_u64(value, n) || (n != 1 && n != 2 && n != 4)) return false;
-      q.campaign.depth_sweeps = uint8_t(n);
-    } else if (certify && key == "--resume" && !q.resume)
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_certify_limits.inc"
+#endif
+    else if (certify && key == "--resume" && !q.resume)
       q.resume = value;
     else if (key == "--witness" && !q.witness)
       q.witness = value;
@@ -1513,98 +1141,11 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     else if (key == "--work" && certify) {
       if (!number(q.work, seen_work))
         return false;
-    } else if (certify && key == "--probe" && q.campaign.probe == topology_receipt_detail::probe_policy::off) {
-      using topology_receipt_detail::probe_policy;
-      const ogi::string_view mode{value};
-      if (mode == "observe") q.campaign.probe = probe_policy::observe;
-      else if (mode == "harvest") q.campaign.probe = probe_policy::harvest;
-      else if (mode == "refit") q.campaign.probe = probe_policy::refit;
-      else if (mode == "deferred") q.campaign.probe = probe_policy::deferred;
-      else if (mode == "temporal") q.campaign.probe = probe_policy::temporal;
-      else return false;
-    } else if (certify && key == "--completion-restart" && !q.completion_restart) {
-      const ogi::string_view mode{value};
-      if (mode != "keep" && mode != "restart") return false;
-      q.completion_restart = true;
-      q.keep_incumbent = mode == "keep";
-    } else if (certify && key == "--prefix" && !q.campaign.prefix_set) {
-      using topology_receipt_detail::prefix_policy;
-      const ogi::string_view mode{value};
-      if (mode == "standard") q.campaign.prefix = prefix_policy::standard;
-      else if (mode == "large") q.campaign.prefix = prefix_policy::large;
-      else if (mode == "compact") q.campaign.prefix = prefix_policy::compact;
-      else return false;
-      q.campaign.prefix_set = true;
-    } else if (certify && key == "--activation" &&
-               q.campaign.activation == topology_receipt_detail::activation_policy::off) {
-      using topology_receipt_detail::activation_policy;
-      const ogi::string_view mode{value};
-      if (mode == "none") q.campaign.activation = activation_policy::none;
-      else if (mode == "same") q.campaign.activation = activation_policy::same;
-      else if (mode == "frozen") q.campaign.activation = activation_policy::frozen;
-      else if (mode == "refit") q.campaign.activation = activation_policy::refit;
-      else if (mode == "integer") q.campaign.activation = activation_policy::integer;
-      else return false;
-    } else if (certify && key == "--basis-reuse" && !q.campaign.profile_basis) {
-      const ogi::string_view mode{value};
-      if (mode != "measure" && mode != "siblings" && mode != "both" && mode != "paired") return false;
-      q.campaign.paired_basis = mode == "paired";
-      q.campaign.profile_basis = true;
-      q.campaign.reuse_basis = mode != "measure";
-      q.campaign.reuse_growth = mode == "both";
-    } else if (certify && key == "--starter" && q.starter == topology_starter::automatic) {
-      const ogi::string_view mode{value};
-      if (mode == "classic") q.starter = topology_starter::classic;
-      else if (mode == "early") q.starter = topology_starter::early;
-      else if (mode == "challenger") q.starter = topology_starter::challenger;
-      else return false;
-    } else if (certify && key == "--donor" && !q.campaign.donor) {
-      q.campaign.donor = value;
-    } else if (certify && key == "--donor-batch" && q.campaign.donor_batch == UINT64_MAX) {
-      if (ogi::string_view{value} == "adaptive") q.campaign.donor_batch = 0;
-      else if (!ogi::parse_decimal_u64(value, q.campaign.donor_batch) ||
-               (q.campaign.donor_batch != 32 && q.campaign.donor_batch != 128 && q.campaign.donor_batch != 512))
-        return false;
-    } else if (certify && key == "--compose" &&
-               q.campaign.composition == topology_receipt_detail::composition_policy::off) {
-      using topology_receipt_detail::composition_policy;
-      if (ogi::string_view{value} == "unions") q.campaign.composition = composition_policy::unions;
-      else if (ogi::string_view{value} == "anchor") q.campaign.composition = composition_policy::anchor;
-      else return false;
-    } else if (certify && key == "--restore" && !q.campaign.restore_set) {
-      using topology_receipt_detail::restore_policy;
-      const ogi::string_view mode{value};
-      if (mode == "proof") q.campaign.restore = restore_policy::proof;
-      else if (mode == "rows") q.campaign.restore = restore_policy::rows;
-      else if (mode == "basis") q.campaign.restore = restore_policy::basis;
-      else if (mode == "full") q.campaign.restore = restore_policy::full;
-      else return false;
-      q.campaign.restore_set = true;
-    } else if (certify && key == "--restore-percent" && !q.campaign.restore_percent) {
-      if (!ogi::parse_decimal_u64(value, q.campaign.restore_percent) ||
-          !q.campaign.restore_percent || q.campaign.restore_percent > 100) return false;
-    } else if (certify && key == "--pilot-rounds") {
-      if (!number(q.campaign.pilot_rounds, seen_rounds) || q.campaign.pilot_rounds > 64) return false;
-    } else if (certify && key == "--split-work") {
-      if (!number(q.campaign.split_work, seen_split_work)) return false;
-    } else if (certify && key == "--branch-scale") {
-      if (!number(q.campaign.branch_scale, seen_scale) || q.campaign.branch_scale > 64) return false;
-    } else if (certify && key == "--branch-bank" &&
-               q.campaign.branch_bank == topology_receipt_detail::branch_bank_policy::adaptive) {
-      using topology_receipt_detail::branch_bank_policy;
-      const ogi::string_view mode{value};
-      if (mode == "full") q.campaign.branch_bank = branch_bank_policy::full;
-      else if (mode == "compact") q.campaign.branch_bank = branch_bank_policy::compact;
-      else return false;
-    } else if (certify && key == "--starter-work") {
-      if (!number(q.starter_work, seen_starter)) return false;
-    } else if (certify && key == "--starter-seconds") {
-      if (!number(q.starter_seconds, seen_time)) return false;
-    } else if (certify && key == "--branch-percent") {
-      if (seen_branch || !ogi::parse_decimal_u64(value, q.branch_percent) || q.branch_percent > 100)
-        return false;
-      seen_branch = true;
-    } else if (key == "--verify-work" || (key == "--work" && !certify)) {
+    }
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_certify_values.inc"
+#endif
+    else if (key == "--verify-work" || (key == "--work" && !certify)) {
       if (!number(q.verify_work, seen_verify))
         return false;
     } else if (key == "--memory-mib") {
@@ -1616,7 +1157,10 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     } else
       return false;
   }
-  if (q.campaign.depth_sweeps || q.campaign.dual_shapes) q.campaign.portfolios = true;
+#ifdef LARCH3_RESEARCH_CONTROLS
+  if (q.campaign.depth_sweeps || q.campaign.dual_shapes || q.campaign.compact ||
+      q.campaign.repeated || q.campaign.weighted) q.campaign.portfolios = true;
+#endif
   return true;
 }
 } // namespace
@@ -1692,6 +1236,7 @@ bool certify_directory(const certificate_options& options, certificate_result& r
   err = {};
   if (options.prices)
     options.prices->denominator = 0;
+#ifdef LARCH3_RESEARCH_CONTROLS
   const bool restart = options.restart_race || options.adaptive_restart || options.completion_restart;
   if ((restart || options.portfolio) &&
       (options.campaign.release || options.campaign.operand_reserve || options.campaign.bundle_slots ||
@@ -1710,6 +1255,9 @@ bool certify_directory(const certificate_options& options, certificate_result& r
     return fail(err, errc::malformed, 0, "probe, basis and restore controls require a single search");
   if (restart ? certify_restart_race(options, r, err) :
       options.portfolio ? certify_portfolio(options, r, err) : build(options, r, err))
+#else
+  if (build(options, r, err))
+#endif
     return true;
   if (options.prices)
     options.prices->denominator = 0;
@@ -1745,57 +1293,23 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
     const char* usage =
         certify ? "larch3 certify (--source PATH [--witness PATH] [--plan PATH] | --resume DIR)\n"
                   "  --out NEW_DIR [--no-improve]\n"
-                  "  [--starter-work N] [--starter-seconds N] [--branch-percent 0..100]\n"
-                  "  [--starter classic|early|challenger | --portfolio] [--targeted]\n"
-                  "  [--donor DIR [--donor-batch 32|128|512|adaptive]] [--compose unions|anchor] [--guards]\n"
-                  "  [--branch-bank full|compact] [--revalidate] [--attribute]\n"
-                  "  [--early-challenger] [--branch-scale 1..64] [--leaf-cache]\n"
-                  "  [--restore proof|rows|basis|full] [--restore-percent 1..100]\n"
-                  "  [--pilot-rounds 1..64] [--restart-race]\n"
-                  "  [--adaptive-restart] [--probe observe|refit|deferred|temporal|harvest]\n"
-                  "  [--basis-reuse measure|siblings|both|paired] [--prefix standard|large|compact]\n"
-                  "  [--completion-restart restart|keep] [--root-integral]\n"
-                  "  [--activation none|same|frozen|refit|integer]\n"
-                  "  [--portfolios | --operands | --fixed-bank | --compare-splits | --compare-repairs | --compare-admission]\n"
-                  "  [--admission all|first|light|diverse] [--stagger-widths] [--paid-projections] [--depth-sweeps 1|2|4]\n"
-                  "  [--release] [--operand-reserve 1|2|3 | --bundle-slots N] [--mutation-cursor OFFSET [--mutation-period N]]\n"
-                  "  [--dual-shapes] [--edited-partners] [--refresh-challengers]\n"
-                  "  [--strong | --root-trials] [--resolve-children] [--split-work N]\n"
-                  "  [--cumulative-trials]\n"
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_certify_help.inc"
+#endif
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
-                  "Starter caps apply only to fresh automatic proofs. Reserve up to two thirds of time.\n"
-                  "Branch share applies to remaining discovery time and work after a checked fit.\n"
-                  "--restore-percent caps resumed checkpoint loading within remaining discovery work (default one third).\n"
-                  "Resume with --donor to reprice another proof's supports. --targeted adds focused projections.\n"
-                  "Fresh --portfolio runs three openings then continues the winner with an adaptive donor.\n"
-                  "--portfolios prices incidence and shared-topology projections in one automatic search.\n"
-                  "--dual-shapes adds contrast and four-site searches to the portfolio.\n"
-                  "--edited-partners uses --stagger-widths and --bundle-slots to grow pairs together.\n"
-                  "--refresh-challengers checks integer assignments during operand pilots.\n"
-                  "--operands expands complementary rows and neighborhoods of surviving assignments.\n"
-                  "--strong compares candidate splits by solving trial child relaxations.\n"
-                  "--fixed-bank branches from a restored bank without discovery or prior splits.\n"
-                  "--compare-splits checks five independent split policies on one restored fixed bank.\n"
-                  "--compare-repairs compares cumulative trials and revalidation on one compact bank.\n"
-                  "--cumulative-trials shares a hard third of compact branch work across --strong repairs.\n"
-                  "--root-trials tests split alternatives only at each root of a fixed search.\n"
-                  "--resolve-children solves chosen children again without retaining trial payments.\n"
-                  "--split-work caps branch work per fixed policy within the overall budget.\n"
-                  "--compose compares group unions with single-site growth. --guards prices compatible splits.\n"
-                  "--revalidate rechecks prior leaf payments during compact branching.\n"
-                  "--early-challenger tries one integer probe before guard pricing.\n"
-                  "--leaf-cache reuses checked leaves within a compact repair sequence.\n"
-                  "--restart-race compares four restore policies on resume, then continues the winner.\n"
-                  "--adaptive-restart challenges a restored checkpoint with proof-only pricing.\n"
-                  "--probe traces fits or schedules an early refit. --basis-reuse profiles integer search.\n"
-                  "--attribute measures a single frozen-price round instead of continuing separation.\n"
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_certify_notes.inc"
+#endif
                   "Defaults are 12000000000 work, 24000000000 verify work, 1024 MiB and 60 seconds.\n"
                 : "larch3 verify (--certificate DIR | --source PATH --proof PATH) "
                   "[--witness PATH] [--plan PATH]\n"
                   "  [--verify-work N] [--memory-mib N] [--seconds N]\n"
                   "larch3 verify --solution DIR [--verify-work N] [--memory-mib N] [--seconds N]\n"
-                  "larch3 verify --joint DIR [--verify-work N] [--memory-mib N] [--seconds N]\n"
-                  "Defaults are 24000000000 verify work, 1024 MiB and 60 seconds.\n";
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "larch3_research_verify_help.inc"
+#endif
+                  "Default verify work is 24000000000. Solutions default to 4096 MiB and 420 seconds.\n"
+                  "Certificates default to 1024 MiB and 60 seconds.\n";
     return output.write(usage) && output.flush() ? 0 : 2;
   }
   certificate_options opts{};

@@ -18,6 +18,77 @@ void check(bool value, const char* text, int line) {
 
 constexpr uint64_t full = 1'000'000'000;
 
+void repeated_and_weighted() {
+  // First three sites support a shared binary triple with one doubled
+  // coefficient. Additional copies in a wider block must not displace
+  // that panel even when all live prices are high.
+  topology_bound_deviation a[]{{1, 2}, {3, 2}}, b[]{{0, 2}, {1, 2}, {4, 2}}, c[]{{2, 2}, {3, 2}, {4, 2}};
+  const topology_bound_column cols[]{{a, 2, 1}, {b, 3, 1}, {c, 3, 1}, {a, 2, 1},
+                                     {b, 3, 1}, {c, 3, 1}, {a, 2, 1}, {b, 3, 1}};
+  const topology_bound_input input{cols, 8, 5};
+  memory_budget memory{1 << 25};
+  topology_bound_meter work{full};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank weights{memory};
+  hybrid_bank bank{memory}, replay{memory};
+  buffer<double> prices{memory, true}, point{memory, true};
+  error err{};
+  topology_structure_block first{}, last{};
+  first.block = {{1, 2, 3}, 3};
+  last.block = {{4, 5, 6, 7, 8}, 5};
+  first.lower = 5;
+  last.lower = 7;
+  CHECK(structure.blocks.push(first, err) && structure.blocks.push(last, err));
+  CHECK(prices.resize(8, err) && point.resize(8, err));
+  for (auto& x : prices) x = 20;
+  wide_recipe rows{memory}, menu{memory};
+  portfolio_search search{memory};
+  portfolio_report stats{};
+  search.repeated = true;
+  CHECK(search.generate(input, structure, bank, rows, prices, point, 0, {}, menu, stats, work, err));
+  CHECK(stats.triples == 1 && stats.weighted == 1 && stats.near == 1 && stats.shape_offered == 1);
+  // Replay the proposed projections without any structural premises.
+  topology_structure_bank independent{memory};
+  CHECK(build_hybrid_rows(input, independent, weights, menu.primitives.data(), menu.primitives.size(),
+                          menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+  CHECK(replay.rows[0].rhs == 3 && replay.rows[0].count == 3);
+  for (const auto& k : replay.coefficients) CHECK(k.column < 3);
+  stats = {};
+  search.repeated = false;
+  search.weighted = true;
+  CHECK(search.generate(input, structure, bank, rows, prices, point, 1, {}, menu, stats, work, err));
+  CHECK(stats.weighted && stats.dual_scans == 3 && stats.shape_offered > stats.triples);
+  CHECK(build_hybrid_rows(input, independent, weights, menu.primitives.data(), menu.primitives.size(),
+                          menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+
+  // No pair violates the initial prices. Later numerical sweeps must
+  // discover projections without modifying those prices or the prior.
+  hybrid_bank scratch{memory};
+  scratch.sites = scratch.columns = input.sites;
+  bridge_report report{};
+  CHECK(discover_bridge(input, prices.data(), prices.size(), 128, 0, memory, work,
+                        menu, report, err, true, &bank, false, nullptr, bridge_menu::weighted, &scratch));
+  CHECK(report.triples && report.near == menu.primitives.size() && bank.rows.empty());
+  for (auto x : prices) CHECK(x == 20);
+  CHECK(build_hybrid_rows(input, independent, weights, menu.primitives.data(), menu.primitives.size(),
+                          menu.labels.data(), menu.labels.size(), memory, work, replay, err));
+  CHECK(replay.rows.size() == report.near && scratch.rows.size() >= report.near);
+  topology_bound_meter short_lease{120'000};
+  hybrid_bank limited{memory};
+  limited.sites = limited.columns = input.sites;
+  CHECK(!discover_bridge(input, prices.data(), prices.size(), 128, 0, memory, short_lease,
+                         menu, report, err, true, &bank, false, nullptr, bridge_menu::weighted, &limited));
+  CHECK(short_lease.stop == topology_bound_stop::work_limit && menu.primitives.empty() &&
+        menu.labels.empty() && !report.triples);
+  CHECK(!discover_bridge(input, prices.data(), prices.size(), 128, 0, memory, work,
+                         menu, report, err, true, &bank, false, nullptr, bridge_menu::weighted, &bank));
+  CHECK(err.code == errc::malformed && bank.rows.empty());
+  err = {};
+  structure.blocks[0].block.sites[0] = 9;
+  CHECK(!search.generate(input, structure, bank, rows, prices, point, 1, {}, menu, stats, work, err));
+  CHECK(err.code == errc::malformed && !menu.primitives.size());
+}
+
 void contrasts() {
   // Nine ternary characters expose eighteen reference-polarized contrasts.
   // Site winners hide several valid triples, including doubled normals.
@@ -620,6 +691,7 @@ void lineage() {
 } // namespace
 
 int main() {
+  repeated_and_weighted();
   contrasts();
   contact_residual();
   mixed_sweep();

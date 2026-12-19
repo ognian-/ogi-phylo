@@ -91,6 +91,7 @@ struct separator {
   size_t lanes{};
   bool portfolio{};
   size_t dormant{};
+  bool compact_scan{};
 
   bool prepare(size_t columns) noexcept {
     if (!input.columns || !input.sites || input.leaves >= (SIZE_MAX - 1) / 2 || !bank.available)
@@ -343,8 +344,9 @@ struct separator {
       }
     }
     const auto first = out.labels.size();
-    const bool retain = portfolio && !one && lanes >= 3 && dormant < cap.emissions / 5 &&
-                        sum >= double(debit) - epsilon && sum <= double(debit) + .125;
+    const bool retain = portfolio && !one && (compact_scan || lanes >= 3) &&
+                        dormant < cap.emissions / (compact_scan ? 3 : 5) &&
+                        sum >= double(debit) - epsilon && sum <= double(debit) + (compact_scan ? .5 : .125);
     if (!work.take(vars.size())) return false;
     for (auto& v : vars) {
       if (!v.selected) continue;
@@ -398,15 +400,59 @@ struct separator {
     return true;
   }
 
+  // An expensive representative can keep a useful subfamily from
+  // competing. Drop its dependent circuits together. Each remaining
+  // circuit retains its own pivot witness on the induced support.
+  bool trim_label() noexcept {
+    size_t chosen = vars.size();
+    double best = epsilon;
+    if (!work.take(vars.size())) return false;
+    for (size_t i = 0; i < vars.size(); ++i) {
+      const auto& v = vars[i];
+      if (!v.count || v.count >= deps.size()) continue;
+      const auto saving = v.price / double(v.count);
+      if (saving > best) {
+        chosen = i;
+        best = saving;
+      }
+    }
+    if (chosen == vars.size()) return true;
+    const auto remaining = deps.size() - vars[chosen].count;
+    for (auto& c : deps) {
+      if (!work.take(1 + c.count)) return false;
+      for (size_t k = 0; k < c.count; ++k)
+        if (labels[c.first + k] == chosen) {
+          c.removed = true;
+          break;
+        }
+      if (!c.removed) continue;
+      if (!work.take(c.count)) return false;
+      for (size_t k = 0; k < c.count; ++k) --vars[labels[c.first + k]].count;
+    }
+    if (!emit(remaining)) return false;
+    for (auto& c : deps) {
+      if (!work.take()) return false;
+      if (!c.removed) continue;
+      if (!work.take(c.count)) return false;
+      for (size_t k = 0; k < c.count; ++k) ++vars[labels[c.first + k]].count;
+      c.removed = false;
+    }
+    return true;
+  }
+
   bool offers() noexcept {
     if (deps.empty()) return true;
-    if (cap.broad && cap.stratified && lanes >= 8 && prices && deps.size() > 2) {
+    if ((compact_scan || (cap.broad && cap.stratified && lanes >= 8)) && prices && deps.size() > 2) {
       if (!prefix_offer()) return false;
       if (out.truncated) return true;
     }
     if (!emit(deps.size())) return false;
     if (out.truncated || deps.size() == 1) return true;
-    if (cap.stratified && lanes > 2) {
+    if (compact_scan && prices) {
+      if (!trim_label()) return false;
+      if (out.truncated) return true;
+    }
+    if (compact_scan || (cap.stratified && lanes > 2)) {
       // A single wide set can generate dozens of unit circuits. Keep
       // the union, the cheapest circuit, and the pruned union below.
       if (!work.take(deps.size())) return false;
@@ -830,6 +876,87 @@ struct separator {
     return true;
   }
 
+  // Explore contractions before extending a parent. The adjacency lists
+  // use both rank edges and co-occurrences in paid incidence rows (including
+  // cut operands). Repeated neighbors get proportionally more chances.
+  bool compact_groups(const widen_frontier& queue) noexcept {
+    struct edge { size_t to{}, next{}; };
+    buffer<edge> arcs{memory, true};
+    buffer<size_t> heads{memory, true};
+    if (!work.take(blocks.size()) || !heads.resize(blocks.size(), err)) return false;
+    const auto link = [&](size_t i, size_t j) noexcept {
+      if (!arcs.push({j, heads[i]}, err)) return false;
+      heads[i] = arcs.size();
+      return true;
+    };
+    for (const auto& r : bank.ranks) {
+      if (!work.take(2)) return false;
+      if (r.rank && (!link(r.left, r.right) || !link(r.right, r.left))) return false;
+    }
+    for (const auto& p : queue.parents) {
+      if (!work.take(1 + p.count * p.count)) return false;
+      for (size_t j = 0; j < p.count; ++j)
+        for (size_t k = 0; k < j; ++k)
+          if (!link(p.blocks[j], p.blocks[k]) || !link(p.blocks[k], p.blocks[j])) return false;
+    }
+    const auto neighbors = [&](group& g, uint64_t salt) noexcept {
+      const auto pivot = g.blocks[salt % g.count];
+      size_t pick{}, count{};
+      for (auto k = heads[pivot]; k;) {
+        if (!work.take(1 + g.count)) return false;
+        const auto& e = arcs[k - 1];
+        k = e.next;
+        if (!g.has(e.to) && mix(salt + k) % ++count == 0) pick = e.to;
+      }
+      if (count) g.add(pick, cap.width);
+      return true;
+    };
+    const auto limit = size_t(cap.width < 6 ? cap.width : 6);
+    const auto roots = queue.parents.size();
+    const auto top = priority.size() < 64 ? priority.size() : size_t{64};
+    const auto rounds = cap.groups > UINT64_MAX / 4 ? UINT64_MAX : 4 * cap.groups;
+    for (uint64_t turn = 0; turn < rounds && !out.truncated; ++turn) {
+      if (!work.take(1 + max_width * max_width)) return false;
+      const auto salt = mix(cap.pass * 137 + turn + 1);
+      const auto round = roots ? turn / roots : turn;
+      const auto mode = roots && !round ? 0 : (round + cap.pass) % 4;
+      group g{};
+      if (roots && mode != 3) {
+        const auto& parent = queue.parents[(turn + mix(cap.pass)) % roots];
+        g = support(parent);
+        auto want = g.count > 2 ? g.count - 1 : g.count;
+        if (want > limit) want = limit;
+        if (mode == 2 && want > 2) want = 2 + salt % (want - 1);
+        // Sweep every possible single deletion across passes. Also
+        // collapse broad parents directly to tractable small supports.
+        while (g.count > want) {
+          const auto drop = (cap.pass + round + g.count) % g.count;
+          --g.count;
+          for (size_t k = drop; k < g.count; ++k) g.blocks[k] = g.blocks[k + 1];
+        }
+        if (!examine(g, out.compact_groups)) return false;
+        if (out.truncated || (mode == 0 && parent.count > 2)) continue;
+      } else {
+        // Small rank neighborhoods can have no paid parent yet.
+        g.add(priority[(cap.pass + turn) % top], limit);
+      }
+      const auto want = 2 + (salt >> 8) % (limit - 1);
+      while (g.count < want) {
+        const auto before = g.count;
+        if (!neighbors(g, mix(salt + before))) return false;
+        if (before == g.count) {
+          if (!work.take(top * (1 + g.count))) return false;
+          for (size_t j = 0; j < top && before == g.count; ++j)
+            g.add(priority[(salt + j) % top], limit);
+        }
+        if (before == g.count) break;
+        if (!examine(g, out.compact_groups)) return false;
+        if (out.truncated) break;
+      }
+    }
+    return true;
+  }
+
   // Carry an independent position in the one-block, high-degree pair and
   // overlapping-parent menus. A temporary loss of payment slows a parent
   // without resetting its position. Revisit old supports under new prices.
@@ -868,6 +995,21 @@ struct separator {
     const auto limit = stage == 1 ? 4u : stage == 2 ? 6u : stage < 5 || widest < 6 ? 10u : 16u;
     if (cap.width > limit) cap.width = limit;
     if (cap.width > priority.size()) cap.width = priority.size();
+    if (cap.compact) {
+      const auto limits = cap;
+      cap.groups = 1 + (limits.groups - 1) / 3;
+      const auto scan = 1 + (limits.emissions - 1) / 2;
+      if (cap.groups > scan) cap.groups = scan;
+      cap.emissions = 1 + (limits.emissions - 1) / 3;
+      compact_scan = true;
+      const auto ok = compact_groups(queue);
+      out.compact_added = out.rows.size();
+      if (!ok) return false;
+      compact_scan = false;
+      cap = limits;
+      out.truncated = out.groups >= cap.groups || out.rows.size() >= cap.emissions;
+      if (out.truncated) return true;
+    }
     if (queue.parents.empty()) return stratified(nullptr, 0, nullptr, 0);
     const auto count_parents = queue.parents.size();
     const auto top = priority.size() < 25 ? priority.size() : size_t{25};
@@ -973,6 +1115,10 @@ bool discover_widen(topology_bound_input input, const topology_structure_bank& s
         work.stop = topology_bound_stop::none;
         if (!work.take(0)) return false;
       }
+    } else if (limits.compact) {
+      widen_frontier queue{memory};
+      queue.bootstrap = true;
+      if (!s.lineage(queue, seeds, seed_count, labels, label_count)) return false;
     } else if (limits.stratified) {
       if (!s.stratified(seeds, seed_count, labels, label_count)) return false;
     } else {

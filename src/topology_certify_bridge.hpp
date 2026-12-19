@@ -17,7 +17,11 @@ struct bridge_report {
 // sparse triples and panels with a common alternate tip and one
 // private alternate tip per member, up to six sites. Larger panels
 // require fractional prices on every member, triples on at least one.
-enum class bridge_menu : uint8_t { standard, contrasts, extensions, stars };
+// The repeated menu searches a restricted input for all short wedges
+// including slack ones. The weighted menu reserves additional slots for
+// pairs before growing shared triples. Keep site ordinals intact when
+// masking columns.
+enum class bridge_menu : uint8_t { standard, contrasts, extensions, stars, repeated, weighted };
 
 // Separate against one price vector in original site order. All recipes
 // carry actual named tip ranks. Only exact materialization by build_hybrid_rows
@@ -29,11 +33,14 @@ enum class bridge_menu : uint8_t { standard, contrasts, extensions, stars };
 // and triple violations and spreads the wedge budget across contrasts.
 // Supplying live site prices alongside the projection prices activates a
 // triple-only sweep with separate slots for rare and tight incident pairs.
+// The optional weighted scratch bank starts with positive block excess
+// floors only. Repeated numerical sweeps append candidate rows there.
+// Scratch masses are never treated as proof weights.
 // It makes no claim of separation closure.
 bool discover_bridge(topology_bound_input, const double *prices, size_t columns, uint64_t cap, uint64_t pass,
                      memory_budget &, topology_bound_meter &, wide_recipe &, bridge_report &,
                      error &, bool streaming = false, const hybrid_bank* prior = nullptr,
                      bool projections = false, const buffer<double>* live = nullptr,
-                     bridge_menu menu = bridge_menu::standard) noexcept;
+                     bridge_menu menu = bridge_menu::standard, hybrid_bank* scratch = nullptr) noexcept;
 
 } // namespace matsen::larch3::topology_receipt_detail

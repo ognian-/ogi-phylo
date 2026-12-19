@@ -8,6 +8,10 @@ namespace matsen::larch3::topology_receipt_detail {
 
 struct claim;
 
+// Long paired projection searches can grow past the original checkpoint
+// ceiling. The file is optional, metered and bounded before allocation.
+inline constexpr size_t discovery_byte_limit = 192U << 20;
+
 // Decode hints only. In particular this neither checks the matrix pin
 // nor restores a bank. Every retained row must be reconstructed before
 // it can be used, including the dependencies of every cut and operand.
@@ -59,7 +63,7 @@ bool discovery_keys(const hybrid_bank&, const hybrid_carry&, size_t primitives,
 
 // Replace the private staged checkpoint atomically. No endpoint, certificate,
 // pointer, numerical inverse or unchecked proof row is ever serialized.
-// If oversize is supplied, a valid extent that would exceed the 64 MiB
+// If oversize is supplied, a valid extent that would exceed the 192 MiB
 // sidecar limit is reported separately so a proof can still be issued.
 bool save_discovery(const char* path, const claim&, const wide_recipe&, const hybrid_bank&,
                     const hybrid_carry&, const buffer<uint8_t>& keep, const spread_bank&,

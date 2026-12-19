@@ -10,6 +10,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 set(LARCH3_SANITIZER "none" CACHE STRING "none, address, undefined, or thread")
 set(LARCH3_PUBLIC_RELEASE ON)
 set(LARCH3_PRODUCTION ON)
+set(LARCH3_RESEARCH_CONTROLS OFF)
 option(BUILD_TESTING "Build the focused Larch3 regression tests" OFF)
 include(CTest)
 

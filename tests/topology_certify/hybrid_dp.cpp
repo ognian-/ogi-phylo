@@ -182,6 +182,32 @@ void limits() {
   CHECK(err.code == errc::invalid_graph && !report.complete);
 }
 
+void growth_limit() {
+  // Nine overlapping inequalities share every site except their own.
+  // The exploratory trellis stops before a complete price is known.
+  memory_budget memory{1 << 20};
+  topology_bound_meter work{10'000'000};
+  hybrid_bank bank{memory};
+  bank.columns = bank.sites = 9;
+  topology_weight_selection picks[9]{};
+  error err{};
+  for (size_t i = 0; i < 9; ++i) {
+    CHECK(bank.rows.push({bank.coefficients.size(), 8, 1}, err));
+    for (size_t j = 0; j < 9; ++j)
+      if (j != i) CHECK(bank.coefficients.push({j, 1}, err));
+    picks[i] = {i, {1, 16}};
+  }
+  hybrid_packing packing{memory};
+  const topology_weight_slate_view slate{picks, 9};
+  CHECK(check_hybrid_packing(bank, slate, memory, work, packing, err));
+  const auto saved = memory.current();
+  hybrid_dp_report report{};
+  CHECK(prove_hybrid_dp(bank, slate, packing, 2, 128, memory, work, report, err));
+  CHECK(!report.complete && report.peak == 128 && !report.extra && memory.current() == saved);
+  CHECK(prove_hybrid_dp(bank, slate, packing, 2, 4096, memory, work, report, err));
+  CHECK(report.complete && report.peak > 128 && report.extra && memory.current() == saved);
+}
+
 void overflow() {
   memory_budget memory{1 << 20};
   topology_bound_meter work{1'000'000};
@@ -207,6 +233,7 @@ void overflow() {
 int main() {
   parity();
   limits();
+  growth_limit();
   exhaustive();
   overflow();
 }

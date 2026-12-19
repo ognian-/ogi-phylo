@@ -51,12 +51,17 @@ cat > include/larch3/base.hpp <<'CPP'
 #else
 #ifdef LARCH3_CHAIN_ONLY
 #include "second.hpp"
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "not-exported.hpp"
+#else
+#include "production.inc"
+#endif
 #else
 #include "private.inc"
 #endif
 #endif
 CPP
-touch include/larch3/private.inc
+touch include/larch3/{private.inc,production.inc}
 touch src/public.cpp src/private.cpp src/unused.hpp private.py
 touch tests/topology_certify/production_{one,two}.{cpp,cmake}
 reject "$inventory" --write  # missing transitive header
@@ -73,7 +78,7 @@ cmp "$out/README.md" README.production.md
 cmp "$out/LICENSE.research" LICENSE
 [[ -e $out/include/larch3/second.hpp && -e $out/tests/topology_certify/production_two.cmake ]]
 [[ ! -e $out/src/private.cpp && ! -e $out/src/unused.hpp && ! -e $out/private.py ]]
-[[ ! -e $out/include/larch3/private.inc ]]
+[[ ! -e $out/include/larch3/private.inc && -f $out/include/larch3/production.inc ]]
 reject "$script" --clean --dest "$out" --apply
 touch "$out/unexpected"
 reject "$script" --check --dest "$out"

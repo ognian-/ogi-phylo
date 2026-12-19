@@ -20,19 +20,19 @@ struct row_sum {
 
   explicit row_sum(memory_budget& m) noexcept : columns{m, true}, selected{m, true} {}
 
-  bool initialize(const hybrid_bank& bank, topology_bound_meter& work, error& err) noexcept {
+  bool initialize(const hybrid_bank& bank, topology_bound_meter& work, error& err, bool ordered = false) noexcept {
     if (!bank.sites || bank.sites > bank.columns)
       return fail(err, errc::malformed, 0, "invalid hybrid column domain");
-    return work.take(bank.columns) && work.take(bank.rows.size()) && columns.resize(bank.columns, err) &&
-           selected.resize(bank.rows.size(), err);
+    return work.take(bank.columns) && (ordered || work.take(bank.rows.size())) &&
+           columns.resize(bank.columns, err) && (ordered || selected.resize(bank.rows.size(), err));
   }
 
   bool add(const hybrid_bank& bank, size_t index, uint64_t factor, topology_bound_meter& work,
            error& err) noexcept {
     if (!work.take()) return false;
-    if (index >= selected.size() || selected[index] || !factor)
+    if (index >= bank.rows.size() || (!selected.empty() && selected[index]) || !factor)
       return fail(err, errc::malformed, index, "invalid or repeated hybrid row");
-    selected[index] = 1;
+    if (!selected.empty()) selected[index] = 1;
     const auto& row = bank.rows[index];
     if (!row.divisor || !row.count || row.first > bank.coefficients.size() ||
         row.count > bank.coefficients.size() - row.first)
@@ -85,11 +85,22 @@ bool include_mass(topology_weight_fraction& mass, uint64_t divisor, uint64_t& de
 } // namespace
 
 bool append_hybrid_cut(hybrid_bank& bank, const hybrid_multiplier* terms, size_t count, uint64_t divisor,
-                       memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+                       memory_budget& memory, topology_bound_meter& work, error& err, bool try_ordered) noexcept {
   if (!terms || !count || count > bank.rows.size() || divisor < 2)
     return fail(err, errc::malformed, count, "invalid rounded hybrid cut");
+  // Strict order proves uniqueness. Keep accepting unsorted input with the
+  // ordinary duplicate check, including repeats separated by other terms.
+  bool ordered = try_ordered;
+  if (ordered) {
+    if (!work.take(count)) return false;
+    for (size_t i = 1; i < count; ++i)
+      if (terms[i - 1].row >= terms[i].row) {
+        ordered = false;
+        break;
+      }
+  }
   row_sum sum{memory};
-  if (!sum.initialize(bank, work, err)) return false;
+  if (!sum.initialize(bank, work, err, ordered)) return false;
   for (size_t i = 0; i < count; ++i) {
     const auto& term = terms[i];
     if (!term.multiplier || term.multiplier >= divisor)

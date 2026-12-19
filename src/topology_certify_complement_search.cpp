@@ -1,10 +1,70 @@
 #include "topology_certify_complement_search.hpp"
 #include "topology_certify_block_count.hpp"
+#include "topology_certify_edit_count.hpp"
 #include "topology_certify_growth.hpp"
 #include "topology_certify_paid.hpp"
+#include "topology_certify_verify_internal.hpp"
 #include <ogi/fallible_sort_u64.hpp>
 
 namespace matsen::larch3::topology_receipt_detail {
+
+bool leaf_operand_ids(const frame& proof, size_t weights, memory_budget& memory, topology_bound_meter& work,
+                      buffer<uint8_t>& ids, width_report& stats, error& err) noexcept {
+  uint64_t version{};
+  if (!proof.header.number("proof_version", version, err)) return false;
+  ids.clear();
+  if (version != 6) return true;
+  wide_recipe prior{memory};
+  if (!prior.decode(proof, memory, work, err)) return false;
+  buffer<uint8_t> used{memory, true};
+  const auto n = prior.primitives.size();
+  if (!work.take(n + prior.cuts.size()) || !used.resize(n + prior.cuts.size(), err) ||
+      !work.take(weights) || !ids.resize(weights, err)) return false;
+  for (auto& b : ids) b = 0;
+  fields row{memory};
+  for (const auto& item : proof.rows) {
+    if (!work.take()) return false;
+    if (item.kind != row_kind::hybrid) continue;
+    if (!row.parse(item.payload, item.offset, work, err)) return false;
+    if (row.find("kind") != "leaf") continue;
+    auto text = row.find("terms");
+    if (!work.take(text.size())) return false;
+    while (!text.empty()) {
+      if (!work.take()) return false;
+      const auto end = text.find(',');
+      const auto pair = text.substr(0, end);
+      const auto colon = pair.find(':');
+      uint64_t i{}, mass{};
+      if (colon == string_view::npos || !ogi::parse_decimal_u64(pair.substr(0, colon), i) ||
+          i >= used.size() || !ogi::parse_decimal_u64(pair.substr(colon + 1), mass))
+        return fail(err, errc::malformed, item.offset, "invalid leaf operand reference");
+      if (mass) used[i] = 1;
+      if (end == string_view::npos) break;
+      text = text.substr(end + 1);
+    }
+  }
+  if (!work.take(used.size() + prior.inputs.size() + prior.labels.size())) return false;
+  for (size_t i = 0; i < prior.cuts.size(); ++i) {
+    if (!used[n + i]) continue;
+    const auto& c = prior.cuts[i];
+    for (size_t j = 0; j < c.count; ++j) used[prior.inputs[c.first + j].row] = 1;
+  }
+  for (size_t i = 0; i < n; ++i) {
+    const auto& p = prior.primitives[i];
+    if (!used[i] || (p.kind != hybrid_kind::cycle && p.kind != hybrid_kind::triple)) continue;
+    ++stats.leaf_rows;
+    for (size_t j = 0; j < p.count; ++j) {
+      const auto x = prior.labels[p.first + j];
+      if (x.block >= weights || x.tip >= weights)
+        return fail(err, errc::malformed, i, "leaf projection outside weight bank");
+      ids[x.block] = ids[x.tip] = 1;
+    }
+  }
+  if (!work.take(ids.size())) return false;
+  for (auto id : ids) stats.leaf_supports += id;
+  return true;
+}
+
 namespace {
 
 // Bound the advisory panel, not the proof. A fresh pass rotates equally
@@ -49,6 +109,7 @@ struct search {
   bool interacting{};
   width_report* widths{};
   buffer<uint64_t>* retained{};
+  const buffer<uint8_t>* leaf_ids{};
   buffer<uint64_t> next_retained{memory, true};
 
   size_t tips{}, live{}, challengers[max_points]{};
@@ -176,6 +237,13 @@ struct search {
     const auto n = rows.primitives.size(), w = weights.rows.size();
     if (!work.take(n + w) || !roles.resize(n + w, err) ||
         !work.take(n + w) || !fingerprints.resize(n + w, err)) return false;
+    if (leaf_ids && !leaf_ids->empty()) {
+      if (leaf_ids->size() != w)
+        return fail(err, errc::malformed, w, "inconsistent leaf operand catalogue");
+      if (!work.take(w)) return false;
+      for (size_t i = 0; i < w; ++i)
+        if ((*leaf_ids)[i]) roles[i] = 1;
+    }
     for (const auto& s : rows.selection) {
       if (!work.take()) return false;
       if (s.row < n || !s.weight.numerator) continue;
@@ -269,7 +337,7 @@ struct search {
       uint64_t id{}, debit{}, epochs{};
       double slack{};
       unsigned degree{}, paid{};
-      bool selected{}, prior{};
+      bool selected{}, prior{}, leaf{};
     };
     struct item {
       size_t id[3]{}, count{};
@@ -308,6 +376,7 @@ struct search {
       }
       owners[i] = table[slot];
       auto& g = group[table[slot] - 1];
+      if (leaf_ids && i < leaf_ids->size() && (*leaf_ids)[i]) g.leaf = true;
       g.paid |= roles[i] & 6;
       g.epochs |= fingerprints[i];
       if (g.degree < 15) g.degree += roles[i] >> 4;
@@ -351,6 +420,27 @@ struct search {
     if (!work.take(group.size())) return false;
     for (auto& g : group)
       if (g.paid && !keep(g)) return false;
+    // A v6 proof can depend on interactions invisible at the root fit.
+    // Protect those operands in spare slots after the full paid closure.
+    // Rotate a few into the actual mutation panel, dormant supports first.
+    size_t leaf_lead{};
+    if (leaf_ids && !leaf_ids->empty()) {
+      if (!work.take(2 * group.size())) return false;
+      for (unsigned paid = 0; paid <= 1; ++paid) {
+        for (size_t j = 0; j < group.size(); ++j) {
+          auto& g = group[(mix(pass) % group.size() + j) % group.size()];
+          if (!g.leaf || bool(g.paid) != bool(paid)) continue;
+          if (!g.selected && next_retained.size() < w.bundle_slots && !keep(g)) return false;
+          if (!g.selected) continue;
+          ++w.leaf_kept;
+          if (leaf_lead < cap / 48) {
+            allow[g.id] = 3;
+            ++leaf_lead;
+          }
+        }
+      }
+      w.leaf_parents += leaf_lead;
+    }
 
     // Rank whole interactions by joint slack after crediting their
     // checked bonus. Condition on repeated participation and continuity
@@ -424,7 +514,7 @@ struct search {
       for (size_t j = 0; j < a.count; ++j) {
         auto& g = group[a.id[j]];
         if (!keep(g)) return false;
-        if (promote) allow[g.id] = 2;
+        if (promote && allow[g.id] != 3) allow[g.id] = 2;
       }
       if (promote) lead -= a.count;
       if (a.count == 1) ++singles;
@@ -449,7 +539,7 @@ struct search {
         uint64_t tie{};
       };
       buffer<seed> seeds{memory, true};
-      const auto limit_pairs = cap / 16;
+      const auto limit_pairs = (cap / 8 - leaf_lead) / 2;
       if (!work.take(rows.primitives.size() + 3 * limit_pairs) ||
           !seeds.reserve(limit_pairs, err) || !partners.reserve(2 * limit_pairs, err)) return false;
       for (const auto& p : rows.primitives) {
@@ -459,6 +549,7 @@ struct search {
         const auto& a = group[owners[ab.block] - 1];
         const auto& b = group[owners[ab.tip] - 1];
         if (!a.selected || !b.selected || a.id == b.id) continue;
+        if (allow[a.id] == 3 || allow[b.id] == 3) continue;
         const auto slack = a.slack + b.slack - double(p.index);
         if (slack > 1.0 + epsilon) continue;
         const seed candidate{a.id, b.id, slack, mix(a.id ^ mix(b.id ^ mix(pass)))};
@@ -509,8 +600,32 @@ struct search {
     return true;
   }
 
+  bool prepare_pairs() noexcept {
+    if (slots) return true;
+    slots = 1;
+    while (slots < 2 * tips) slots *= 2;
+    return work.take(slots + 2 * tips) && forest.resize(2 * tips, err) && seen.resize(slots, err);
+  }
+
+  bool project(operand& a, const uint64_t* sites, size_t width, size_t slot) noexcept {
+    topology_counted_block obs{memory};
+    const auto census = widths && widths->wide_edits ? project_topology_edit : project_topology_components;
+    if (!census(input, sites, width, memory, work, obs, err)) return false;
+    if (obs.names_to_row.size() != tips || !obs.rows.size() || obs.rows.size() > tips)
+      return fail(err, errc::invalid_graph, slot, "inconsistent complementary observations");
+    a.classes = obs.rows.size();
+    if (!work.take(tips)) return false;
+    for (size_t t = 0; t < tips; ++t)
+      colors[slot * tips + t] = uint32_t(obs.names_to_row[t]);
+    return true;
+  }
+
   bool mutate(size_t cap) noexcept {
-    const auto count = panel.size() < cap / 8 ? panel.size() : cap / 8;
+    const bool wide = widths && widths->wide_edits;
+    // Keep both sides of the paired seeds, then spend the extra wide
+    // parent slots on projections with individual payments.
+    const auto room = cap / (wide ? 4 : 8);
+    const auto count = panel.size() < room ? panel.size() : room;
     if (!count) return true;
     if (partners.size() > count)
       return fail(err, errc::malformed, partners.size(), "inconsistent partner panel");
@@ -545,7 +660,7 @@ struct search {
     auto local = work;
     local.limit = local.used + (local.limit - local.used) / 3;
     const auto* target = live ? points.coordinates.data() + challengers[0] : nullptr;
-    const bool ok = mutate_operands(input, opt.dual.data(), target, parents, pass, cap, memory,
+    const bool ok = mutate_operands(input, opt.dual.data(), target, parents, pass, wide ? 4 * cap : cap, memory,
                                     local, batch, report.mutations, err, widths, partners.size() / 2);
     if (widths) {
       ++widths->calls;
@@ -560,13 +675,69 @@ struct search {
       return false;
     }
     const auto base = fingerprints.size();
-    const auto keep = cap / 2;
+    const auto keep = wide ? cap : cap / 2;
     if (base > SIZE_MAX - keep)
       return fail(err, errc::overflow, base, "mutation index overflow");
     if (!work.take(base + keep) || !fingerprints.reserve(base + keep, err) ||
         !edits.primitives.reserve(keep, err) || !edits.labels.reserve(keep * topology_block_sites_max, err))
       return false;
-    for (const auto& p : batch.primitives) {
+    // Unlike the pass-ordered baseline, compare all completed sweeps.
+    // Clipped individual slack guides admission only. Cycle rank and
+    // both actual debits decide the interaction in offer().
+    buffer<uint64_t> order{memory, true};
+    buffer<double> cost{memory, true};
+    if (wide) {
+      const auto n = batch.primitives.size();
+      if (!work.take(2 * n) || !order.resize(n, err) || !cost.resize(n, err)) return false;
+      // Avoid rejecting an individually slack edit before seeing the
+      // cycle credit it earns with a paid pivot. Include the rotating
+      // pair endpoints as well as paid singles at the head of the panel.
+      if (!prepare_pairs() || !work.take((count + 1) * tips) ||
+          !colors.resize((count + 1) * tips, err)) return false;
+      for (size_t j = 0; j < count; ++j) {
+        uint64_t sites[topology_block_sites_max]{}, debit{};
+        size_t width{};
+        if (!read(panel[j].id, sites, width, debit) || !project(panel[j], sites, width, j)) return false;
+      }
+      for (size_t i = 0; i < n; ++i) {
+        const auto& p = batch.primitives[i];
+        uint64_t sites[topology_block_sites_max]{};
+        if (!work.take(p.count)) return false;
+        for (size_t j = 0; j < p.count; ++j) sites[j] = batch.labels[p.first + j].block;
+        operand a{};
+        if (!evaluate(a, sites, p.count, p.index) || !project(a, sites, p.count, count)) return false;
+        order[i] = i;
+        const auto jitter = double(mix(i ^ mix(pass)) >> 32) / 17179869184.0;
+        cost[i] = a.priority + jitter - 0.007 * double(p.count) - (a.violated ? 1.0 : 0.0);
+        for (size_t j = 0; j < count; ++j) {
+          uint64_t rank{};
+          if (!pair(j, count, rank, a.classes)) return false;
+          if (!rank) continue;
+          const auto gain = double(rank) - a.slack - panel[j].slack;
+          if (gain <= epsilon) continue;
+          const auto paired = -0.5 - gain + jitter;
+          if (paired < cost[i]) cost[i] = paired;
+        }
+      }
+      struct menu {
+        const double* score;
+        topology_bound_meter& work;
+      } rank{cost.data(), work};
+      const auto less = [](void* ptr, uint64_t i, uint64_t j, int& cmp) noexcept {
+        auto& m = *static_cast<menu*>(ptr);
+        if (!m.work.take()) return false;
+        const auto a = m.score[i], b = m.score[j];
+        cmp = a != b ? (a < b ? -1 : 1) : i < j ? -1 : int(i != j);
+        return true;
+      };
+      const auto swap = [](void* ptr, ogi::u64_sort_swap_kind) noexcept {
+        return static_cast<topology_bound_meter*>(ptr)->take();
+      };
+      if (n > 1 && !ogi::controlled_fallible_sort_u64(order.data(), n, less, &rank, {&work, swap}))
+        return false;
+    }
+    for (size_t k = 0; k < batch.primitives.size(); ++k) {
+      const auto& p = batch.primitives[wide ? order[k] : k];
       uint64_t sites[topology_block_sites_max]{};
       if (!work.take(3 * p.count + fingerprints.size())) return false;
       for (size_t j = 0; j < p.count; ++j) sites[j] = batch.labels[p.first + j].block;
@@ -620,7 +791,8 @@ struct search {
         paid[s.row] = 1;
     const auto cap = tips > 1024 ? 40 : tips > 512 ? 80 : max_panel;
     buffer<uint8_t> roles{memory, true};
-    if ((interacting && !index_operands(paid, roles)) || !panel.reserve(interacting ? cap + cap / 2 : cap, err))
+    const auto edits_limit = widths && widths->wide_edits ? cap : cap / 2;
+    if ((interacting && !index_operands(paid, roles)) || !panel.reserve(interacting ? cap + edits_limit : cap, err))
       return false;
     const bool observe = interacting && widths && widths->reserve;
     const bool restricted = interacting && widths && widths->bundle_slots;
@@ -672,7 +844,9 @@ struct search {
         a.priority -= (roles[i] & 4) ? 1.25 : (roles[i] & 2) ? 0.25 : 0.0;
         if (roles[i] & 8) a.priority -= 0.5;
         a.priority -= double(width) * (pass % 3 ? 0.012 : 0.002);
+        if (widths && widths->wide_edits && (roles[i] & 2)) a.priority = -3;
         if (!allow.empty() && allow[i] == 2) a.priority = -4;
+        if (!allow.empty() && allow[i] == 3) a.priority = -5;
       } else if (!pass || pass % 3)
         a.priority -= paid[i] ? 0.125 : 0.0;
       a.tie = mix(a.id ^ mix(pass));
@@ -704,17 +878,8 @@ struct search {
     for (size_t i = 0; i < panel.size(); ++i) {
       uint64_t sites[topology_block_sites_max]{}, debit{};
       size_t width{};
-      topology_counted_block obs{memory};
-      if (!read(panel[i].id, sites, width, debit) ||
-          !project_topology_components(input, sites, width, memory, work, obs, err))
-        return false;
-      if (obs.names_to_row.size() != tips || !obs.rows.size() || obs.rows.size() > tips)
-        return fail(err, errc::invalid_graph, i, "inconsistent complementary observations");
-      panel[i].classes = obs.rows.size();
-      if (!work.take(tips))
-        return false;
-      for (size_t t = 0; t < tips; ++t)
-        colors[i * tips + t] = uint32_t(obs.names_to_row[t]);
+      if (widths && widths->wide_edits && panel[i].classes) continue;
+      if (!read(panel[i].id, sites, width, debit) || !project(panel[i], sites, width, i)) return false;
     }
     return true;
   }
@@ -741,11 +906,11 @@ struct search {
   }
 
   // Counts the exact bipartite cycle rank, including cycles of length >4.
-  bool pair(size_t i, size_t j, uint64_t& bonus) noexcept {
+  bool pair(size_t i, size_t j, uint64_t& bonus, size_t candidate_classes = 0) noexcept {
     ++stamp;
     ++report.pairs;
     const auto m = panel[i].classes;
-    const auto width = m + panel[j].classes;
+    const auto width = m + (candidate_classes ? candidate_classes : panel[j].classes);
     if (!work.take(width + tips))
       return false;
     for (size_t r = 0; r < width; ++r)
@@ -861,18 +1026,22 @@ struct search {
       return true;
     // Keep survivor-only violations competitive even at a flat LP optimum.
     item.merit = (gain > 0 ? gain : 0) + double(__builtin_popcount(item.mask));
-    const auto kind = three ? hybrid_kind::triple : hybrid_kind::cycle;
-    if (!work.take(rows.primitives.size()))
-      return false;
-    for (const auto& p : rows.primitives) {
-      if (p.kind != kind || p.index < bonus)
-        continue;
-      if (p.count != size_t(three) + 1 || p.first > rows.labels.size() ||
-          p.count > rows.labels.size() - p.first)
-        return fail(err, errc::malformed, p.first, "invalid saved composition");
-      const auto ab = rows.labels[p.first];
-      if (ab.block == item.a && ab.tip == item.b && (!three || rows.labels[p.first + 1].tip == item.c))
-        return true;
+    // A reference beyond the current bank cannot occur in a prior row.
+    // Keep the original scan schedule in the narrow policy.
+    if (!widths || !widths->wide_edits || (three ? item.c : item.b) < ordinary) {
+      const auto kind = three ? hybrid_kind::triple : hybrid_kind::cycle;
+      if (!work.take(rows.primitives.size()))
+        return false;
+      for (const auto& p : rows.primitives) {
+        if (p.kind != kind || p.index < bonus)
+          continue;
+        if (p.count != size_t(three) + 1 || p.first > rows.labels.size() ||
+            p.count > rows.labels.size() - p.first)
+          return fail(err, errc::malformed, p.first, "invalid saved composition");
+        const auto ab = rows.labels[p.first];
+        if (ab.block == item.a && ab.tip == item.b && (!three || rows.labels[p.first + 1].tip == item.c))
+          return true;
+      }
     }
     size_t at = winners.size();
     if (!work.take(at + 1))
@@ -958,6 +1127,45 @@ struct search {
     return true;
   }
 
+  // The ordinary triple loop starts at the head of the original panel.
+  // Give each new endpoint a few attempts with other operands sharing
+  // a pivot, after protecting the complete-assignment search.
+  bool edited_triples(size_t first, uint64_t stop, size_t tries) noexcept {
+    const auto n = panel.size();
+    const auto rank = [&](size_t i, size_t j) noexcept {
+      return ranks[i > j ? i * n + j : j * n + i];
+    };
+    for (size_t k = first; k < n && report.triples < tries && work.used < stop; ++k) {
+      if (k < 2) continue;
+      const auto start = mix(k ^ mix(pass)) % k;
+      unsigned sampled{};
+      for (size_t x = 0; x < k && sampled < 12; ++x) {
+        if (!work.take()) return false;
+        const auto i = (start + x) % k;
+        const auto ik = rank(i, k);
+        if (!ik) continue;
+        const auto offset = mix(start ^ mix(i)) % k;
+        unsigned per_pivot{};
+        for (size_t y = 0; y < k && sampled < 12 && per_pivot < 3; ++y) {
+          if (report.triples >= tries || work.used >= stop) return true;
+          if (!work.take()) return false;
+          const auto j = (offset + y) % k;
+          if (i == j) continue;
+          const auto ij = rank(i, j), jk = rank(j, k);
+          if (!ij || (jk && j < i)) continue;
+          if (double(ij + ik + jk) + epsilon < panel[i].slack + panel[j].slack + panel[k].slack)
+            continue;
+          ++sampled;
+          ++per_pivot;
+          uint64_t bonus{};
+          if (!triple(i, j, k, bonus) ||
+              (bonus > ij && bonus > ik && bonus > jk && !offer(i, j, k, bonus))) return false;
+        }
+      }
+    }
+    return true;
+  }
+
   bool run() noexcept {
     if (!work.take(0))
       return false;
@@ -976,12 +1184,9 @@ struct search {
     const auto n = panel.size();
     report.operands = n;
     if (n < 2) return publish();
-    slots = 1;
-    while (slots < 2 * tips)
-      slots *= 2;
     const auto cells = tips * ((3 * tips + 63) / 64);
-    if (!work.take(n * n + slots + 5 * tips + cells) || !forest.resize(2 * tips, err) ||
-        !pivot.resize(3 * tips, err) || !matrix.resize(cells, err) || !seen.resize(slots, err) ||
+    if (!prepare_pairs() || !work.take(n * n + 3 * tips + cells) ||
+        !pivot.resize(3 * tips, err) || !matrix.resize(cells, err) ||
         !ranks.resize(n * n, err) || !winners.reserve(limit, err))
       return false;
     const auto left = work.limit - work.used;
@@ -1007,8 +1212,12 @@ struct search {
           return false;
       }
     // Include a complete head and a rotating fringe in addition to wedges.
-    const auto tries = tips > 1024 ? 128u : 2048u;
+    auto tries = tips > 1024 ? 128u : 2048u;
     if (interacting && !wedges(triple_end, tries / 2)) return false;
+    if (widths && widths->wide_edits) {
+      if (!edited_triples(first_edit, triple_end, report.triples + tries)) return false;
+      tries *= 2;
+    }
     for (size_t k = 2; k < n && report.triples < tries && work.used < triple_end; ++k)
       for (size_t j = 1; j < k && report.triples < tries && work.used < triple_end; ++j)
         for (size_t i = 0; i < j && report.triples < tries && work.used < triple_end; ++i) {
@@ -1048,6 +1257,7 @@ struct search {
       if (!rows.primitives.push(p, err)) return false;
       if (widths) {
         ++widths->kept_all;
+        if (widths->wide_edits) ++widths->wide_kept;
         if (p.count >= 27) ++widths->kept[p.count - 27];
       }
     }
@@ -1082,11 +1292,11 @@ bool separate_complements(topology_bound_input input, const topology_weighted_ba
                           const hybrid_repack& opt, const counter_points& points, wide_recipe& rows,
                           uint64_t pass, size_t limit, complement_report& report, memory_budget& memory,
                           topology_bound_meter& work, error& err, bool interacting, width_report* widths,
-                          buffer<uint64_t>* retained) noexcept {
+                          buffer<uint64_t>* retained, const buffer<uint8_t>* leaf_ids) noexcept {
   report = {};
   err = {};
   search s{input, weights, opt, points, rows, pass, limit, report, memory, work, err, interacting,
-           widths, retained};
+           widths, retained, leaf_ids};
   if (!s.run()) return false;
   if (retained && interacting && widths && widths->bundle_slots)
     *retained = static_cast<buffer<uint64_t>&&>(s.next_retained);

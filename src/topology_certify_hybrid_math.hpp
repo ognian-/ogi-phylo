@@ -31,9 +31,10 @@ struct hybrid_multiplier {
 };
 
 // Combine integer numerators, then round upwards after division. This appends
-// one row; column order within each ingredient is immaterial.
+// one row; column order within each ingredient is immaterial. On long
+// restores, check for increasing row IDs before allocating a duplicate mask.
 bool append_hybrid_cut(hybrid_bank&, const hybrid_multiplier*, size_t count, uint64_t divisor,
-                       memory_budget&, topology_bound_meter&, error&) noexcept;
+                       memory_budget&, topology_bound_meter&, error&, bool try_ordered = false) noexcept;
 
 struct hybrid_range {
   uint64_t low{}, high{};

@@ -21,7 +21,7 @@ namespace {
 constexpr uint8_t magic[]{'L', '3', 'D', 'I', 'S', 'C', '0', '1'};
 constexpr uint8_t temporal_magic[]{'L', '3', 'D', 'I', 'S', 'C', '0', '2'};
 static_assert(sizeof(temporal_magic) == sizeof(magic));
-constexpr size_t limit = 64U << 20, branch_limit = 32U << 20;
+constexpr size_t limit = discovery_byte_limit, branch_limit = 32U << 20;
 constexpr size_t digest_size = 32, header_size = sizeof(magic) + 3 * digest_size + (5 + 7 + 12) * 8;
 
 void put(uint8_t*& p, uint64_t value, unsigned width = 8) noexcept {
@@ -484,7 +484,7 @@ static bool read_discovery(const char* path, const claim& old, topology_bound_in
         if (!cells.reserve(target, local)) grow_cuts = false;
       }
     }
-    if (!append_hybrid_cut(bank, r.inputs.data() + c.first, c.count, c.divisor, memory, work, err))
+    if (!append_hybrid_cut(bank, r.inputs.data() + c.first, c.count, c.divisor, memory, work, err, grow_cuts))
       return false;
   }
   ogi::sha256_digest actual{};

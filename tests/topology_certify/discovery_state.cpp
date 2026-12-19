@@ -291,6 +291,15 @@ void many_cuts(const char* path) {
   CHECK(f.after.bank.rows.size() == bank.rows.size() && f.after.packing.lower == 15);
   CHECK(!fast(cost - 1) && f.work.stop == topology_bound_stop::work_limit);
   CHECK(fast(cost));
+  // An equivalent out-of-order cut requires the full duplicate mask.
+  // A repeated operand in a freshly saved frame must still be rejected.
+  const auto last = r.cuts[r.cuts.size() - 1].first;
+  r.inputs[last].row = 1;
+  r.inputs[last + 1].row = 0;
+  CHECK(f.save() && fast(full) && f.work.used > cost);
+  r.inputs[last + 1].row = 1;
+  CHECK(f.save() && !fast(full) && f.err.code == errc::malformed);
+  r.inputs[last].row = 0;
   // A changed matrix pin must fail after exactly the same reconstruction.
   ++bank.rows[bank.rows.size() - 1].rhs;
   CHECK(f.save() && !fast(full) && f.err.code == errc::malformed);
@@ -330,6 +339,21 @@ void extents(const char* path) {
     bytes[offset + 7] = saved;
   }
 }
+
+void byte_limit(const char* path) {
+  fixture f{path};
+  // Sparse files let us exercise both boundaries without allocating
+  // a complete bank. Even an admissible length must pass the work meter.
+  for (size_t excess = 0; excess <= 1; ++excess) {
+    auto* file = fopen(path, "wb");
+    CHECK(file && !fseek(file, long(discovery_byte_limit - 1 + excess), SEEK_SET) &&
+          fputc(0, file) == 0 && !fclose(file));
+    CHECK(!f.load(16));
+    if (excess) CHECK(f.err.code == errc::malformed);
+    else CHECK(f.work.stop == topology_bound_stop::work_limit);
+  }
+  CHECK(!remove(path));
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -341,4 +365,5 @@ int main(int argc, char** argv) {
   reject(argv[1]);
   many_cuts(argv[1]);
   extents(argv[1]);
+  byte_limit(argv[1]);
 }

@@ -238,6 +238,45 @@ void reserve() {
   }
 }
 
+void leaf_menu() {
+  fixture f;
+  frame proof{f.memory};
+  CHECK(proof.header.parse("proof_version=6", 0, f.work, f.err));
+  auto row = [&](string_view text) {
+    CHECK(proof.rows.push({row_kind::hybrid, 0, 0, text}, f.err));
+  };
+  row("ordinal=0 kind=r index=2 n=0 d=1 terms=0:1");
+  row("ordinal=1 kind=t index=3 n=0 d=1 terms=0:2,0:3");
+  row("ordinal=2 kind=r index=1 n=0 d=1 terms=1:4");
+  row("ordinal=3 kind=g index=2 n=0 d=1 terms=1:1");
+  row("ordinal=4 kind=leaf d=1 terms=0:1,3:2");
+  buffer<uint8_t> ids{f.memory, true};
+  width_report stats{};
+  CHECK(leaf_operand_ids(proof, 5, f.memory, f.work, ids, stats, f.err));
+  CHECK(stats.leaf_rows == 2 && stats.leaf_supports == 4 && !ids[4]);
+  CHECK(!leaf_operand_ids(proof, 3, f.memory, f.work, ids, stats, f.err));
+  CHECK(f.err.code == errc::malformed);
+  f.err = {};
+  CHECK(ids.resize(1, f.err));
+  ids[0] = 1;
+  stats = {};
+  stats.staggered = stats.edited_partners = stats.leaf_operands = stats.wide_edits = true;
+  stats.bundle_slots = 3;
+  CHECK(separate_complements(f.input, f.weights, f.fit, f.points, f.rows, 0, 8, f.report, f.memory,
+                             f.work, f.err, true, &stats, nullptr, &ids));
+  CHECK(stats.leaf_kept == 1 && stats.leaf_parents == 1 && stats.bundle_peak <= 3);
+  CHECK(stats.wide_probes && stats.wide_offers && stats.wide_kept && stats.wide_kept <= stats.wide_offers);
+  // Every raw offer is priced against the initial three pivots even if
+  // it is absent from the final pair scan after deduplication.
+  const auto n = f.report.operands;
+  CHECK(n >= 3 && f.report.pairs == n * (n - 1) / 2 + stats.wide_offers * 3);
+  hybrid_bank bank{f.memory};
+  CHECK(f.rebuild(bank, 0, f.rows.primitives.size()));
+  frame direct{f.memory};
+  CHECK(direct.header.parse("proof_version=5", 0, f.work, f.err));
+  CHECK(leaf_operand_ids(direct, 1, f.memory, f.work, ids, stats, f.err) && ids.empty());
+}
+
 void partners() {
   fixture f;
   auto& r = f.rows;
@@ -436,6 +475,7 @@ int main() {
   interactions();
   reserve();
   partners();
+  leaf_menu();
   bundles();
   residual_center();
   for (unsigned mask = 0; mask < 4; ++mask)

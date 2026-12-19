@@ -1112,7 +1112,9 @@ void search_open_owner(workspace& space,plateau_owner& owner,output_state& outpu
     .unadmitted_witness_path=spr_fallback,.cancellation=cancel,
     .donor_paths=options.clade_exchange?donor_paths:nullptr,
     .leader_path=options.handoff?leader:nullptr,
+#ifdef LARCH3_RESEARCH_CONTROLS
     .founders=options.handoff&&options.handoff->founders,
+#endif
     .leader_pulses=options.handoff?options.handoff->leader_pulses:0,
     .scout_waves=options.handoff?options.handoff->scout_waves:0,
     .leader_seconds=options.handoff?options.handoff->leader_seconds:0};
@@ -1131,9 +1133,11 @@ void search_open_owner(workspace& space,plateau_owner& owner,output_state& outpu
     h->leader_stalls=result.spr.leader_stalls;
     h->scout_stalls=result.spr.scout_stalls;
     h->flat_waves=result.spr.flat_waves;
+#ifdef LARCH3_RESEARCH_CONTROLS
     h->scout_donors=result.spr.scout_donors;
     h->tied_donors=result.spr.tied_donors;
     h->stalled_donors=result.spr.stalled_donors;
+#endif
   }
   if(result.spr.unadmitted_published&&
      !output.remember(spr_fallback,result.spr.best_worker_total,result.spr.best_worker_ua,err))return;

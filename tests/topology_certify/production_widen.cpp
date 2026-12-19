@@ -109,6 +109,74 @@ struct cube {
     CHECK(batch.pairs == 1 && batch.widest == 2 && batch.rows.size() == 1);
   }
 
+  void compact() {
+    // The four-block cube has nullity 11. Removing any one coordinate
+    // leaves a three-block cube of nullity four. A private budget of one
+    // examined support distinguishes the deletion from a later regrowth.
+    hybrid_label labels[10]{};
+    for (size_t j = 0; j < 5; ++j) {
+      labels[2 * j] = {j, 0};
+      labels[2 * j + 1] = {j, j ? (size_t{1} << j) - 1 : 1};
+    }
+    hybrid_primitive parent{hybrid_kind::incidence, 11, 0, 8};
+    double prices[3 * n]{};
+    for (auto& v : prices) v = .05;
+    widen_batch batch{memory};
+    const auto generate = [&](widen_limits limits, topology_bound_meter& lease,
+                              widen_frontier* queue = nullptr) {
+      return discover_widen(input, structure, prices, 3 * n, &parent, 1, labels, 10,
+                            limits, memory, lease, batch, err, queue);
+    };
+    const auto replay = [&] {
+      hybrid_bank rebuilt{memory};
+      CHECK(build_hybrid_rows(input, structure, weights, batch.rows.data(), batch.rows.size(),
+                              batch.labels.data(), batch.labels.size(), memory, work, rebuilt, err));
+    };
+    for (uint64_t drop = 0; drop < 4; ++drop) {
+      const widen_limits limits{4, 1, 24, true, drop, true, true};
+      topology_bound_meter lease{full};
+      CHECK(generate(limits, lease));
+      CHECK(batch.truncated && batch.compact_groups == 1 && batch.groups == 1);
+      CHECK(batch.compact_added == batch.rows.size() && batch.rows.size() >= 2);
+      CHECK(batch.rows[0].index == 4 && batch.rows[0].count == 6);
+      bool trimmed{};
+      for (const auto& r : batch.rows) trimmed |= r.count < 6;
+      CHECK(trimmed);
+      for (const auto& v : batch.labels) CHECK(v.block < 4 && v.block != drop);
+      replay();
+      topology_bound_meter partial{lease.used - 1};
+      CHECK(!generate(limits, partial) && partial.stop == topology_bound_stop::work_limit);
+      CHECK(batch.rows.empty() && batch.labels.empty());
+      // The portfolio lease instead keeps just the complete offers.
+      widen_frontier frontier{memory};
+      topology_bound_meter limited{lease.used - 1};
+      CHECK(generate(limits, limited, &frontier));
+      CHECK(batch.truncated && !batch.rows.empty() && batch.rows.size() == batch.compact_added);
+      const auto& last = batch.rows[batch.rows.size() - 1];
+      CHECK(last.first + last.count == batch.labels.size());
+      replay();
+    }
+    // A formerly dormant pair becomes useful if the next price vector
+    // moves. Reserve room for its tight union even with no strict gain.
+    parent = {hybrid_kind::incidence, 4, 0, 6};
+    for (auto& v : prices) v = .25;
+    CHECK(generate({4, 1, 24, true, 0, true, true}, work));
+    CHECK(batch.compact_added == 1 && batch.rows[0].index == 1 && batch.rows[0].count == 4);
+    replay();
+    widen_frontier queue{memory};
+    CHECK(generate({7, 180, 90, true, 2, true, true}, work, &queue));
+    CHECK(batch.compact_groups > 2 && batch.compact_added > 1 && queue.parents.size() == 1);
+    CHECK(batch.groups <= 180 && batch.rows.size() <= 90);
+    replay();
+    // Wider roots prioritize contractions even with ample room for
+    // rank pairs. Projecting the five-block cube recovers nullity 11.
+    parent = {hybrid_kind::incidence, 26, 0, 10};
+    for (auto& v : prices) v = .05;
+    CHECK(generate({7, 48, 24, true, 0, true, true}, work));
+    CHECK(batch.compact_added && batch.rows[0].index == 11 && batch.rows[0].count == 8);
+    replay();
+  }
+
   uint64_t startup(uint64_t allowance = full) {
     CHECK(warm_structure(bank, recipe, memory, work, recipe.selection, err));
     CHECK(recipe.selection.size() == n);
@@ -262,6 +330,7 @@ int main() {
   broad();
   cube first;
   first.check_batch();
+  first.compact();
   const auto cost = first.startup();
   cube second;
   CHECK(second.startup(cost / 2) < cost);

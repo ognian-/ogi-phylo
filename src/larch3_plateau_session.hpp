@@ -11,8 +11,10 @@ struct plateau_handoff {
   uint64_t leader_total{},leader_ua{},leader_passes{},leader_drift{},leader_escapes{};
   uint64_t leader_stalls{},scout_stalls{},flat_waves{},donors{};
   bool attempted{},capped{},strict{},leader_saved{};
+#ifdef LARCH3_RESEARCH_CONTROLS
   bool founders{};
   uint64_t scout_donors{}, tied_donors{}, stalled_donors{};
+#endif
   // Optional cold profile. Zero preserves the ordinary clock policy.
   uint64_t leader_pulses{}, scout_waves{}, leader_seconds{};
 };

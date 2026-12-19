@@ -10,6 +10,7 @@ struct counter_points;
 // rows precede merge. Payments count distinct admitted primitives ever used
 // in a checked selection, directly or as ingredients of a paid cut.
 struct portfolio_report {
+  uint64_t compact_groups{}, compact_added{};
   uint64_t dual_candidates{}, dual_guards{}, dual_scans{};
   uint64_t five{}, six{};
   uint64_t release_calls{}, release_work{}, release_pairs{}, release_zero{}, release_neutral{};
@@ -60,6 +61,7 @@ struct portfolio_search {
   buffer<uint32_t> inherited{memory, true};
   size_t inherited_count{};
   bool portable{}, dual_shapes{}, star_shapes{};
+  bool compact{}, repeated{}, weighted{};
   uint64_t release_n{}, release_d{}, release_lower{};
   unsigned release_quiet{};
   // Use only after the caller has elected to switch away from repeated

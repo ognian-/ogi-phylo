@@ -101,9 +101,18 @@ cmp "$src/LICENSE.research" "$prefix/share/larch3/LICENSE.research"
 cmp "$src/README.md" "$prefix/share/doc/Larch3/README.md"
 if [[ -n $(find "$prefix" -iname '*.py*' -print -quit) ]]; then die 'unexpected Python payload'; fi
 "$bin" --help > "$work/help.txt"
-for command in optimize certify verify refit solve; do
+for command in optimize certify verify solve; do
     "$bin" "$command" --help > "$work/$command-help.txt"
     [[ -s $work/$command-help.txt ]] || die "empty $command help"
+done
+if grep -Eq '(^[[:space:]]*refit[[:space:]]|--(joint|founders|compact|portfolios|branch-bank|probe|edited-partners|compare-splits|paid-projections|leaf-operands))' "$work/"*help.txt; then
+    die 'experimental control in installed help'
+fi
+for command in 'refit --help' 'verify --joint .' 'certify --compact' 'optimize --founders'; do
+    read -ra args <<< "$command"
+    status=0
+    "$bin" "${args[@]}" >/dev/null 2>&1 || status=$?
+    [[ $status == 2 ]] || die "unexpected installed command status $command = $status"
 done
 printf 'help;\ntopology_certify(S, 100000000, 67108864);\n' > "$work/check.l3"
 "$bin" --script-mode submission --check --script "$work/check.l3"

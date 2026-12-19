@@ -90,10 +90,6 @@ src/larch3_certificate_cli.cpp	src/larch3_certificate_cli.cpp
 src/larch3_certificate_cli.hpp	src/larch3_certificate_cli.hpp
 src/larch3_certificate_improve.cpp	src/larch3_certificate_improve.cpp
 src/larch3_certificate_improve.hpp	src/larch3_certificate_improve.hpp
-src/larch3_certificate_join.cpp	src/larch3_certificate_join.cpp
-src/larch3_certificate_join.hpp	src/larch3_certificate_join.hpp
-src/larch3_certificate_portfolio.cpp	src/larch3_certificate_portfolio.cpp
-src/larch3_certificate_portfolio.hpp	src/larch3_certificate_portfolio.hpp
 src/larch3_certificate_refit.cpp	src/larch3_certificate_refit.cpp
 src/larch3_certificate_refit.hpp	src/larch3_certificate_refit.hpp
 src/larch3_discovery.hpp	src/larch3_discovery.hpp
@@ -223,8 +219,6 @@ src/topology_certify_attachment.cpp	src/topology_certify_attachment.cpp
 src/topology_certify_attachment.hpp	src/topology_certify_attachment.hpp
 src/topology_certify_attainment.cpp	src/topology_certify_attainment.cpp
 src/topology_certify_attainment.hpp	src/topology_certify_attainment.hpp
-src/topology_certify_attribution.cpp	src/topology_certify_attribution.cpp
-src/topology_certify_attribution.hpp	src/topology_certify_attribution.hpp
 src/topology_certify_backbone.cpp	src/topology_certify_backbone.cpp
 src/topology_certify_bank_pin.hpp	src/topology_certify_bank_pin.hpp
 src/topology_certify_block_count.cpp	src/topology_certify_block_count.cpp
@@ -273,6 +267,7 @@ src/topology_certify_discovery_state.cpp	src/topology_certify_discovery_state.cp
 src/topology_certify_discovery_state.hpp	src/topology_certify_discovery_state.hpp
 src/topology_certify_diversity.cpp	src/topology_certify_diversity.cpp
 src/topology_certify_diversity.hpp	src/topology_certify_diversity.hpp
+src/topology_certify_edit_count.hpp	src/topology_certify_edit_count.hpp
 src/topology_certify_frozen.hpp	src/topology_certify_frozen.hpp
 src/topology_certify_growth.cpp	src/topology_certify_growth.cpp
 src/topology_certify_growth.hpp	src/topology_certify_growth.hpp
@@ -280,8 +275,6 @@ src/topology_certify_guards.cpp	src/topology_certify_guards.cpp
 src/topology_certify_guards.hpp	src/topology_certify_guards.hpp
 src/topology_certify_hidden.cpp	src/topology_certify_hidden.cpp
 src/topology_certify_hidden.hpp	src/topology_certify_hidden.hpp
-src/topology_certify_history.cpp	src/topology_certify_history.cpp
-src/topology_certify_history.hpp	src/topology_certify_history.hpp
 src/topology_certify_hybrid.cpp	src/topology_certify_hybrid.cpp
 src/topology_certify_hybrid_dp.cpp	src/topology_certify_hybrid_dp.cpp
 src/topology_certify_hybrid_dp.hpp	src/topology_certify_hybrid_dp.hpp
@@ -334,8 +327,6 @@ src/topology_certify_restart.hpp	src/topology_certify_restart.hpp
 src/topology_certify_restore.hpp	src/topology_certify_restore.hpp
 src/topology_certify_retention.cpp	src/topology_certify_retention.cpp
 src/topology_certify_retention.hpp	src/topology_certify_retention.hpp
-src/topology_certify_rotate.cpp	src/topology_certify_rotate.cpp
-src/topology_certify_rotate.hpp	src/topology_certify_rotate.hpp
 src/topology_certify_rotate_growth.hpp	src/topology_certify_rotate_growth.hpp
 src/topology_certify_round.cpp	src/topology_certify_round.cpp
 src/topology_certify_round.hpp	src/topology_certify_round.hpp
@@ -427,11 +418,9 @@ tests/topology_certify/congruence.cpp	tests/topology_certify/congruence.cpp
 tests/topology_certify/connector.cpp	tests/topology_certify/connector.cpp
 tests/topology_certify/dependencies.cpp	tests/topology_certify/dependencies.cpp
 tests/topology_certify/discovery_state.cpp	tests/topology_certify/discovery_state.cpp
-tests/topology_certify/history.cpp	tests/topology_certify/history.cpp
 tests/topology_certify/hybrid_dp.cpp	tests/topology_certify/hybrid_dp.cpp
 tests/topology_certify/hybrid_math.cpp	tests/topology_certify/hybrid_math.cpp
 tests/topology_certify/hybrid_rows.cpp	tests/topology_certify/hybrid_rows.cpp
-tests/topology_certify/join.cpp	tests/topology_certify/join.cpp
 tests/topology_certify/multiblock.cpp	tests/topology_certify/multiblock.cpp
 tests/topology_certify/near_floor.cpp	tests/topology_certify/near_floor.cpp
 tests/topology_certify/network.cpp	tests/topology_certify/network.cpp
@@ -439,9 +428,6 @@ tests/topology_certify/one_spend.cpp	tests/topology_certify/one_spend.cpp
 tests/topology_certify/paid.cpp	tests/topology_certify/paid.cpp
 tests/topology_certify/pivot.cpp	tests/topology_certify/pivot.cpp
 tests/topology_certify/production_activation.cpp	tests/topology_certify/production_activation.cpp
-tests/topology_certify/production_attribution.cpp	tests/topology_certify/production_attribution.cpp
-tests/topology_certify/production_autonomous.cmake	tests/topology_certify/production_autonomous.cmake
-tests/topology_certify/production_branch.cmake	tests/topology_certify/production_branch.cmake
 tests/topology_certify/production_branch.cpp	tests/topology_certify/production_branch.cpp
 tests/topology_certify/production_branch_bank.cpp	tests/topology_certify/production_branch_bank.cpp
 tests/topology_certify/production_certificate.cmake	tests/topology_certify/production_certificate.cmake
@@ -454,7 +440,6 @@ tests/topology_certify/production_guards.cpp	tests/topology_certify/production_g
 tests/topology_certify/production_network.cpp	tests/topology_certify/production_network.cpp
 tests/topology_certify/production_optimize.cmake	tests/topology_certify/production_optimize.cmake
 tests/topology_certify/production_panels.cpp	tests/topology_certify/production_panels.cpp
-tests/topology_certify/production_portfolio.cmake	tests/topology_certify/production_portfolio.cmake
 tests/topology_certify/production_portfolios.cpp	tests/topology_certify/production_portfolios.cpp
 tests/topology_certify/production_prefix.cpp	tests/topology_certify/production_prefix.cpp
 tests/topology_certify/production_projection.cpp	tests/topology_certify/production_projection.cpp
@@ -469,7 +454,6 @@ tests/topology_certify/recover.cpp	tests/topology_certify/recover.cpp
 tests/topology_certify/refinement.cpp	tests/topology_certify/refinement.cpp
 tests/topology_certify/repack.cpp	tests/topology_certify/repack.cpp
 tests/topology_certify/reprice.cpp	tests/topology_certify/reprice.cpp
-tests/topology_certify/rotate.cpp	tests/topology_certify/rotate.cpp
 tests/topology_certify/shape_prices.cpp	tests/topology_certify/shape_prices.cpp
 tests/topology_certify/shell_groups.cpp	tests/topology_certify/shell_groups.cpp
 tests/topology_certify/shells.cpp	tests/topology_certify/shells.cpp

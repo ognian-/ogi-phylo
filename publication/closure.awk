@@ -81,6 +81,10 @@ function includes(file,    dir, text, path, near, status, depth, branch, disable
             gsub(/[[:space:]]/, "", cond)
             depth++
             branch[depth] = 0
+            if (cond ~ /^#(ifdef|ifdefined\()LARCH3_RESEARCH_CONTROLS\)?$/)
+                branch[depth] = -1
+            if (cond ~ /^#(ifndef|if!defined\()LARCH3_RESEARCH_CONTROLS\)?$/)
+                branch[depth] = 1
             if (cond ~ /^#(ifndef|if!defined\()(LARCH3_PUBLIC_RELEASE|LARCH3_CHAIN_ONLY)\)?$/)
                 branch[depth] = -1
             if (cond ~ /^#(ifdef|ifdefined\()(LARCH3_PUBLIC_RELEASE|LARCH3_CHAIN_ONLY)\)?$/)

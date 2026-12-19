@@ -26,6 +26,9 @@ struct width_report {
   // Partner seeds count parent pairs. Checks and kept count interactions
   // between two new operands. Refresh counts are local to this invocation.
   bool edited_partners{}, refresh_challengers{};
+  bool leaf_operands{}, wide_edits{};
+  uint64_t leaf_rows{}, leaf_supports{}, leaf_kept{}, leaf_parents{};
+  uint64_t wide_probes{}, wide_offers{}, wide_kept{};
   uint64_t partner_seeds{}, partner_checks{}, partner_kept{}, partner_prefixes{};
   uint64_t partner_charts{}, partner_raises{};
   uint64_t refresh_calls{}, refresh_limits{}, refresh_work{}, refresh_before{}, refresh_after{};

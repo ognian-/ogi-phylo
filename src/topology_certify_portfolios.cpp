@@ -15,6 +15,67 @@ bool local_limit(const topology_bound_meter& work, const error& err) noexcept {
   return work.stop == topology_bound_stop::work_limit || err.code == errc::resource_limit;
 }
 
+// A block with a large intrinsic excess already charges many changes
+// on a small set of sites. Search for new common-tree obligations in
+// blocks whose excess is at most 3/2 per coordinate. Preserve every
+// original site and tip ordinal. Only the separator sees this mask.
+bool weight_blocks(topology_bound_input input, const topology_structure_bank& structure,
+                   const buffer<double>& alternate, buffer<double>& balanced,
+                   buffer<topology_bound_column>& columns, hybrid_bank& scratch, topology_bound_meter& work,
+                   error& err) noexcept {
+  if (!input.columns || alternate.size() < input.sites)
+    return fail(err, errc::malformed, input.sites, "missing weighted projection input");
+  if (!work.take(input.sites) || !balanced.resize(input.sites, err) ||
+      !columns.resize(input.sites, err)) return false;
+  scratch.sites = scratch.columns = input.sites;
+  if (!work.take(input.sites) || !work.take(structure.blocks.size()) ||
+      !scratch.coefficients.reserve(input.sites, err) ||
+      !scratch.rows.reserve(structure.blocks.size(), err)) return false;
+  for (size_t j = 0; j < input.sites; ++j) {
+    columns[j] = {nullptr, 0, input.columns[j].reference_mask};
+    balanced[j] = 0;
+  }
+  for (const auto& group : structure.blocks) {
+    const auto& b = group.block;
+    if (!b.count || b.count > b.capacity)
+      return fail(err, errc::malformed, b.count, "invalid projection block width");
+    if (!work.take(1 + 2 * b.count)) return false;
+    unsigned floors{}, active{};
+    for (size_t j = 0; j < b.count; ++j) {
+      const auto site = b.sites[j];
+      if (!site || site > input.sites)
+        return fail(err, errc::malformed, site, "foreign projection block site");
+      const auto& c = input.columns[site - 1];
+      if (c.size > input.leaves || (c.size && !c.deviations))
+        return fail(err, errc::malformed, site, "invalid projection column");
+      if (!work.take(c.size)) return false;
+      unsigned states{};
+      for (size_t k = 0; k < c.size; ++k) states |= c.deviations[k].mask;
+      const auto count = unsigned(__builtin_popcount(states));
+      floors += count;
+      active += c.size > count;
+    }
+    const auto extra = group.lower > floors ? group.lower - floors : 0;
+    if (!active || extra > 3u * b.count / 2) continue;
+    if (extra) {
+      if (!work.take(b.count + 1) ||
+          !scratch.rows.push({scratch.coefficients.size(), b.count, extra, 1}, err)) return false;
+      for (size_t j = 0; j < b.count; ++j)
+        if (!scratch.coefficients.push({b.sites[j] - 1, 1}, err)) return false;
+    }
+    // The LP and integer repair may put an entire block's price on
+    // one site. Also probe a partial redistribution of that charge.
+    const double average = double(extra) / active;
+    for (size_t j = 0; j < b.count; ++j) {
+      const auto i = b.sites[j] - 1;
+      columns[i] = input.columns[i];
+      const auto x = alternate[i];
+      balanced[i] = (2 * average + (x > 3 ? 3 : x)) / 3;
+    }
+  }
+  return true;
+}
+
 // Primitive ordinals are stable across appends. Cut ordinals move, so
 // dereference them only on the current checked slate.
 template <class Visit>
@@ -823,8 +884,9 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
   out = wide_recipe{memory};
   nominees.clear();
   if (((contacts || mixed) && !hints) || (contacts && mixed) || (complements && !mixed) ||
-      ((dual_shapes || star_shapes) && (contacts || mixed || incidence_only || portable)) ||
-      (dual_shapes && star_shapes) ||
+      ((dual_shapes || star_shapes || compact || repeated || weighted) &&
+       (contacts || mixed || incidence_only || portable)) ||
+      (dual_shapes && (star_shapes || compact || repeated || weighted)) ||
       (portable && (!complements || incidence_only)))
     return fail(err, errc::malformed, pass, "invalid projection policy");
   if (prices.size() < input.sites || (!point.empty() && point.size() < input.sites) ||
@@ -854,7 +916,7 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     err = local;
     return false;
   };
-  if (!star_shapes && room >= 100'000) {
+  if ((compact || (!star_shapes && !repeated && !weighted)) && room >= 100'000) {
     topology_bound_meter meter{grant(room / 8, 900'000'000)};
     meter.cancellation = work.cancellation;
     meter.deadline_ns = work.deadline_ns;
@@ -862,6 +924,7 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     widen_batch batch{memory};
     frontier.bootstrap = bootstrap;
     limits.pass = pass;
+    limits.compact = limits.compact || compact;
     limits.stratified = limits.broad = true;
     const auto ok = discover_widen(input, structure, prices.data(), prices.size(), active.data(), active.size(),
                                    rows.labels.data(), rows.labels.size(), limits, memory, meter, batch,
@@ -870,6 +933,8 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     stats.limited += batch.truncated;
     stats.parents = frontier.parents.size();
     stats.groups += batch.groups;
+    stats.compact_groups += batch.compact_groups;
+    stats.compact_added += batch.compact_added;
     stats.wide_groups += batch.wide_groups;
     stats.productive_groups += batch.productive_groups;
     stats.extensions += batch.extensions;
@@ -882,14 +947,16 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
   }
   const auto after = work.used;
   stats.incidence_work += after - start;
-  if (incidence_only) return true;
+  if (incidence_only || (compact && !repeated && !weighted && !star_shapes)) return true;
 
   // One independent menu uses the live LP. The second follows a checked
   // integer challenger when available, otherwise the previous fit. This
   // lets a new price vector expose a row missed on the preceding sweep.
   // Both are compared to the same bank before any new row enters the LP.
+  buffer<topology_bound_column> eligible{memory, true};
   const auto scan = [&](const buffer<double>& cover, uint64_t turn, uint64_t budget, uint64_t cap,
-                        bool challenger, bridge_menu mode = bridge_menu::standard) noexcept {
+                        bool challenger, bridge_menu mode = bridge_menu::standard,
+                        hybrid_bank* scratch = nullptr) noexcept {
     if (budget < 65'536 || cover.empty()) return true;
     topology_bound_meter meter{budget};
     meter.cancellation = work.cancellation;
@@ -897,8 +964,31 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     wide_recipe menu{memory};
     bridge_report report{};
     error local{};
-    const auto ok = discover_bridge(input, cover.data(), cover.size(), cap, turn, memory, meter, menu,
-                                    report, local, true, &bank, false, nullptr, mode);
+    auto view = input;
+    if (!eligible.empty()) view.columns = eligible.data();
+    buffer<topology_bound_column> small{memory, true};
+    if (mode == bridge_menu::repeated) {
+      // Small structural blocks can leave shared contrasts spanning
+      // several groups. Mask the rest without renumbering sites or tips.
+      if (!input.columns) return fail(err, errc::malformed, pass, "missing projection columns");
+      if (!meter.take(input.sites) || !small.resize(input.sites, local)) return settle(false, meter, local);
+      for (size_t j = 0; j < input.sites; ++j) small[j] = {nullptr, 0, input.columns[j].reference_mask};
+      for (const auto& group : structure.blocks) {
+        const auto& b = group.block;
+        if (!meter.take(1 + b.count)) return settle(false, meter, local);
+        if (b.count > 4) continue;
+        for (size_t j = 0; j < b.count; ++j) {
+          const auto site = b.sites[j];
+          if (!site || site > input.sites)
+            return fail(err, errc::malformed, site, "foreign projection block site");
+          const auto& c = input.columns[site - 1];
+          if (c.size <= 8) small[site - 1] = c;
+        }
+      }
+      view.columns = small.data();
+    }
+    const auto ok = discover_bridge(view, cover.data(), cover.size(), cap, turn, memory, meter, menu,
+                                    report, local, true, &bank, false, nullptr, mode, scratch);
     if (!settle(ok, meter, local)) return false;
     if (!ok) return true;
     if (mode != bridge_menu::standard) {
@@ -922,7 +1012,10 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
   const auto cap = room >= 4'000'000'000 ? 512u : room >= 500'000'000 ? 160u : 48u;
   if (star_shapes) {
     if (!scan(prices, pass, grant(room / 8, 700'000'000), 2 * cap, false, bridge_menu::stars)) return false;
-  } else if (dual_shapes) {
+  }
+  if (repeated && !scan(prices, pass, grant((work.limit - work.used) / 8, 300'000'000),
+                        3 * cap, false, bridge_menu::repeated)) return false;
+  if (dual_shapes || weighted) {
     // Both branches see the same bank. Alternate the cheap guard
     // neighborhood between live and integer prices across refits.
     buffer<double> alternate{memory, true};
@@ -942,15 +1035,22 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     const auto& other = !point.empty() ? point : !alternate.empty() ? alternate :
                         previous.empty() ? prices : previous;
     stats.hint_vectors += integer;
+    buffer<double> balanced{memory, true};
+    hybrid_bank scratch{memory};
+    if (weighted && !weight_blocks(input, structure, other, balanced, eligible, scratch, work, err)) return false;
+    const auto& second = weighted ? balanced : other;
     const auto budget = grant((work.limit - work.used) / 12, 700'000'000);
-    if (!scan(prices, pass, budget, cap, false, bridge_menu::contrasts) ||
-        !scan(other, pass + 43, budget, cap, integer, bridge_menu::contrasts) ||
-        !scan(pass % 2 ? prices : other, pass + 79, budget / 2, cap / 4,
+    const auto policy = weighted ? bridge_menu::weighted : bridge_menu::contrasts;
+    const auto main = weighted ? grant((work.limit - work.used) / 6, 6'000'000'000) : budget;
+    if (!scan(prices, pass, main, weighted ? 6 * cap : cap, false, policy, weighted ? &scratch : nullptr) ||
+        !scan(second, pass + 43, budget, weighted ? cap / 2 : cap, integer, policy) ||
+        !scan(pass % 2 ? prices : second, pass + 79, budget / 2, weighted ? cap / 2 : cap / 4,
               !(pass % 2) && integer, bridge_menu::extensions)) return false;
-  } else if (!scan(prices, pass, grant(room / 10, 800'000'000), cap, false) ||
-             !scan(point.empty() ? previous : point, pass + 43, grant(room / 16, 500'000'000),
-                   cap / 2, !point.empty())) return false;
-  if (hints && !dual_shapes && !star_shapes) {
+  } else if (!star_shapes && !repeated &&
+             (!scan(prices, pass, grant(room / 10, 800'000'000), cap, false) ||
+              !scan(point.empty() ? previous : point, pass + 43, grant(room / 16, 500'000'000),
+                    cap / 2, !point.empty()))) return false;
+  if (hints && !dual_shapes && !star_shapes && !repeated && !weighted) {
     const auto began = work.used;
     // Occurrence coordinates belong to the old partition. Retain only
     // site prices and never treat these vectors as surviving assignments.

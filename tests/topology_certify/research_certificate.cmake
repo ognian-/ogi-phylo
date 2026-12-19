@@ -1,0 +1,8 @@
+call(2 certify --resume moved --out bad --guards)
+call(2 certify --resume moved --out bad --branch-percent 0)
+call(0 certify --resume plain --out closed-pilot --restore proof --pilot-rounds 2)
+string(JSON policy GET "${response}" discovery restore_policy)
+string(JSON rounds GET "${response}" discovery pilot_rounds)
+if(NOT policy STREQUAL "proof" OR NOT rounds EQUAL 2)
+  message(FATAL_ERROR "Skipped discovery lost its requested policy")
+endif()

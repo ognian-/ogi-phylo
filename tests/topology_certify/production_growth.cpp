@@ -1,5 +1,6 @@
 #include "../../src/topology_certify_growth.hpp"
 #include "../../src/topology_certify_paid.hpp"
+#include "../../src/topology_certify_edit_count.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -121,6 +122,14 @@ void losing_edits() {
   CHECK(widths.partner_prefixes == 8 && widths.checked[5] >= 2 && edited.primitives.size() >= 2);
   for (size_t i = 0; i < 4; ++i) CHECK(widths.checked[i] == 2);
   replay(input, edited, memory);
+  wide_recipe alternatives{memory};
+  width_report wide{};
+  wide.staggered = wide.edited_partners = wide.wide_edits = true;
+  CHECK(mutate_operands(input, prices, nullptr, pair, 0, 64, memory, work, alternatives,
+                        mutations, err, &wide, 1));
+  CHECK(wide.wide_probes > widths.checked_all && wide.wide_offers > edited.primitives.size());
+  CHECK(wide.wide_offers == alternatives.primitives.size() && wide.wide_offers <= 64);
+  replay(input, alternatives, memory);
   CHECK(!mutate_operands(input, prices, nullptr, pair, 0, 64, memory, work, edited, mutations, err, &widths, 2));
   CHECK(err.code == errc::malformed);
 }
@@ -359,6 +368,19 @@ void components() {
     if (row.count == 3 && row.kind == hybrid_kind::connector && row.index >= 2) connector = true;
   CHECK(connector && paid.labels.empty() && paid.primitives[0].kind == hybrid_kind::weight);
   replay(input, grown, memory);
+  // The parent already distinguishes every terminal. A split-only
+  // insertion rule cannot nominate the third site. The shared contact
+  // graph must still detect it without ever inserting a duplicate.
+  wide_recipe parent{memory}, edited{memory};
+  CHECK(parent.primitives.push({hybrid_kind::diversity, 1, 0, 2}, err));
+  CHECK(parent.labels.push({1, 1}, err) && parent.labels.push({2, 1}, err));
+  width_report wide{};
+  wide.wide_edits = true;
+  uint64_t mutations{};
+  CHECK(mutate_operands(input, prices, nullptr, parent, 0, 8, memory, work, edited,
+                        mutations, err, &wide));
+  CHECK(edited.primitives.size() && edited.primitives[0].count == 3 && edited.primitives[0].index >= 2);
+  replay(input, edited, memory);
   wide_recipe dropped{memory};
   paid.selection.clear();
   CHECK(exchange_growth(input, prices, 3, paid, 0, 8, memory, work, dropped, report, err, 0, options));
@@ -370,9 +392,59 @@ void components() {
   CHECK(!projection_anchor(weights, 0, sites, n, debit, work, err));
   CHECK(err.code == errc::malformed && !n && !debit);
 }
+
+// Compare the projected Hamming-two search against the independent
+// verifier's full enumeration of unobserved one-step neighbors.
+void edited_contacts() {
+  memory_budget memory{1 << 26};
+  error err{};
+  uint64_t state = 27, saved{}, reference{};
+  bool joined{}, shared{}, isolated{}, fallback{};
+  for (size_t trial = 0; trial < 80; ++trial) {
+    const size_t width = trial < 64 ? 3 + trial % 6 : 32;
+    const size_t leaves = trial < 64 ? 4 + trial % 20 : 32;
+    topology_bound_column columns[32]{};
+    topology_bound_deviation deviations[32][32]{};
+    uint64_t sites[32]{};
+    for (size_t j = 0; j < width; ++j) {
+      sites[j] = j + 1;
+      columns[j] = {deviations[j], 0, 1};
+      for (size_t i = 0; i < leaves; ++i) {
+        state = state * 6364136223846793005ULL + 1;
+        const auto allele = unsigned(state >> 32) % (2 + trial % 3);
+        const auto value = trial < 64 ? allele : unsigned(i == j || (trial % 2 && i == (j + 1) % width));
+        if (value) deviations[j][columns[j].size++] = {i, uint8_t(1u << value)};
+      }
+    }
+    topology_bound_input input{columns, width, leaves};
+    topology_bound_meter standard{full}, alternative{full};
+    topology_counted_block a{memory}, b{memory};
+    CHECK(count_topology_block(input, sites, width, memory, standard, a, err));
+    CHECK(count_topology_edit(input, sites, width, memory, alternative, b, err));
+    topology_counted_block colors{memory};
+    topology_bound_meter incidence{full};
+    CHECK(project_topology_edit(input, sites, width, memory, incidence, colors, err));
+    CHECK(colors.rows.size() == a.rows.size() && colors.names_to_row.size() == a.names_to_row.size());
+    CHECK(a.lower == b.lower && a.cover_exact == b.cover_exact && a.connectors == b.connectors);
+    CHECK(a.components == b.components && a.boundary_incidences == b.boundary_incidences);
+    CHECK(a.rows.size() == b.rows.size() && a.names_to_row.size() == b.names_to_row.size());
+    for (size_t i = 0; i < a.rows.size(); ++i)
+      CHECK(a.rows[i] == b.rows[i] && a.row_components[i] == b.row_components[i]);
+    for (size_t i = 0; i < a.names_to_row.size(); ++i)
+      CHECK(a.names_to_row[i] == b.names_to_row[i] && a.names_to_row[i] == colors.names_to_row[i]);
+    joined |= a.components == 1;
+    isolated |= a.components > 1 && a.connectors == a.components;
+    shared |= a.components > 1 && a.connectors < a.components && a.cover_exact;
+    fallback |= a.components > 16;
+    saved += alternative.used;
+    reference += standard.used;
+  }
+  CHECK(joined && shared && isolated && fallback && saved < reference);
+}
 } // namespace
 
 int main() {
+  edited_contacts();
   losing_edits();
   rolling();
   aliases();

@@ -87,7 +87,8 @@ struct panel {
 struct bid {
   double deficit{};
   uint64_t sites[6]{}, doubled{}, ranks[7]{};
-  unsigned width{}, tips{};
+  unsigned width{};
+  uint16_t tips{}, debit{};
 };
 struct column {
   uint64_t site{};
@@ -113,13 +114,20 @@ struct separator {
   bool projections;
   const buffer<double>* live;
   bridge_menu menu;
+  hybrid_bank* scratch;
 
   // Separate winners per site. A seven-tip unit facet need not dominate
   // a smaller panel or a normal with a doubled coordinate in a later fit.
   bool stars() const noexcept { return menu == bridge_menu::stars; }
-  bool dual() const noexcept { return menu == bridge_menu::contrasts || menu == bridge_menu::extensions; }
+  bool repeated() const noexcept { return menu == bridge_menu::repeated; }
+  bool short_menu() const noexcept { return menu == bridge_menu::contrasts || menu == bridge_menu::weighted; }
+  bool dual() const noexcept { return short_menu() || menu == bridge_menu::extensions; }
   size_t stride() const noexcept { return dual() ? 15 : prior ? 10 : streaming ? 5 : 3; }
-  double cutoff() const noexcept { return stars() ? eps : dual() ? -1 - eps : prior && !projections ? -.5 - eps : eps; }
+  double cutoff() const noexcept {
+    if (scratch) return eps;
+    if (repeated()) return -16.;
+    return stars() ? eps : dual() ? -1 - eps : prior && !projections ? -.5 - eps : eps;
+  }
   unsigned tier(double gap) const noexcept {
     return dual() && gap < -eps ? 10 : prior && gap <= eps ? 5 : 0;
   }
@@ -180,8 +188,11 @@ struct separator {
         if (!index[m]) index[m] = states++;
         if (++count[index[m]] == 2) ++repeated;
       }
-      const auto lower = live && (*live)[s] < prices[s] ? (*live)[s] : prices[s];
-      if (repeated < 2 || lower >= (stars() ? 1 : 4) - cutoff()) continue;
+      auto lower = live && (*live)[s] < prices[s] ? (*live)[s] : prices[s];
+      // The largest triple debit is four. Larger individual prices
+      // cannot give a positive violation, but can change after a refit.
+      if ((scratch || this->repeated()) && lower > 4) lower = 4;
+      if (repeated < 2 || (!scratch && lower >= (stars() ? 1 : 4) - cutoff())) continue;
       const auto first = masks.size(), id = cols.size();
       if (words > (SIZE_MAX - first) / states) return fail(err, errc::overflow, s, "bridge bitmap overflows");
       const auto end = first + states * words;
@@ -289,6 +300,7 @@ struct separator {
   bool offer(bid &b, const size_t *ids, unsigned debit, const size_t* keys = nullptr,
              bid* contact = nullptr) noexcept {
     if (!work.take(48)) return false;
+    b.debit = uint16_t(debit);
     for (unsigned i = 0; i < b.width; ++i) {
       auto s = cols[ids[i]].site;
       unsigned j = i;
@@ -320,6 +332,12 @@ struct separator {
       report.finalists += !contact->width;
       *contact = b;
       return true;
+    }
+    if (repeated()) {
+      // One winner per anchor loses alternatives which depend on
+      // different private tips. Keep the bounded pool until sorting.
+      if (best.size() == 16'384) { report.truncated = true; return true; }
+      return push(best, b);
     }
     if (stars() && b.width >= 4) {
       // Keep the first rotated panel for this anchor in addition to
@@ -415,7 +433,7 @@ struct separator {
     // Stratify its rotated list instead. For each interval sample one
     // neighbor at a deterministic offset. Compaction never overwrites
     // an unread neighbor. The next price vector rotates the list again.
-    const size_t width = (dual() || stars()) ? 64 : 192;
+    const size_t width = scratch ? 160 : (dual() || stars()) ? 64 : 192;
     if ((dual() || stars() || (projections && !live)) && neighbors.size() > width) {
       if (!work.take(width)) return false;
       size_t first{};
@@ -537,7 +555,10 @@ struct separator {
           if (!work.take(3)) return false;
           gap = sparse_score(gap, ids, 3);
         }
-        if (contact) {
+        if (repeated()) {
+          // Avoid admitting a permutation twice through summation noise.
+          gap = double(int64_t(gap * 1e8 + (gap < 0 ? -.5 : .5))) * 1e-8;
+        } else if (contact) {
           ++report.facets;
           if (!work.take(12)) return false;
           const auto h = residual(ids, occupied, f, prices);
@@ -886,12 +907,15 @@ struct separator {
       // A dense set of positive pair deficits must not suppress all
       // weighted triples or the guard sweep's near-tight alternatives.
       constexpr unsigned short_rows[]{0, 1, 3, 0, 4, 5, 6, 8, 1, 0, 9, 10, 11, 13, 14, 5};
+      constexpr unsigned weighted_rows[]{0, 1, 0, 3, 5, 0, 4, 0, 6, 0, 8, 1,
+                                         5, 3, 0, 10, 5, 10, 11, 13, 14, 9};
       constexpr unsigned long_rows[]{2, 2, 7, 12};
       constexpr unsigned star_rows[]{1, 2, 5, 6, 3, 1, 2, 5, 4};
       size_t placed{};
       for (size_t j = 0; placed < cap && placed < distinct; ++j) {
         if (!work.take()) return false;
         const auto k = stars() ? star_rows[j % 9] :
+                       menu == bridge_menu::weighted ? weighted_rows[j % 22] :
                        menu == bridge_menu::contrasts ? short_rows[j % 16] :
                        menu == bridge_menu::extensions ? long_rows[j % 4] :
                        prior ? contrast[j % 16] : schedule[j % 6];
@@ -917,7 +941,15 @@ struct separator {
       for (unsigned k = 0; k < b.width; ++k)
         if (!push(out.labels, {b.sites[k], 1u + unsigned(b.sites[k] == b.doubled)})) return false;
       if (!push(out.primitives, {hybrid_kind::shape, b.tips, first, b.tips + b.width})) return false;
-      report.near += b.deficit <= eps;
+      if (scratch) {
+        if (!work.take(b.width)) return false;
+        double gap = b.debit;
+        for (unsigned j = 0; j < b.width; ++j)
+          gap -= prices[b.sites[j] - 1] * (1 + unsigned(b.sites[j] == b.doubled));
+        report.near += gap <= eps;
+      } else {
+        report.near += b.deficit <= eps;
+      }
       if (b.width == 2)
         ++report.pairs;
       else if (b.width == 3) {
@@ -949,11 +981,152 @@ struct separator {
     return done;
   }
 
+  // Alternate separation with cheap price updates on the block floors
+  // and the accumulated pairs and triples. A winner can be important
+  // only after several competing panels have changed its site's price.
+  // The scratch problem has no occurrence variables. Neither its prices
+  // nor its masses enter the final LP or the certificate.
+  bool feedback() noexcept {
+    constexpr size_t limit = 65'536;
+    const auto n = input.sites, first = scratch->rows.size();
+    if (scratch->sites != n || scratch->columns != n)
+      return fail(err, errc::malformed, n, "invalid projection scratch layout");
+    buffer<bid> pool{memory, true};
+    buffer<size_t> seen{memory, true};
+    buffer<double> x{memory, true}, y{memory, true}, gradient{memory, true}, extrapolated{memory, true};
+    buffer<double> site_step{memory, true}, row_step{memory, true};
+    if (!work.take(2 * limit) || !seen.resize(2 * limit, err) ||
+        !work.take(n) || !x.resize(n, err) || !work.take(n) || !site_step.resize(n, err) ||
+        !work.take(n) || !gradient.resize(n, err) || !work.take(n) || !extrapolated.resize(n, err)) return false;
+    for (size_t j = 0; j < n; ++j) x[j] = prices[j] > 4 ? 4 : prices[j] > 0 ? prices[j] : 0;
+    for (unsigned turn = 0; turn < 10; ++turn, ++pass) {
+      if (!work.take(best.size())) return false;
+      for (auto& b : best) b = {};
+      const auto left = work.limit - work.used;
+      // A slice may interrupt a recursive pair-table calculation.
+      // Restart the table even when its old storage still fits.
+      table.clear();
+      if (!slice(left / 6, [&]() noexcept { return pairs(); })) return false;
+      if (turn && !slice(left / 3, [&]() noexcept {
+            for (size_t rank = 0; rank < splits.size(); ++rank) {
+              const auto i = rotate(rank, splits.size());
+              if (!adjacent(i) || !triples(i)) return false;
+            }
+            return true;
+          })) return false;
+
+      // Different anchors, tip representatives and iterations can give
+      // the same inequality. Match its full weighted vector and debit.
+      if (!work.take(best.size())) return false;
+      for (const auto& b : best) {
+        if (!b.width) continue;
+        if (pool.size() == limit) { report.truncated = true; break; }
+        const auto key = ((b.sites[0] * 1000003 + b.sites[1]) * 1000033 + b.sites[2]) * 1000037 + b.doubled;
+        auto pos = key % seen.size();
+        while (seen[pos]) {
+          if (!work.take()) return false;
+          const auto& a = pool[seen[pos] - 1];
+          if (a.sites[0] == b.sites[0] && a.sites[1] == b.sites[1] && a.sites[2] == b.sites[2] &&
+              a.doubled == b.doubled && a.debit == b.debit) break;
+          pos = (pos + 1) % seen.size();
+        }
+        if (seen[pos]) continue;
+        if (!push(pool, b) || !push(scratch->rows, {scratch->coefficients.size(), b.width, b.debit, 1}))
+          return false;
+        seen[pos] = pool.size();
+        for (unsigned j = 0; j < b.width; ++j)
+          if (!push(scratch->coefficients, {b.sites[j] - 1, 1 + (b.sites[j] == b.doubled)})) return false;
+      }
+
+      // Diagonally preconditioned primal-dual hybrid gradient for
+      // min sum(x), Ax >= h, x >= 0. Scale steps by column and row
+      // sums. With nonnegative coefficients the product factor .9
+      // keeps the scaled operator norm below one.
+      const auto count = scratch->rows.size();
+      if (!work.take(count) || !y.resize(count, err) || !work.take(count) || !row_step.resize(count, err) ||
+          !work.take(n) || !work.take(n)) return false;
+      for (auto& value : site_step) value = 0;
+      size_t offset{};
+      for (size_t i = 0; i < count; ++i) {
+        const auto& row = scratch->rows[i];
+        if (!row.count || row.first != offset || row.first > scratch->coefficients.size() ||
+            row.count > scratch->coefficients.size() - row.first || row.divisor != 1)
+          return fail(err, errc::malformed, i, "invalid projection scratch row");
+        offset += row.count;
+        if (!work.take(row.count)) return false;
+        double sum{};
+        for (size_t j = row.first; j < row.first + row.count; ++j) {
+          const auto [column, value] = scratch->coefficients[j];
+          if (column >= n || value <= 0)
+            return fail(err, errc::malformed, i, "invalid projection scratch coefficient");
+          site_step[column] += value;
+          sum += value;
+        }
+        row_step[i] = .45 / sum;
+      }
+      for (auto& value : site_step) value = 2 / (value > 0 ? value : 1);
+      bool done = turn == 9 || pool.size() == limit;
+      const auto cost = 2 * scratch->coefficients.size() + 2 * count + 2 * n;
+      for (unsigned iteration = 0; iteration < (done ? 600u : 180u); ++iteration) {
+        if ((work.limit - work.used) / 2 < cost) { report.truncated = done = true; break; }
+        if (!work.take(cost)) return false;
+        for (auto& g : gradient) g = -1;
+        for (size_t i = 0; i < count; ++i) {
+          const auto& row = scratch->rows[i];
+          for (size_t j = row.first; j < row.first + row.count; ++j) {
+            const auto [column, value] = scratch->coefficients[j];
+            gradient[column] += value * y[i];
+          }
+        }
+        for (size_t j = 0; j < n; ++j) {
+          auto next_price = x[j] + site_step[j] * gradient[j];
+          if (next_price < 0) next_price = 0;
+          extrapolated[j] = 2 * next_price - x[j];
+          x[j] = next_price;
+        }
+        for (size_t i = 0; i < count; ++i) {
+          const auto& row = scratch->rows[i];
+          double gap = row.rhs;
+          for (size_t j = row.first; j < row.first + row.count; ++j) {
+            const auto [column, value] = scratch->coefficients[j];
+            gap -= value * extrapolated[column];
+          }
+          y[i] += row_step[i] * gap;
+          if (y[i] < 0) y[i] = 0;
+        }
+      }
+      if (done) break;
+      if (!work.take(cols.size())) return false;
+      for (auto& c : cols) c.price = x[c.site - 1];
+    }
+    best.clear();
+    if (!work.take(pool.size())) return false;
+    for (size_t i = 0; i < pool.size(); ++i) {
+      if (y[first + i] <= .02) continue;
+      auto b = pool[i];
+      b.deficit = y[first + i];
+      if (!push(best, b)) return false;
+    }
+    return emit() && work.take(0);
+  }
+
   bool stream() noexcept {
     const auto remaining = work.limit - work.used;
-    const auto reserve = best.size() < remaining / 3 / 192 ? best.size() * 192 : remaining / 3;
+    const auto slots = repeated() ? size_t{16'384} : best.size();
+    const auto reserve = slots < remaining / 3 / 192 ? slots * 192 : remaining / 3;
     const auto end = work.limit - reserve;
     const auto room = end - work.used;
+    if (repeated()) {
+      best.clear();
+      if (!slice(room, [&]() noexcept {
+        for (size_t rank = 0; rank < splits.size() && !report.truncated; ++rank) {
+          const auto i = rotate(rank, splits.size());
+          if (!adjacent(i) || !triples(i)) return false;
+        }
+        return true;
+      })) return false;
+      return emit() && work.take(0);
+    }
     if (stars()) {
       if (!slice(room / 8, [&]() noexcept { return core_stars(); })) return false;
       if (!slice(end - work.used, [&]() noexcept {
@@ -978,7 +1151,7 @@ struct separator {
                !slice(pairs_budget, [&]() noexcept { return pairs(); })) return false;
     if (live && work.used >= end) { report.truncated = true; return true; }
     const auto left = end - work.used;
-    if (!projections && menu != bridge_menu::contrasts &&
+    if (!projections && !short_menu() &&
         !slice(menu == bridge_menu::extensions ? left : left / 8, [&]() noexcept {
           for (size_t rank = 0; rank < splits.size(); ++rank) {
             if (!work.take()) return false;
@@ -1004,6 +1177,7 @@ struct separator {
     if (!scan()) return false;
     if (cols.size() < 2) return true;
     if (prior && !index()) return false;
+    if (scratch) return feedback();
     if (streaming) return stream();
     if (!pairs()) return false;
     for (size_t i = 0; i < splits.size(); ++i)
@@ -1016,7 +1190,7 @@ struct separator {
 bool discover_bridge(topology_bound_input input, const double *prices, size_t columns, uint64_t cap,
                      uint64_t pass, memory_budget &memory, topology_bound_meter &work, wide_recipe &out,
                      bridge_report &report, error &err, bool streaming, const hybrid_bank* prior,
-                     bool projections, const buffer<double>* live, bridge_menu menu) noexcept {
+                     bool projections, const buffer<double>* live, bridge_menu menu, hybrid_bank* scratch) noexcept {
   out.primitives.clear();
   out.labels.clear();
   out.selection.clear();
@@ -1025,11 +1199,12 @@ bool discover_bridge(topology_bound_input input, const double *prices, size_t co
   report = {};
   if (!input.columns || !input.sites || input.leaves == UINT64_MAX || !prices || columns < input.sites ||
       (projections && !prior) || (live && (!projections || live->size() < input.sites)) ||
-      (menu != bridge_menu::standard && (!prior || projections)))
+      (menu != bridge_menu::standard && (!prior || projections)) ||
+      (scratch && (menu != bridge_menu::weighted || scratch == prior)))
     return fail(err, errc::malformed, columns, "invalid bridge separation request");
   if (input.leaves < 4 || !cap) return true;
   separator s{input, prices, cap, pass, memory, work, out, report, err,
-              streaming || prior, prior, projections, live, menu};
+              streaming || prior, prior, projections, live, menu, scratch};
   if (s.run()) return true;
   report = {};
   out.primitives.clear();

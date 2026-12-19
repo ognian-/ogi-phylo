@@ -1,6 +1,8 @@
 #pragma once
 
+#ifdef LARCH3_RESEARCH_CONTROLS
 #include "topology_certify_attribution.hpp"
+#endif
 #include "topology_certify_branch.hpp"
 #include "topology_certify_portfolios.hpp"
 #include "topology_certify_temporal.hpp"
@@ -32,6 +34,8 @@ constexpr const char* restore_name(restore_policy p) noexcept {
 struct campaign_options {
   bool paid_projections{}, stagger_widths{}, release{};
   bool dual_shapes{}, star_shapes{}, edited_partners{}, refresh_challengers{};
+  bool fresh_feedback{}, cold{};
+  bool compact{}, repeated{}, weighted{}, round_cuts{}, leaf_operands{}, wide_edits{};
   uint64_t operand_reserve{}, mutation_cursor{UINT64_MAX}, mutation_period{}, bundle_slots{};
   uint8_t depth_sweeps{};
   bool portfolios{}, operands{}, strong{};
@@ -113,7 +117,9 @@ struct campaign_report {
   uint64_t log_nodes{}, log_leaves{}, log_bytes{}, log_advanced{};
   bool log_saturated{}, log_truncated{}, log_current{}, adaptive_switch{}, compact_branch{};
   bool diagnostic{};
+#ifdef LARCH3_RESEARCH_CONTROLS
   attribution_report attribution{};
+#endif
 };
 
 } // namespace matsen::larch3::topology_receipt_detail

@@ -12,6 +12,8 @@ struct widen_limits {
   uint64_t pass{};
   // Reserve broad, connected supports within the stratified search.
   bool broad{};
+  // Price smaller neighbors of paid supports before extending them.
+  bool compact{};
 };
 
 struct widen_batch {
@@ -20,6 +22,7 @@ struct widen_batch {
   uint64_t groups{}, widest{}, seeds{}, pairs{}, extensions{}, glues{}, doubles{};
   uint64_t circuits{}, duplicates{};
   uint64_t wide_groups{}, productive_groups{};
+  uint64_t compact_groups{}, compact_added{};
   bool truncated{};
 
   explicit widen_batch(memory_budget& m) noexcept : rows{m, true}, labels{m, true} {}

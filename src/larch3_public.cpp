@@ -20,6 +20,7 @@ using g::status;
 using ckit::token_kind;
 constexpr uint64_t syntax_key = 1, command_key = 2;
 constexpr uint64_t optimize_thread_limit = uint64_t{1}<<16;
+constexpr uint64_t certify_path_identifier = uint64_t{1}<<17;
 constexpr size_t argument_limit = 10, number_tokens = 32, constant_limit = 22;
 constexpr size_t region_limit = argument_limit * (number_tokens + 1) + 4;
 
@@ -44,7 +45,11 @@ constexpr form forms[] {
   {"topology_certify", command::topology_certify, 3, {role::name,role::number,role::number}},
   {"topology_certify", command::topology_certify, 4, {role::name,role::number,role::number,role::number}},
   {"topology_certify", command::topology_certify, 4, {role::name,role::name,role::number,role::number}},
+  {"topology_certify", command::topology_certify, 4, {role::name,role::path,role::number,role::number}},
   {"topology_certify", command::topology_certify, 5, {role::name,role::name,role::number,role::number,role::number}},
+  {"topology_certify", command::topology_certify, 5, {role::name,role::path,role::number,role::number,role::number}},
+  {"topology_certify", command::topology_certify, 5, {role::name,role::name,role::path,role::number,role::number}},
+  {"topology_certify", command::topology_certify, 6, {role::name,role::name,role::path,role::number,role::number,role::number}},
   {"topology_verify", command::topology_verify, 4, {role::name,role::path,role::number,role::number}},
   {"topology_verify", command::topology_verify, 5, {role::name,role::path,role::number,role::number,role::number}},
   {"topology_verify", command::topology_verify, 5, {role::name,role::name,role::path,role::number,role::number}},
@@ -405,21 +410,58 @@ bool resolve_constant(evaluation& e,const ckit::fact_value& syntax,ckit::fact_va
   return true;
 }
 
+enum class topology_arg_class : uint8_t { quoted_path, const_path, witness, other };
+
+topology_arg_class classify_topology_arg(evaluation& e,uint64_t packed) noexcept {
+  const auto range=unpack(packed);
+  if (range.end-range.begin!=1) return topology_arg_class::other;
+  const auto token=tokens::at(&e.input,range.begin);
+  if (token.kind==token_kind::quoted) return topology_arg_class::quoted_path;
+  if (token.kind!=token_kind::identifier) return topology_arg_class::other;
+  const auto binding=e.find(token.text);
+  if (e.blocked||e.problem.code!=errc::none) return topology_arg_class::other;
+  if (binding.found)
+    return binding.type==constant_type::path ? topology_arg_class::const_path : topology_arg_class::other;
+  return topology_arg_class::witness;
+}
+
+bool is_path_arg(topology_arg_class kind) noexcept {
+  return kind==topology_arg_class::quoted_path || kind==topology_arg_class::const_path;
+}
+
 bool matches_topology_form(evaluation& e,const ckit::fact_value& syntax,const form& rule) noexcept {
   // The numeric grammar admits an identifier before its type is known.
   // Resolve the shared-arity forms here, after the constant environment
   // is available. The syntax captures whole arguments for either form.
-  const bool certify = rule.kind==command::topology_certify && rule.count==4;
-  const bool verify = rule.kind==command::topology_verify && rule.count==5;
-  if (!certify&&!verify) return true;
-  const auto range=unpack(syntax.words[certify?2:3]);
-  const auto token=tokens::at(&e.input,range.begin);
-  const bool single=range.end-range.begin==1;
-  const bool identifier=single&&token.kind==token_kind::identifier;
-  const auto binding=identifier?e.find(token.text):resolved_constant{};
-  const bool has_witness=certify ? identifier&&(!binding.found||binding.type!=constant_type::number) :
-    single&&(token.kind==token_kind::quoted||(binding.found&&binding.type==constant_type::path));
-  return (rule.roles[1]==role::name)==has_witness;
+  if (rule.kind==command::topology_verify && rule.count==5) {
+    const auto third=classify_topology_arg(e,syntax.words[3]);
+    if (e.blocked||e.problem.code!=errc::none) return false;
+    return (rule.roles[1]==role::name)==is_path_arg(third);
+  }
+  if (rule.kind!=command::topology_certify || (rule.count!=4 && rule.count!=5)) return true;
+  const auto second_range=unpack(syntax.words[2]);
+  const bool second_identifier=second_range.end-second_range.begin==1 &&
+    tokens::at(&e.input,second_range.begin).kind==token_kind::identifier;
+  if (rule.count==5) {
+    // Check slot 3 before slot 2: a path in slot 3 with an identifier in slot 2
+    // uniquely selects topology_certify(SOURCE, WITNESS, PLAN, WORK, BYTES)
+    // even when WITNESS shares a name with a path or number constant.
+    const auto third=classify_topology_arg(e,syntax.words[3]);
+    if (e.blocked||e.problem.code!=errc::none) return false;
+    if (second_identifier && is_path_arg(third))
+      return rule.roles[1]==role::name && rule.roles[2]==role::path;
+    if (rule.roles[2]==role::path) return false;
+  }
+  const auto second=classify_topology_arg(e,syntax.words[2]);
+  if (e.blocked||e.problem.code!=errc::none) return false;
+  if (rule.count==4) {
+    const auto expected=is_path_arg(second) ? role::path :
+      second==topology_arg_class::witness ? role::name : role::number;
+    return rule.roles[1]==expected;
+  }
+  if (is_path_arg(second)) return rule.roles[1]==role::path;
+  if (second==topology_arg_class::witness) return rule.roles[1]==role::name;
+  return false;
 }
 
 bool resolve_call(evaluation& e,const ckit::fact_value& syntax,ckit::fact_value& output) noexcept {
@@ -443,6 +485,19 @@ bool resolve_call(evaluation& e,const ckit::fact_value& syntax,ckit::fact_value&
           if (!path_value(e,range.begin,anchor)) return false;
           output.words[4+2*paths]=anchor.extent;
           output.words[5+2*paths++]=anchor.owner;
+          // Workspace objects and constants occupy separate namespaces. When an
+          // identifier bound to a path constant occupies slot 2 of a 4- or
+          // 5-argument topology_certify call without a slot-3 plan, retain its
+          // object name so dispatch preserves witness semantics if an object
+          // with the same name exists in the workspace.
+          if (rule.kind==command::topology_certify && i==1 &&
+              tokens::at(&e.input,range.begin).kind==token_kind::identifier) {
+            if (tokens::at(&e.input,range.begin).text.size>63)
+              return fail(e.problem,errc::malformed,e.input.extent(range.begin,range.end).begin,
+                          "object name exceeds 63 bytes");
+            output.words[2+names++]=e.input.relative(range.begin,range.end);
+            output.words[0]|=certify_path_identifier;
+          }
           break;
         }
         case role::number:
@@ -543,7 +598,7 @@ bool write_chart(ogi::io::byte_sink output,const char* name,const resident_nativ
 
 constexpr char help_text[]{
   "load(NAME, PATH); save(NAME, PATH); chart_free(DEST, DAG); load_usher(NAME, MAT, REF);\n"
-  "topology_certify(SOURCE [, WITNESS], WORK, BYTES [, MILLIS]);\n"
+  "topology_certify(SOURCE [, WITNESS] [, PLAN], WORK, BYTES [, MILLIS]);\n"
   "topology_verify(SOURCE [, WITNESS], RECEIPT, WORK, BYTES [, MILLIS]);\n"
   "optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED [, CPU0, CPU1, CPU2, CPU3]]);\n"
   "optimize(SOURCE, OUT [, SPR_SECONDS, SECONDS, MEMORY_MIB, SEED], unpinned);\n"
@@ -645,8 +700,20 @@ bool frontend::dispatch(workspace& space,ogi::io::byte_sink output,ogi::io::byte
       }
       case command::topology_certify: {
         const auto* limits=value.words+8;
+        const bool path_identifier=(value.words[0]&certify_path_identifier)!=0;
         const char* witness_name=names[1][0]?names[1]:nullptr;
-        const auto millis=count(value)==(witness_name?5u:4u)?limits[2]:0;
+        const char* plan_path=paths[0][0]?paths[0]:nullptr;
+        object_handle witness{};
+        if (path_identifier) {
+          error probe{};
+          if (space.lookup(names[1],witness,probe)||probe.code==errc::unsupported) {
+            plan_path=nullptr;
+          } else {
+            witness={};
+            witness_name=nullptr;
+          }
+        }
+        const auto millis=count(value)==(3u+(witness_name!=nullptr)+(plan_path!=nullptr)+1u)?limits[2]:0;
         memory_budget memory{limits[1]};
         topology_bound_meter meter{limits[0]};
         topology_certify_certificate certificate{memory};
@@ -656,9 +723,8 @@ bool frontend::dispatch(workspace& space,ogi::io::byte_sink output,ogi::io::byte
         report.bracket.work_limit=meter.limit;
         report.bracket.bytes_limit=memory.limit();
         report.millis_limit=millis;
-        object_handle witness{};
         okay=space.lookup(names[0],input,err)&&(!witness_name||space.lookup(witness_name,witness,err))&&
-             space.topology_certify(input,witness,nullptr,millis,memory,meter,certificate,report,err);
+             space.topology_certify(input,witness,plan_path,millis,memory,meter,certificate,report,err);
         reported=write_topology_certify_response(output,names[0],witness_name,report,certificate,okay,err);
         break;
       }

@@ -43,6 +43,41 @@ bool two_triangles() {
   return true;
 }
 
+bool ordered_cuts() {
+  memory_budget memory;
+  hybrid_bank bank{memory};
+  bank.columns = bank.sites = 1;
+  error err{};
+  CHECK(bank.rows.reserve(80, err) && bank.coefficients.reserve(8, err));
+  CHECK(bank.coefficients.push({0, 1}, err));
+  for (size_t i = 0; i < 64; ++i) CHECK(bank.rows.push({0, 1, 1}, err));
+  const hybrid_multiplier ordered[]{{0, 1}, {17, 1}, {63, 1}};
+  const hybrid_multiplier reverse[]{{63, 1}, {17, 1}, {0, 1}};
+  topology_bound_meter ordinary{1000}, fast{1000}, fallback{1000};
+  CHECK(append_hybrid_cut(bank, ordered, 3, 2, memory, ordinary, err));
+  CHECK(append_hybrid_cut(bank, ordered, 3, 2, memory, fast, err, true));
+  CHECK(append_hybrid_cut(bank, reverse, 3, 2, memory, fallback, err, true));
+  CHECK(fast.used < ordinary.used && fast.used < fallback.used);
+  for (size_t i = 64; i < 67; ++i) {
+    const auto& r = bank.rows[i];
+    CHECK(r.rhs == 2 && r.divisor == 1 && r.count == 1);
+    CHECK(bank.coefficients[r.first].column == 0 && bank.coefficients[r.first].value == 2);
+  }
+  const hybrid_multiplier bad[][3]{
+      {{0, 1}, {17, 1}, {17, 1}}, {{0, 1}, {17, 1}, {0, 1}}, {{0, 1}, {17, 1}, {67, 1}}};
+  for (const auto& terms : bad) {
+    err = {};
+    CHECK(!append_hybrid_cut(bank, terms, 3, 2, memory, fallback, err, true));
+    CHECK(err.code == errc::malformed);
+  }
+  topology_bound_meter stopped{2};
+  err = {};
+  CHECK(!append_hybrid_cut(bank, ordered, 3, 2, memory, stopped, err, true));
+  CHECK(stopped.stop == topology_bound_stop::work_limit && err.code == errc::none);
+  CHECK(bank.rows.size() == 67 && bank.coefficients.size() == 4);
+  return true;
+}
+
 bool signed_rounding() {
   memory_budget memory;
   topology_bound_meter work{100000};
@@ -223,5 +258,6 @@ bool checked_limits() {
 } // namespace
 
 int main() {
-  return two_triangles() && signed_rounding() && signed_prices() && split_residuals() && checked_limits() ? 0 : 1;
+  return two_triangles() && ordered_cuts() && signed_rounding() && signed_prices() && split_residuals() &&
+         checked_limits() ? 0 : 1;
 }

@@ -44,7 +44,4 @@ bool certify_portfolio(const certificate_options&, certificate_result&, error&) 
 bool certify_restart_race(const certificate_options&, certificate_result&, error&) noexcept;
 void describe_portfolio(ogi::io::json_writer&, const certificate_portfolio_report&) noexcept;
 
-// CLI serializer shared with a normal run. The file must not already exist.
-bool write_portfolio_result(const char* path, const certificate_result&, error&) noexcept;
-
 } // namespace matsen::larch3

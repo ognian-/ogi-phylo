@@ -2,7 +2,9 @@
 
 #include "topology_certify_verify.hpp"
 #include "topology_certify_campaign.hpp"
+#ifdef LARCH3_RESEARCH_CONTROLS
 #include "larch3_certificate_portfolio.hpp"
+#endif
 #include <larch3/topology_certify.hpp>
 #include <ogi/io/byte_sink.hpp>
 
@@ -37,8 +39,10 @@ struct certificate_options {
   const char *source{}, *out{}, *witness{}, *plan{}, *proof{};
   uint64_t work{12'000'000'000ULL}, verify_work{24'000'000'000ULL}, memory_mib{1024}, seconds{60};
   bool improve{true};
+#ifdef LARCH3_RESEARCH_CONTROLS
   bool portfolio{}, restart_race{}, adaptive_restart{};
   bool completion_restart{}, keep_incumbent{};
+#endif
   topology_site_prices* prices{};
   // For continuation, set resume to the old receipt directory and out
   // to a fresh destination. Input files are taken from the old bundle.
@@ -61,7 +65,9 @@ struct certificate_result {
   bool improved{};
   const char* improvement_status{"skipped"};
   certificate_improvement_report discovery{};
+#ifdef LARCH3_RESEARCH_CONTROLS
   certificate_portfolio_report portfolio{};
+#endif
   char observations_sha256[65]{}, reference_sha256[65]{};
   char prior_proof_sha256[65]{}, donor_proof_sha256[65]{};
 };
@@ -69,6 +75,9 @@ struct certificate_result {
 // Optional gzip decoding of a graph file whose original bytes are already
 // hashed. Success leaves a native protobuf for the checker or guidance.
 bool decode_certificate_graph(buffer<uint8_t>&, memory_budget&, topology_bound_meter&, error&) noexcept;
+
+// Shared serializer for ordinary discovery and automatic repricing.
+bool write_portfolio_result(const char* path, const certificate_result&, error&) noexcept;
 
 // Both functions return true only on complete verification. The producer
 // requires a fresh directory. Standalone replay accepts either that directory
