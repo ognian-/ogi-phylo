@@ -1,0 +1,9 @@
+pair	view	member	total	different_shared_covers	private_rules	also_in_target	also_in_exchange	work
+parents	raw	1	59430	16	97	3	76	155759471
+parents	raw	2	59428	16	98	7	51	155759471
+parents	contracted	1	59430	6	18	1	7	155759471
+parents	contracted	2	59428	6	17	7	9	155759471
+endpoints	raw	1	59426	9	28	1	5	155759326
+endpoints	raw	2	59426	9	41	1	32	155759326
+endpoints	contracted	1	59426	4	12	0	7	155759326
+endpoints	contracted	2	59426	4	13	0	5	155759326

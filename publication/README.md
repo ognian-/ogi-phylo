@@ -70,8 +70,13 @@ The [R18 study](R18.md) compares starting partitions, proof restarts,
 complementary projections and protected founder searches. See the
 [paired gate](R18-gate.md), [costs to the first crossing](R18-crossings.tsv),
 [checkpoint audit](R18-banks.tsv) and [proof register](R18.tsv).
-The [proposed R19 scope](R19-plan.md) traces the four remaining
-targets to their original inputs and defines the next comparisons.
+
+The [R19 study](R19.md) follows the [original proof and tree
+lineages](R19-plan.md). Eight cases met both targets twice, including
+d4 at 11,057. The [paired results](R19-gates.tsv) keep the two
+Startmat launches separate from the [59,405 exchange](R19-postpair.md).
+The [register](R19.tsv) and [proof ledger](R19-replay.tsv) also
+record the assisted d4 bound of 11,059.
 The official checkout has not been updated.
 
 Run these commands from the research checkout on Linux. Publication uses Bash, Git, awk and GNU command-line tools. The resulting tree builds independently using CMake 3.31 or newer, Ninja, readelf, a GCC toolchain with the C++26 reflection support required by libogi, Ckit and libogi. No Python interpreter, research archive or research checkout is needed to configure, compile, test or run that tree.

@@ -1,0 +1,9 @@
+panel	view	member	total	different_shared_covers	private_rules	also_in_first	also_in_second	work
+parents	raw	1	59416	271	1264	331	774	76408073
+parents	raw	2	59408	271	1015	888	488	76408073
+parents	contracted	1	59416	207	954	61	471	76408073
+parents	contracted	2	59408	207	931	876	480	76408073
+children	raw	1	59405	151	400	0	400	76407365
+children	raw	2	59405	151	443	443	0	76407365
+children	contracted	1	59405	158	397	0	396	76407365
+children	contracted	2	59405	158	410	410	0	76407365
