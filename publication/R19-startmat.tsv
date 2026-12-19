@@ -1,0 +1,9 @@
+pair	view	member	total	different_shared_covers	private_rules	also_in_target	in_target_absent_other_pair	in_target_at_shared_cover
+donors	raw	1	59408	2817	6338	3392	3255	1508
+donors	raw	2	59408	2817	3494	1683	609	1308
+donors	contracted	1	59408	180	534	225	168	69
+donors	contracted	2	59408	180	500	279	164	110
+cold	raw	1	59425	121	516	78	0	25
+cold	raw	2	59425	121	385	70	0	31
+cold	contracted	1	59425	66	295	54	0	13
+cold	contracted	2	59425	66	274	57	0	18
