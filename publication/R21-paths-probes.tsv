@@ -1,0 +1,15 @@
+arm	event	after_pass	lower	pack_n	points	viable	full	selection	best	proved	limited	survives	trial_lower
+short	refresh	96	621	62081651866	0	0	0	-	-	0	1	0	0
+short	round	97	621	62084530820	8	255	0	164	164	-	-	-	-
+short	round	98	621	62089578941	8	255	0	162	162	-	-	-	-
+short	round	99	621	62095428051	8	255	0	159	159	-	-	-	-
+short	refresh	99	621	62095428051	8	255	0	-	-	1	0	0	622
+short	round	100	622	62101176334	8	255	0	163	163	-	-	-	-
+short	refresh	100	622	62101176334	8	255	0	-	-	0	1	0	0
+retain	refresh	96	621	62081651866	0	0	0	-	-	0	1	0	0
+retain	round	97	621	62084530820	8	255	0	164	164	-	-	-	-
+retain	round	98	621	62089578941	8	255	0	162	162	-	-	-	-
+retain	round	99	621	62095428051	8	255	0	159	159	-	-	-	-
+retain	refresh	99	621	62095428051	8	255	0	-	-	1	0	0	622
+retain	round	100	622	62099077370	8	255	0	162	159	-	-	-	-
+retain	refresh	100	622	62099077370	8	255	0	-	-	0	1	0	0
