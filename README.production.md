@@ -173,39 +173,59 @@ search with verified evidence.
 
 ## Optimize a tree
 
+Start from a native tree and use a new directory with a valid UTF-8 path.
+The command line and workspace use the same plateau search.
+
 ~~~sh
 build/larch3 optimize --source founder.pb --out search
-build/larch3 optimize --source search/witness.pb --donor sibling.pb \
+~~~
+
+Drift-enabled subtree pruning and regrafting (SPR) feeds a shared history
+DAG. The optimizer evaluates the chart and enriches the DAG until the
+declared set of searches completes a flat round or a limit is reached.
+The defaults are 2400 seconds overall, 900 seconds from the start to the
+SPR handoff, 16384 MiB and seed 799403361. Use `--seconds`,
+`--plateau-spr-seconds`, `--memory-mib` and `--seed` to adjust them.
+Allow at least 10 seconds for SPR and more than 15 seconds after handoff.
+
+The OS schedules workers across the CPUs available to the process.
+Use `--threads N` to cap SPR parallelism or `--cpus A,B,C,D` to pin four
+workers to distinct physical cores. `--no-affinity` selects the default
+unpinned placement. The workspace accepts a thread cap as the final
+argument, for example `optimize("founder.pb", "search", 4);`.
+
+Exit 0 confirms a qualified plateau in the declared menu. Exit 3 preserves
+a checked bounded result and 2 signals failure. Read `best_checked`,
+`plateau.status` and `optimizer_stop` in `search/RESULT.json` for the
+witness, score and stopping reason. `search/LEDGER.jsonl` records worker
+widths, accepted proposals and enrichment rounds.
+
+### Extend the search with reconnection or donors
+
+Any of `--tbr-passes`, `--tbr-work`, `--donor` or `--refine` selects
+the extended optimizer. It accepts a tree or DAG and defaults to
+360 seconds, 4096 MiB, four SPR workers and an automatic SPR window.
+
+~~~sh
+build/larch3 optimize --source founder.pb --out extended --tbr-passes 7
+build/larch3 optimize --source extended/witness.pb --donor sibling.pb \
   --refine --out polished
 ~~~
 
-The default search combines drift-enabled subtree pruning and regrafting
-(SPR), adaptive shared-DAG chart evaluation, and bounded tree bisection and
-reconnection (TBR). A chart represents alternative clade productions.
-A proposed tree must pass a whole-tree check before it can become the
-saved witness. Donors must have identical named observations and reference.
-`--refine` skips the initial SPR and plateau search. `--tbr-passes 0`
-disables reconnection. The default K32 search considers up to 32 positions
-per side. Its seven calls share a cap of 500 million reconnection work
-units. This includes an early proposal between SPR and enrichment and
-additional probes of retained alternatives when the chart stalls.
+Tree bisection and reconnection (TBR) considers up to 32 positions per
+side. By default, seven calls share 500 million work units, including
+an early proposal between SPR and enrichment and probes of retained
+alternatives when the chart stalls. `--tbr-passes 0` disables reconnection.
+`--refine` skips SPR and the initial plateau search. Up to six donors can
+supply alternative clades with the same named observations and reference.
+Large trees can exchange named clades and repair the resulting paths
+without building a full union.
 
-The leading SPR trajectory gets a longer run when time permits. Repeated
-neutral descents without an escape release time for independent searches.
-The optimizer can retain distinct checked donor trees from those searches
-and try them on the shared grammar. Large trees can instead exchange
-named clades and repair the resulting paths without building a full union.
-Inspect `leader`, `handoff` and `passes` in the optimizer's `RESULT.json`.
-The search ledger records the individual worker decisions.
-
-The defaults are 360 seconds, four SPR workers and 4096 MiB. The OS schedules
-the workers. `--threads` sets a cap. Use `--cpus A,B,C,D` to pin four SPR workers
-to distinct cores, or `--no-affinity` for the default placement. Set
-`--plateau-spr-seconds N` to limit the SPR window. Replay is deterministic,
-while time-limited search can vary with CPU availability. Exit 0 signals a
-completed search and 3 a bounded search with a checked witness. Neither
-proves global optimality. Inspect `RESULT.json` for the score, search stages
-and stop reason.
+Inspect `leader`, `handoff` and `passes` in `RESULT.json` for the search
+stages. When the plateau search runs, its ledger is in `search/LEDGER.jsonl`
+under the output directory. Exit 0 means the extended search completed,
+3 signals a bounded search with a checked witness, and 2 signals failure.
+Neither optimizer proves global optimality.
 
 ## Certify or replay a score
 

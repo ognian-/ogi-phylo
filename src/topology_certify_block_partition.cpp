@@ -16,7 +16,7 @@ struct schedule_policy {
   bool permit_ties{}, polish{};
 };
 
-// First compare the widths that worked on d1, then include wider blocks and
+// First compare intermediate widths, then include wider blocks and
 // vary seed order, zero-gain admissions and the deterministic shortlist stream.
 constexpr schedule_policy schedules[]{
   {12, seed_order::support,  true,  true},

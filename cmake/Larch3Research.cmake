@@ -3,6 +3,11 @@ target_compile_definitions(larch3_runtime PUBLIC LARCH3_RESEARCH_CONTROLS=1)
 target_sources(larch3_runtime PRIVATE
   src/larch3_certificate_portfolio.cpp
   src/larch3_certificate_join.cpp
+  src/topology_certify_projections.cpp
+  src/topology_certify_restart.cpp
+  src/topology_certify_target.cpp
+  src/topology_certify_archive.cpp
+  src/topology_certify_diversity.cpp
   src/topology_certify_attribution.cpp
   src/topology_certify_history.cpp
   src/topology_certify_rotate.cpp

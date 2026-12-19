@@ -55,6 +55,42 @@ void connector() {
   CHECK(!build(hybrid_kind::connector, 1) && err.code == errc::malformed);
 }
 
+void operand_restore() {
+  // Repeat each of the three incompatible quartet splits twice. One
+  // split can attain its site floor and the other four columns each
+  // need a second change. Two singleton branches keep that excess.
+  const topology_bound_deviation a[]{{0, 2}, {1, 2}};
+  const topology_bound_deviation b[]{{0, 2}, {2, 2}};
+  const topology_bound_deviation c[]{{1, 2}, {2, 2}};
+  const topology_bound_deviation d[]{{3, 2}}, e[]{{4, 2}};
+  const topology_bound_column cols[]{{a, 2, 1}, {b, 2, 1}, {c, 2, 1}, {a, 2, 1},
+                                     {b, 2, 1}, {c, 2, 1}, {d, 1, 1}, {e, 1, 1}};
+  const topology_bound_input input{cols, 8, 5};
+  memory_budget memory{1 << 24};
+  topology_structure_bank structure{memory};
+  topology_weighted_bank empty{memory};
+  hybrid_label labels[]{{1, 1}, {2, 1}, {3, 1}, {4, 1}, {5, 1}, {6, 1}, {7, 1}, {8, 1}};
+  hybrid_primitive terms[]{{hybrid_kind::connector, 2, 0, 3}, {hybrid_kind::network, 4, 0, 8}};
+  hybrid_bank bank{memory};
+  error err{};
+  const auto build = [&](bool fast, topology_bound_meter& work) {
+    err = {};
+    return build_hybrid_rows(input, structure, empty, terms, 2, labels, 8, memory, work, bank, err,
+                             nullptr, nullptr, terms, 2, fast);
+  };
+  topology_bound_meter ordinary{full}, fast{full};
+  CHECK(build(false, ordinary) && bank.rows[1].rhs == 4);
+  CHECK(build(true, fast) && fast.used < ordinary.used);
+  CHECK(bank.rows[0].rhs == 2 && bank.rows[1].rhs == 4 && bank.coefficients.size() == 11);
+  topology_bound_meter short_work{fast.used - 1};
+  CHECK(!build(true, short_work) && short_work.stop == topology_bound_stop::work_limit && bank.rows.empty());
+  terms[1].index = 5;
+  CHECK(!build(true, fast) && err.code == errc::malformed && bank.rows.empty());
+  terms[1].index = 4;
+  labels[4].block = 4;
+  CHECK(!build(true, fast) && err.code == errc::malformed && bank.rows.empty());
+}
+
 void parity() {
   // 110, 101, 011, a second copy of 110 and the fixed reference 000.
   // The four distinct one-hot columns have binary rank three. The second
@@ -211,6 +247,7 @@ void cube() {
 
 int main() {
   connector();
+  operand_restore();
   parity();
   reference_only();
   cube();

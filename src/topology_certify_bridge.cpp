@@ -32,7 +32,7 @@ unsigned cycles(unsigned mask) noexcept {
 // hull. Bits 1,2,4 are alternates in the three coordinates. Bit zero of
 // the occupancy mask is always present (fixed reference). A negative code
 // doubles one coordinate at debit three. Derived and checked independently
-// by docs/atg/resume_bridge_verify.py with joint labeled-tree enumeration.
+// by joint labeled-tree enumeration.
 int facet(unsigned mask) noexcept {
   switch (mask) {
   case 255:

@@ -307,6 +307,8 @@ add_library(larch3_runtime STATIC
   src/larch3_plateau_regions.cpp
   src/larch3_plateau_spr.cpp
 )
+# The in-tree legacy CLI still includes the manual search drivers.
+target_compile_definitions(larch3_runtime PUBLIC LARCH3_RESEARCH_CONTROLS=1)
 target_link_libraries(larch3_runtime PUBLIC larch3_core ckit::core ckit::grammar)
 foreach(target IN ITEMS larch3_core larch3_runtime)
   target_compile_options(${target} PRIVATE -Wall -Wextra -Wpedantic -Wno-unused-parameter

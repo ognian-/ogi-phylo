@@ -237,13 +237,8 @@ add_library(larch3_runtime STATIC
   src/topology_certify_conflicts.cpp
   src/topology_certify_counter.cpp
   src/topology_certify_counter_bank.cpp
-  src/topology_certify_projections.cpp
-  src/topology_certify_target.cpp
   src/topology_certify_round.cpp
-  src/topology_certify_restart.cpp
   src/topology_certify_bridge.cpp
-  src/topology_certify_diversity.cpp
-  src/topology_certify_archive.cpp
   src/topology_certify_growth.cpp
   src/topology_certify_retention.cpp
   src/topology_certify_tighten.cpp

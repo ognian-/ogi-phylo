@@ -2,6 +2,7 @@
 #include "topology_certify_attachment.hpp"
 #include "topology_certify_block_count.hpp"
 #include "topology_certify_cycle.hpp"
+#include "topology_certify_edit_count.hpp"
 #include "topology_certify_hidden.hpp"
 #include "topology_certify_paths.hpp"
 #include "topology_certify_network.hpp"
@@ -209,7 +210,8 @@ struct row_builder {
   }
 
   bool diversity(const hybrid_label* labels, size_t count, uint64_t debit,
-                 hybrid_inequality& row, hybrid_kind kind, uint64_t* upgrade, uint64_t* potential) noexcept {
+                 hybrid_inequality& row, hybrid_kind kind, uint64_t* upgrade, uint64_t* potential,
+                 bool operand_restore) noexcept {
     uint64_t sites[topology_block_sites_max]{}, base{};
     if (!debit || count < 2 || count > topology_block_sites_max)
       return fail(err,errc::malformed,count,"invalid diversity projection");
@@ -226,7 +228,12 @@ struct row_builder {
       if (!out.coefficients.push({size_t(site-1),1},err)) return false;
     }
     topology_counted_block computed{memory};
-    if (!count_topology_block(input,sites,count,memory,work,computed,err)) return false;
+    // A pure diversity row only claims the distinct-word floor. All
+    // coordinate and allele checks still run when forming the words.
+    const bool words_only = kind == hybrid_kind::diversity && !upgrade && !potential;
+    const auto project = !operand_restore ? count_topology_block :
+                         words_only ? project_topology_edit : count_topology_edit;
+    if (!project(input, sites, count, memory, work, computed, err)) return false;
     const auto distinct = computed.rows.size() - 1;
     if (kind == hybrid_kind::diversity && (distinct <= base || debit > distinct - base))
       return fail(err, errc::malformed, debit, "diversity debit exceeds distinct tuple count");
@@ -240,7 +247,18 @@ struct row_builder {
         if (!checked_add(base, debit, goal) || goal <= floor ||
             goal - distinct > topology_network_arity + 1)
           return fail(err, errc::malformed, debit, "invalid network projection target");
-        if (!advance_hybrid_network(computed, count, goal, memory, work, floor, capped, err)) return false;
+        // Paired edits can earn this debit directly from the attachment
+        // chart. Recompute it from the observed words before constructing
+        // the latent catalog. A shortfall leaves the original floor intact.
+        if (operand_restore && computed.components >= 3 && computed.components <= 8 &&
+            computed.rows.size() <= 512) {
+          topology_attachment_result bound{};
+          if (!topology_attachment_floor(computed.rows.data(), computed.rows.size(), count,
+                                         memory, work, bound, err)) return false;
+          if (bound.lower >= goal) floor = goal;
+        }
+        if (floor < goal &&
+            !advance_hybrid_network(computed, count, goal, memory, work, floor, capped, err)) return false;
         if (floor < goal)
           return fail(err, errc::malformed, debit, "network projection target not established");
       } else if (floor <= base || debit > floor - base)
@@ -527,7 +545,8 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
                        size_t count, const hybrid_label* labels, size_t label_count,
                        memory_budget& memory, topology_bound_meter& work,
                        hybrid_bank& out, error& err, buffer<uint64_t>* upgrades,
-                       buffer<uint64_t>* potential, const hybrid_primitive* prior, size_t prior_count) noexcept {
+                       buffer<uint64_t>* potential, const hybrid_primitive* prior, size_t prior_count,
+                       bool operand_restore) noexcept {
   out = hybrid_bank{memory};
   if (!count || !terms || (label_count && !labels) || input.leaves >= SIZE_MAX)
     return fail(err, errc::malformed, count, "invalid hybrid premise extent");
@@ -609,7 +628,8 @@ bool build_hybrid_rows(topology_bound_input input, const topology_structure_bank
         if (!term.count || term.first > label_count || term.count > label_count - term.first)
           return fail(err, errc::malformed, i, "invalid diversity label range");
         if (!builder.diversity(labels + term.first, term.count, term.index, row, term.kind,
-                               upgrades ? &(*upgrades)[i] : nullptr, potential ? &(*potential)[i] : nullptr))
+                               upgrades ? &(*upgrades)[i] : nullptr, potential ? &(*potential)[i] : nullptr,
+                               operand_restore))
           return false;
         break;
       case hybrid_kind::shape:

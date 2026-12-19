@@ -37,12 +37,14 @@ bool canonical_projection_classes(topology_bound_input, memory_budget&, topology
 bool projection_anchor(const topology_weighted_bank&, size_t row, uint64_t* sites, size_t& n,
                        uint64_t& debit, topology_bound_meter&, error&) noexcept;
 
+#ifdef LARCH3_RESEARCH_CONTROLS
 struct counter_points;
 struct wide_job;
 // Move a projection to the cheapest distinct representatives of the same
 // full site patterns. Only violations of live POINTS2 vectors are offered.
 bool substitute_equivalent(topology_bound_input, const wide_recipe&, const counter_points&, wide_job&,
                            memory_budget&, topology_bound_meter&, wide_recipe&, error&) noexcept;
+#endif
 
 // Propose full-terminal genotype diversity rows. Prices are advisory only.
 // Rolling mode covers successive pattern batches and retains one violation

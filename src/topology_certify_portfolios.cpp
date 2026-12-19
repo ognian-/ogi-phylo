@@ -383,7 +383,7 @@ struct complement_menu {
   }
 
   // Equal-weight, signed bundle deficit over the same checked covers.
-  // Keep the first half in the R14 order. Grow the rest by maximizing
+  // Keep the first half in the original order. Grow the rest by maximizing
   // the weakest accumulated margin, with mean margin as a tie break.
   bool rank(topology_bound_input input, const topology_structure_bank& structure,
             const wide_recipe& pool, size_t slots, buffer<size_t>& order) noexcept {

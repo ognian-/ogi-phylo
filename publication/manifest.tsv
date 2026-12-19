@@ -209,8 +209,6 @@ src/topology_bound_internal.hpp	src/topology_bound_internal.hpp
 src/topology_certify_activation.hpp	src/topology_certify_activation.hpp
 src/topology_certify_active.cpp	src/topology_certify_active.cpp
 src/topology_certify_active.hpp	src/topology_certify_active.hpp
-src/topology_certify_archive.cpp	src/topology_certify_archive.cpp
-src/topology_certify_archive.hpp	src/topology_certify_archive.hpp
 src/topology_certify_arrangement_cuts.cpp	src/topology_certify_arrangement_cuts.cpp
 src/topology_certify_arrangement_cuts.hpp	src/topology_certify_arrangement_cuts.hpp
 src/topology_certify_arrangements.cpp	src/topology_certify_arrangements.cpp
@@ -265,8 +263,6 @@ src/topology_certify_dependencies.cpp	src/topology_certify_dependencies.cpp
 src/topology_certify_dependencies.hpp	src/topology_certify_dependencies.hpp
 src/topology_certify_discovery_state.cpp	src/topology_certify_discovery_state.cpp
 src/topology_certify_discovery_state.hpp	src/topology_certify_discovery_state.hpp
-src/topology_certify_diversity.cpp	src/topology_certify_diversity.cpp
-src/topology_certify_diversity.hpp	src/topology_certify_diversity.hpp
 src/topology_certify_edit_count.hpp	src/topology_certify_edit_count.hpp
 src/topology_certify_frozen.hpp	src/topology_certify_frozen.hpp
 src/topology_certify_growth.cpp	src/topology_certify_growth.cpp
@@ -312,7 +308,6 @@ src/topology_certify_projection.cpp	src/topology_certify_projection.cpp
 src/topology_certify_projection.hpp	src/topology_certify_projection.hpp
 src/topology_certify_projection_search.cpp	src/topology_certify_projection_search.cpp
 src/topology_certify_projection_search.hpp	src/topology_certify_projection_search.hpp
-src/topology_certify_projections.cpp	src/topology_certify_projections.cpp
 src/topology_certify_recover.cpp	src/topology_certify_recover.cpp
 src/topology_certify_recover.hpp	src/topology_certify_recover.hpp
 src/topology_certify_refinement.cpp	src/topology_certify_refinement.cpp
@@ -322,8 +317,6 @@ src/topology_certify_repack.cpp	src/topology_certify_repack.cpp
 src/topology_certify_repack.hpp	src/topology_certify_repack.hpp
 src/topology_certify_reprice.cpp	src/topology_certify_reprice.cpp
 src/topology_certify_reprice.hpp	src/topology_certify_reprice.hpp
-src/topology_certify_restart.cpp	src/topology_certify_restart.cpp
-src/topology_certify_restart.hpp	src/topology_certify_restart.hpp
 src/topology_certify_restore.hpp	src/topology_certify_restore.hpp
 src/topology_certify_retention.cpp	src/topology_certify_retention.cpp
 src/topology_certify_retention.hpp	src/topology_certify_retention.hpp
@@ -344,8 +337,6 @@ src/topology_certify_structure.hpp	src/topology_certify_structure.hpp
 src/topology_certify_structure_prices.cpp	src/topology_certify_structure_prices.cpp
 src/topology_certify_surplus.cpp	src/topology_certify_surplus.cpp
 src/topology_certify_surplus.hpp	src/topology_certify_surplus.hpp
-src/topology_certify_target.cpp	src/topology_certify_target.cpp
-src/topology_certify_target.hpp	src/topology_certify_target.hpp
 src/topology_certify_temporal.hpp	src/topology_certify_temporal.hpp
 src/topology_certify_temporal_features.hpp	src/topology_certify_temporal_features.hpp
 src/topology_certify_tighten.cpp	src/topology_certify_tighten.cpp

@@ -3,21 +3,18 @@
 #include "topology_certify_shape_search.hpp"
 #include "topology_certify_wide.hpp"
 
+#ifdef LARCH3_RESEARCH_CONTROLS
 #include <ogi/io/owned_readonly_file.hpp>
+#endif
 
 namespace matsen::larch3::topology_receipt_detail {
 namespace {
 constexpr size_t byte_limit = 64U << 20;
 } // namespace
 
-bool counter_points::load(const char* path, size_t columns, topology_bound_meter& work, error& err) noexcept {
-  ogi::io::owned_readonly_file input{};
-  ogi::io::readonly_file_status s{};
-  if (!path || input.open_readonly(path, true) || input.inspect(s) || !s.regular || s.negative_size ||
-      !s.bytes || s.bytes > byte_limit || input.map_readonly(s.bytes))
-    return fail(err, errc::io, 0, "cannot read point file (limit 64 MiB)");
-  return parse({reinterpret_cast<const char*>(input.view().data), input.view().size()}, columns, work, err);
-}
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "topology_certify_research_points.inc"
+#endif
 
 bool counter_points::parse(ogi::string_view text, size_t columns, topology_bound_meter& work,
                            error& err) noexcept {

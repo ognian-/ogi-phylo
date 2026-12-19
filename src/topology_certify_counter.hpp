@@ -35,10 +35,13 @@ struct counter_points {
 
   bool survivors(const hybrid_bank&, uint64_t& live, topology_bound_meter&, error&) const noexcept;
   bool filter(const hybrid_bank&, wide_job&, bool initial, topology_bound_meter&, error&) noexcept;
+#ifdef LARCH3_RESEARCH_CONTROLS
   bool load(const char* path, size_t columns, topology_bound_meter&, error&) noexcept;
+#endif
   bool parse(ogi::string_view, size_t columns, topology_bound_meter&, error&) noexcept;
 };
 
+#ifdef LARCH3_RESEARCH_CONTROLS
 // In standalone mode also import the primitive catalog. Both modes require
 // snapshot_counter to compare every byte with the reconstructed matrix.
 bool resume_counter(const char*, wide_recipe&, wide_job&, topology_bound_meter&, error&,
@@ -50,6 +53,7 @@ bool snapshot_counter(const hybrid_bank&, const wide_recipe&, wide_job&, topolog
 bool import_projections(topology_bound_input, const topology_structure_bank&, const topology_weighted_bank&,
                         const hybrid_bank&, const counter_points&, wide_recipe&, wide_job&,
                         memory_budget&, topology_bound_meter&, error&) noexcept;
+#endif
 
 // Propose shared shapes, incompatible pairs and triangle cuts. Original
 // shape ordinals in [0,built) agree with the checked bank. Caller shifts

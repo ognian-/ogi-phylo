@@ -26,14 +26,18 @@ constexpr uint64_t second = 1'000'000'000;
 constexpr uint64_t width = 32, pass_limit = 64;
 
 constexpr char usage[]{
-    "usage: larch3 optimize --source TREE_OR_DAG.pb --out NEW_DIR [options]\n"
-    "  --seconds N       overall budget (360, minimum 26 or 1 with --refine)\n"
-    "  --memory-mib N    memory allowance (4096, minimum 1024)\n"
-    "  --threads N       SPR thread limit (4)\n"
+    "usage: larch3 optimize --source TREE.pb --out NEW_DIR [options]\n"
+    "  --seconds N       overall budget (default 2400)\n"
+    "  --memory-mib N    memory allowance (default 16384, minimum 1024)\n"
+    "  --threads N       cap SPR parallelism (default available CPUs)\n"
     "  --cpus A,B,C,D    pin four SPR workers on distinct cores instead of --threads\n"
     "  --no-affinity     leave CPU selection to the OS (default)\n"
-    "  --plateau-spr-seconds N   upper limit on SPR time within the search window\n"
+    "  --plateau-spr-seconds N   SPR handoff deadline from the start (default 900)\n"
     "  --seed N          search seed (799403361)\n"
+    "  Exit 0 qualified plateau, 3 checked bounded result, 2 failure.\n"
+    "\n"
+    "Any option below selects extended optimization with a TREE or DAG.\n"
+    "  Defaults are 360 seconds, 4096 MiB, four SPR workers and automatic SPR time.\n"
     "  --donor PATH      exchange a compatible tree or DAG (up to six)\n"
     "  --refine          start from the supplied grammar, skip SPR and plateau search\n"
     "  --tbr-passes N    K32 calls including stalled-chart donor probes (7, 0 to 64)\n"
@@ -51,22 +55,32 @@ int diagnostic(io::byte_sink sink, const char* message) noexcept {
 #include "larch3_research_optimize_cli.inc"
 #endif
 
-bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
+enum class optimize_mode { plateau, extended, help };
+
+bool parse(int argc, char** argv, production_optimize_options& opts, optimize_mode& mode) noexcept {
   auto& p = opts.base;
-  struct argument { const char* key; uint64_t* value; bool seen{}; };
-  argument numbers[]{{"--seconds", &p.seconds}, {"--memory-mib", &p.memory_mib},
-                     {"--threads", &p.threads}, {"--seed", &p.seed},
+  plateau_options native{};
+  struct argument { const char* key; uint64_t* value; uint64_t* shared{}; bool seen{}; };
+  argument numbers[]{{"--seconds", &p.seconds, &native.seconds}, {"--memory-mib", &p.memory_mib, &native.memory_mib},
+                     {"--threads", &p.threads, &native.threads}, {"--seed", &p.seed, &native.seed},
                      {"--tbr-passes", &opts.tbr_passes}, {"--tbr-work", &opts.tbr_work},
-                     {"--plateau-spr-seconds", &p.spr_seconds}};
+                     {"--plateau-spr-seconds", &p.spr_seconds, &native.spr_seconds}};
 #ifdef LARCH3_RESEARCH_CONTROLS
   founder_arguments extra{opts};
 #endif
   for (int i = 2; i < argc; ++i) {
     const string_view key{argv[i]};
+    if (key == "--help") {
+      mode = optimize_mode::help;
+      return true;
+    }
 #ifdef LARCH3_RESEARCH_CONTROLS
     bool handled{};
     if (!extra.consume(key, argc, argv, i, handled)) return false;
-    if (handled) continue;
+    if (handled) {
+      mode = optimize_mode::extended;
+      continue;
+    }
 #endif
     if (key == "--no-affinity") {
       if (p.disable_affinity) return false;
@@ -92,10 +106,25 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
       for (auto& a : numbers) if (key == a.key) target = &a;
       if (!target || target->seen || !ogi::parse_decimal_u64(argv[i], *target->value)) return false;
       target->seen = true;
+      if (target->value == &p.threads && !p.threads) return false;
+      if (target->shared) *target->shared = *target->value;
+      else mode = optimize_mode::extended;
       if (target->value == &p.spr_seconds) opts.automatic_spr=false;
     }
   }
-  if (!p.source || !p.out || !p.threads) return false;
+  if (!p.source || !p.out) return false;
+  if (opts.refine || p.donor_count) mode = optimize_mode::extended;
+  if (mode == optimize_mode::plateau) {
+    // Keep the workspace optimizer's defaults and let it validate CPU
+    // placement and the two time windows before creating any output.
+    native.source = p.source;
+    native.out = p.out;
+    native.disable_affinity = p.disable_affinity;
+    native.explicit_cpu_list = p.explicit_cpu_list;
+    for (unsigned i = 0; i < 4; ++i) native.cpus[i] = p.cpus[i];
+    p = native;
+    return true;
+  }
 #ifdef LARCH3_RESEARCH_CONTROLS
   if (!extra.finish(numbers[0].seen, numbers[1].seen, numbers[4].seen)) return false;
 #endif
@@ -688,15 +717,21 @@ int production_optimize(const production_optimize_options& options, plateau_outc
 }
 
 int production_optimize_cli(int argc, char** argv, io::byte_sink output, io::byte_sink diagnostics) noexcept {
-  if (argc == 3 && string_view{argv[2]} == "--help") {
+  production_optimize_options opts{};
+  optimize_mode mode{optimize_mode::plateau};
+  if (!parse(argc, argv, opts, mode)) {
+    if (diagnostics.write(usage)) (void)diagnostics.flush();
+    return 2;
+  }
+  if (mode == optimize_mode::help) {
     if (!output.write(usage)) return 2;
 #ifdef LARCH3_RESEARCH_CONTROLS
     if (!output.write(founder_arguments::help)) return 2;
 #endif
     return output.flush() ? 0 : 2;
   }
-  production_optimize_options opts{};
-  if (!parse(argc, argv, opts)) return diagnostic(diagnostics, usage);
+  if (mode == optimize_mode::plateau)
+    return optimize_plateau(opts.base, output, diagnostics);
   plateau_outcome result{};
   return production_optimize(opts, result, output, diagnostics);
 }

@@ -462,7 +462,7 @@ static bool read_discovery(const char* path, const claim& old, topology_bound_in
   auto& bank = s.bank;
   if (!work.take(0) || !build_hybrid_rows(input, structure, weights, r.primitives.data(), r.primitives.size(),
                                           r.labels.data(), r.labels.size(), memory, work, bank, err, nullptr,
-                                          nullptr, r.primitives.data(), r.primitives.size()))
+                                          nullptr, r.primitives.data(), r.primitives.size(), grow_cuts))
     return false;
   if (bank.sites != sites || bank.columns != columns || bank.base != base)
     return reject(err);

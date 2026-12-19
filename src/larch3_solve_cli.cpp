@@ -797,7 +797,7 @@ struct solution {
           c.strong = c.revalidate = c.cumulative_trials = true;
           c.admission = td::admission_policy::diverse;
           c.branch_scale = 16;
-          c.restore_percent = 50;
+          c.restore_percent = 75;
           q.work = smaller(remaining, 240 * billion);
           q.branch_percent = 100;
           a.policy = "close";
@@ -817,14 +817,20 @@ struct solution {
             c.leaf_operands = v.proof_version == 6;
             if (time >= 120 && i + 1 != initial_steps) {
               c.pilot_rounds = paired ? 64 : 32;
-              q.work = smaller(remaining, (paired ? 160 : 64) * billion);
+              // Restoring long pair and triple operands can be more
+              // expensive than generating a fresh cycle. Scale the next
+              // lease with the last measured load, within the shared cap.
+              const auto load = smaller(prior.discovery.details.restore_work, 80 * billion);
+              const auto grant = !paired ? 64 * billion :
+                  load > 40 * billion ? 4 * load : 160 * billion;
+              q.work = smaller(remaining, grant);
             }
             a.policy = "partners";
           }
           // A restore already costing a third of this grant has little
           // room for bank growth at the usual half-share limit.
           const bool heavy_load = prior.discovery.details.restore_work >= q.work / 3;
-          c.restore_percent = retry_restore || heavy_load ? 75 : 50;
+          c.restore_percent = paired || retry_restore || heavy_load ? 75 : 50;
           ++growth_calls;
         } else if (intermediate && (i == 1 || !flat) && !opt.resume && !growth_calls) {
           c.operands = c.early_challenger = true;

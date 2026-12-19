@@ -44,6 +44,47 @@ function(trial name code total)
   set(report "${result}" PARENT_SCOPE)
 endfunction()
 
+# The ordinary tree command shares the workspace plateau contract. A
+# ten-second handoff leaves no worker lease and preserves the founder.
+# An option-looking path is still a value, never a request for refinement.
+file(COPY_FILE "${TEST_DIR}/first.pb" "${TEST_DIR}/--refine")
+execute_process(COMMAND "${LARCH3}" optimize --source --refine --out plateau --plateau-spr-seconds 10
+  WORKING_DIRECTORY "${TEST_DIR}" TIMEOUT 20 RESULT_VARIABLE rc
+  OUTPUT_VARIABLE stdout ERROR_VARIABLE stderr)
+if(NOT rc EQUAL 3 OR NOT stdout MATCHES "optimize status=bounded")
+  message(FATAL_ERROR "Expected a checked bounded plateau\n${stdout}\n${stderr}")
+endif()
+file(READ "${TEST_DIR}/plateau/RESULT.json" native)
+file(READ "${TEST_DIR}/plateau/LEDGER.jsonl" ledger)
+foreach(key IN ITEMS seconds spr_seconds memory_mib seed affinity)
+  string(JSON ${key} GET "${native}" settings ${key})
+endforeach()
+string(JSON status GET "${native}" status)
+string(JSON qualification GET "${native}" plateau status)
+string(JSON stop GET "${native}" optimizer_stop)
+string(JSON total GET "${native}" best_checked score TOTAL)
+string(JSON witness GET "${native}" best_checked witness path)
+if(NOT status STREQUAL "checked" OR NOT qualification STREQUAL "unresolved" OR
+   NOT stop STREQUAL "plateau_spr_without_checked_endpoint" OR NOT ledger MATCHES "spr-handoff" OR
+   NOT seconds EQUAL 2400 OR NOT spr_seconds EQUAL 10 OR NOT memory_mib EQUAL 16384 OR
+   NOT seed EQUAL 799403361 OR NOT affinity STREQUAL "unpinned" OR
+   NOT total EQUAL 3 OR NOT EXISTS "${witness}")
+  message(FATAL_ERROR "Lost the native plateau defaults, ledger or witness\n${native}")
+endif()
+# The default 900-second handoff needs more than 15 seconds for enrichment.
+trial(shortwindow 2 0 --source first.pb --seconds 915)
+
+# Explicitly requesting even the default seven TBR calls opts into the
+# extended controller, its separate settings and the nested search ledger.
+trial(extended 3 1 --source first.pb --plateau-spr-seconds 10 --tbr-passes 7)
+foreach(key IN ITEMS seconds memory_mib threads tbr_passes)
+  string(JSON ${key} GET "${report}" settings ${key})
+endforeach()
+if(NOT seconds EQUAL 360 OR NOT memory_mib EQUAL 4096 OR NOT threads EQUAL 4 OR
+   NOT tbr_passes EQUAL 7 OR NOT EXISTS "${TEST_DIR}/extended/search/LEDGER.jsonl")
+  message(FATAL_ERROR "Lost the extended optimizer settings or ledger\n${report}")
+endif()
+
 # Both donor prices are three. Their shared clade choices admit a score of
 # two even with no search and with every reconnection disabled.
 trial(left 0 3 --refine --source first.pb --tbr-passes 0)

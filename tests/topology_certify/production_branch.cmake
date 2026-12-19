@@ -432,6 +432,27 @@ call(2 certify --resume relaxed --out bad --root-integral --branch-percent 100)
 call(2 verify --certificate relaxed --activation frozen)
 call(2 verify --certificate relaxed --root-integral)
 
+# Every split policy receives the same reconstructed matrix. This path
+# also exercises the ordered cut restore on a fixed research bank.
+execute_process(COMMAND "${LARCH3}" certify --resume relaxed --out frozen-comparison
+  --compare-splits --seconds 60 --work 2000000000 WORKING_DIRECTORY "${TEST_DIR}"
+  RESULT_VARIABLE rc OUTPUT_VARIABLE out ERROR_VARIABLE err TIMEOUT 65)
+if(NOT rc EQUAL 3)
+  message(FATAL_ERROR "Fixed comparison failed ${err}")
+endif()
+string(JSON restored GET "${out}" discovery restored)
+string(JSON ready GET "${out}" discovery fixed_bank ready)
+string(JSON attempted GET "${out}" discovery comparison attempted)
+string(JSON arms LENGTH "${out}" discovery comparison arms)
+if(NOT restored OR NOT ready OR NOT attempted EQUAL 5 OR NOT arms EQUAL attempted)
+  message(FATAL_ERROR "Incomplete comparison on the restored bank")
+endif()
+execute_process(COMMAND "${LARCH3}" verify --certificate frozen-comparison
+  WORKING_DIRECTORY "${TEST_DIR}" RESULT_VARIABLE rc OUTPUT_VARIABLE replay TIMEOUT 60)
+if(NOT rc EQUAL 0)
+  message(FATAL_ERROR "Cannot replay the fixed comparison")
+endif()
+
 # Exercise the closing policy on a bank that still admits integer
 # assignments. An unfinished tree cannot promote a stronger endpoint.
 set(expected_version 5)
