@@ -6,6 +6,7 @@
 #include "topology_certify_discovery_state.hpp"
 #include "topology_certify_history.hpp"
 #include "topology_certify_rotate.hpp"
+#include "topology_certify_round.hpp"
 #include "topology_certify_wide.hpp"
 #include "topology_certify_wide_write.hpp"
 
@@ -40,6 +41,7 @@ struct options {
   bool cold{}, fast{}, deduplicate{}, history{}, projections{}, allow_single{};
   bool incremental{}, contacts{}, selective{}, catalog{};
   bool mixed{}, complements{}, directional{}, portable{}, rescan{};
+  bool dual_shapes{}, star_shapes{};
 };
 
 bool parse(int argc, char** argv, options& q) noexcept {
@@ -53,6 +55,8 @@ bool parse(int argc, char** argv, options& q) noexcept {
                  k == "--selective" ? &q.selective : k == "--catalog" ? &q.catalog :
                  k == "--mixed" ? &q.mixed : k == "--complements" ? &q.complements :
                  k == "--directional" ? &q.directional : k == "--portable" ? &q.portable :
+                 k == "--dual-shapes" ? &q.dual_shapes :
+                 k == "--star-shapes" ? &q.star_shapes :
                  k == "--rescan" ? &q.rescan : nullptr;
     if (flag) {
       if (*flag) return false;
@@ -105,6 +109,8 @@ bool parse(int argc, char** argv, options& q) noexcept {
     }
   }
   if (q.allow_single && q.mode != "joint") return false;
+  if ((q.dual_shapes || q.star_shapes) && (!q.rounds || q.rounds > UINT64_MAX - 2 ||
+      q.sweeps || q.rotations || q.projections || q.donor || (q.dual_shapes && q.star_shapes))) return false;
   if (q.portable && (q.donor || q.directional == q.complements)) return false;
   if (q.sweeps) {
     if (!q.rounds || q.donor || q.rotations || q.projections) return false;
@@ -313,6 +319,7 @@ struct report {
   uint64_t used{}, verification{}, peak{}, elapsed{};
   bool original{}, from_donor{}, checkpoint{}, upper_known{};
   uint64_t initial{}, rounds{}, extra_pivots{}, extra_pricing{}, generated{}, payments{};
+  uint64_t cut_passes{}, cut_candidates{}, cut_added{}, cut_refits{};
   uint64_t round_restarts{}, round_full{}, round_partial{}, round_priced{};
   uint64_t attempts{}, reused{}, fallback{}, reuse_work{}, reuse_basics{}, reuse_zero{}, reuse_slots{};
   uint64_t rescans{}, scanned{}, supplemented{}, scan_work{}, scan_pricing{}, scan_pivots{}, scan_reused{};
@@ -367,6 +374,19 @@ struct report {
           .field("lost_d", rotation.lost_d).field("split_ppm", rotation.split_ppm)
           .field("left", rotation.left).field("right", rotation.right)
           .field("unmapped_paid", transfer_unpaid).field("unmapped_paid_cuts", transfer_unpaid_cuts);
+    if (q.star_shapes)
+      j.field("star_shapes", true).field("five", proposals.five).field("six", proposals.six);
+    if (q.dual_shapes || q.star_shapes)
+      j.field("dual_shapes", q.dual_shapes).field("dual_candidates", proposals.dual_candidates)
+          .field("dual_guards", proposals.dual_guards).field("dual_scans", proposals.dual_scans)
+          .field("shape_rounds", proposals.rounds).field("shape_work", proposals.shape_work)
+          .field("shape_offered", proposals.shape_offered).field("shape_added", proposals.shape_added)
+          .field("shape_paid", proposals.shape_paid).field("triples", proposals.triples)
+          .field("weighted", proposals.weighted).field("four", proposals.four).field("near", proposals.near)
+          .field("hint_vectors", proposals.hint_vectors).field("contrasts", proposals.contrasts)
+          .field("shape_limited", proposals.limited).field("incidence_added", proposals.incidence_added)
+          .field("cut_passes", cut_passes).field("cut_candidates", cut_candidates)
+          .field("cut_added", cut_added).field("cut_refits", cut_refits);
     if (q.incremental)
       j.field("incremental", true).field("reuse_attempts", attempts).field("reused", reused)
           .field("reuse_fallbacks", fallback).field("reuse_work", reuse_work)
@@ -703,8 +723,11 @@ struct local_search {
     } else {
       wide_recipe menu{memory};
       search.portable = q.portable && q.complements;
+      search.dual_shapes = q.dual_shapes;
+      search.star_shapes = q.star_shapes;
       if (!search.generate(o.v.input, o.v.structure, d.bank, d.rows, local, empty, d.progress.pass + pass,
-                           {16, 12000, 1500}, menu, stats, work, err, true, q.projections ? &d.points : nullptr,
+                           {16, 12000, 1500}, menu, stats, work, err, true,
+                           q.projections || q.dual_shapes ? &d.points : nullptr,
                            q.contacts, q.mixed, q.complements) ||
           !extend_portfolio(d.rows, menu, memory, work, err) ||
           !search.admitted(d.rows, first, stats, work, err))
@@ -744,8 +767,12 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
   // A rescan fits only the deferred rows that violate the smaller
   // solution. Carry the basis to both fits without reopening the bank.
   const uint64_t stages = q.rescan ? 2 : 1;
-  for (uint64_t turn = 0; turn < q.rounds * stages; ++turn) {
+  wide_job rounding{memory};
+  rounding.mod_limit = 64;
+  rounding.mod_passes = q.dual_shapes ? 2 : 0;
+  for (uint64_t turn = 0; turn < q.rounds * stages + rounding.mod_passes; ++turn) {
     const auto pass = turn / stages;
+    const bool cuts = pass >= q.rounds;
     const bool rescan = turn % stages;
     if (rescan) {
       if (left.deferred.primitives.empty()) continue;
@@ -758,18 +785,31 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
     buffer<hybrid_basis_index> keys{memory, true};
     if (!discovery_keys(bank, carry, joint ? bank.rows.size() : n, keys, memory, work, err)) return false;
     size_t x{}, y{};
-    if (!left.extend(a, opt, 0, pass, x, work, err, q, rescan) ||
-        (joint && !right.extend(b, opt, offset, pass, y, work, err, q)))
-      return false;
-    if (!x && !y) {
+    if (cuts) {
+      // Price each pass on the preceding checked fit. Rounding accepts
+      // primitive operands only, so no cut depends on an earlier cut.
+      if (!separate_modular(bank, d.rows, opt, rounding, memory, work, err)) return false;
+      r.cut_passes = rounding.mod_attempts;
+      r.cut_candidates = rounding.mod_candidates;
+      r.cut_added = rounding.mod_added;
+      if (bank.rows.size() > split) {
+        ++r.cut_refits;
+        d.points = counter_points{memory};
+        d.progress.temporal = {};
+      }
+    } else if (!left.extend(a, opt, 0, pass, x, work, err, q, rescan) ||
+               (joint && !right.extend(b, opt, offset, pass, y, work, err, q))) return false;
+    if (!x && !y && bank.rows.size() == split) {
       r.generated += work.used - before;
       if (rescan) r.scan_work += work.used - before;
       // Even a duplicate-only batch advances the parent cursors. Keep
       // moving within the requested horizon without pricing unchanged rows.
-      if (q.sweeps) continue;
+      if (q.sweeps || q.dual_shapes || q.star_shapes) continue;
       break;
     }
-    if (!q.incremental) carry = hybrid_carry{memory};
+    // The incremental inverse only supports primitive insertion. Reset
+    // it on cut appends but preserve the old named basis, including zeros.
+    if (!q.incremental || cuts) carry = hybrid_carry{memory};
     if (joint) {
       both = hybrid_bank{memory};
       if (!unite(d.bank, b.data.bank, both, work, err)) return false;
@@ -793,7 +833,7 @@ bool feedback(opening& a, opening& b, hybrid_bank& both, hybrid_repack& opt, hyb
     const completion_append extension{n, x, joint ? split + m : 0, y};
     if (!complete_refit(bank, {warm.data(), warm.size()}, keys.empty() ? nullptr : &keys,
                         joint ? bank.rows.size() : d.rows.primitives.size(), memory, work, opt, stats, err,
-                        &carry, q.fast, q.incremental ? &extension : nullptr))
+                        &carry, q.fast, q.incremental && !cuts ? &extension : nullptr))
       return false;
     if (!opt.available || !opt.packing.denominator)
       return fail(err, errc::malformed, pass, "no checked packing after separator feedback");
@@ -892,7 +932,7 @@ bool finish_fit(rotation_stage& stage, const options& q, const char* base,
     return part(a, q.target, tx.a, false, memory, work, err) &&
            part(b, q.donor, tx.b, false, memory, work, err);
   }
-  d.progress.pass += q.sweeps ? r.proposals.rounds : r.rounds;
+  d.progress.pass += q.sweeps || q.dual_shapes || q.star_shapes ? r.proposals.rounds : r.rounds;
   r.paid = d.rows.selection.size();
   r.original = r.lower < r.before;
   if ((a.plan && !copy_input(base, "/plan.txt", tx.a, memory, work, err)) ||
@@ -1037,22 +1077,27 @@ bool price(const options& q, const transaction& tx, report& r, memory_budget& me
     base = stage.pathname;
     r.acquisition_work = work.used;
   } else if (!a.read(base, q.bank, q.fast, memory, work, err)) return false;
+  const auto pin_parent = [&](const opening& input, char (&dst)[65]) noexcept {
+    ogi::sha256_digest hash{};
+    if (!work.take(input.v.receipt.size()) ||
+        !ogi::sha256({input.v.receipt.data(), input.v.receipt.size()}, hash)) return false;
+    constexpr char hex[] = "0123456789abcdef";
+    for (size_t i = 0; i < sizeof(hash.bytes); ++i) {
+      dst[2*i] = hex[hash.bytes[i] >> 4];
+      dst[2*i+1] = hex[hash.bytes[i] & 15];
+    }
+    return true;
+  };
+  const bool paired = q.donor || q.rotations;
+  if (q.donor && !b.read(q.donor, q.other_bank, q.fast, memory, work, err)) return false;
   if (r.campaign) {
     auto& d = r.campaign->discovery;
     d.details.restore_ns = clock_ns() - r.campaign->elapsed_ns;
     d.details.restore_work = work.used;
     d.start_pass = a.data.progress.pass;
-    ogi::sha256_digest hash{};
-    if (!work.take(a.v.receipt.size()) ||
-        !ogi::sha256({a.v.receipt.data(), a.v.receipt.size()}, hash)) return false;
-    constexpr char hex[] = "0123456789abcdef";
-    for (size_t i = 0; i < sizeof(hash.bytes); ++i) {
-      r.campaign->prior_proof_sha256[2*i] = hex[hash.bytes[i] >> 4];
-      r.campaign->prior_proof_sha256[2*i+1] = hex[hash.bytes[i] & 15];
-    }
+    if (!pin_parent(a, r.campaign->prior_proof_sha256) ||
+        (q.donor && !pin_parent(b, r.campaign->donor_proof_sha256))) return false;
   }
-  const bool paired = q.donor || q.rotations;
-  if (q.donor && !b.read(q.donor, q.other_bank, q.fast, memory, work, err)) return false;
   auto& d = a.data;
   r.before = a.v.expected.lower;
   r.target_rows = d.bank.rows.size();
@@ -1139,15 +1184,20 @@ bool replay(const options& q, const transaction& tx, report& r, memory_budget& m
 }
 } // namespace
 
-bool frontier_refit(const certificate_options& in, unsigned rounds, certificate_result& out, error& err) noexcept {
+bool frontier_refit(const certificate_options& in, unsigned rounds, certificate_result& out, error& err,
+                    const char* donor) noexcept {
   out = {};
   options q{};
   q.target = in.resume;
   q.out = in.out;
-  q.mode = "full";
+  q.donor = donor;
+  q.deduplicate = donor != nullptr;
+  q.mode = donor ? "transfer" : "full";
   q.fast = q.incremental = true;
   q.nominate = "all";
-  q.sweeps = 4;
+  q.dual_shapes = in.campaign.dual_shapes;
+  q.star_shapes = in.campaign.star_shapes;
+  q.sweeps = q.dual_shapes || q.star_shapes || !rounds ? 0 : 4;
   q.rounds = rounds;
   q.units = in.work;
   q.verification = in.verify_work;
@@ -1156,7 +1206,9 @@ bool frontier_refit(const certificate_options& in, unsigned rounds, certificate_
   topology_bound_meter work{q.units}, verify{q.verification};
   const auto start = clock_ns();
   uint64_t bytes{}, duration{};
-  if (!q.target || !q.out || !rounds || !start || !checked_mul(q.mib, 1ULL << 20, bytes) ||
+  if (!q.target || !q.out || (!rounds && !donor) || (donor && (q.dual_shapes || q.star_shapes)) ||
+      (q.dual_shapes && q.star_shapes) ||
+      !start || !checked_mul(q.mib, 1ULL << 20, bytes) ||
       bytes > SIZE_MAX || bytes > UINT64_MAX / 2 || !checked_mul(q.seconds, 1'000'000'000, duration) ||
       !checked_add(start, duration, work.deadline_ns))
     return fail(err, errc::malformed, 0, "invalid frontier refit");
@@ -1186,6 +1238,7 @@ bool frontier_refit(const certificate_options& in, unsigned rounds, certificate_
   d.pack_d = r.denominator;
   d.passes = r.proposals.rounds;
   d.solves = 1 + r.rounds;
+  d.details.requested_portfolios = rounds != 0;
   d.details.portfolios = r.proposals;
   path file{};
   return filename(file, tx.root, "/RESULT.json", err) &&
@@ -1199,7 +1252,7 @@ int certificate_refit_cli(int argc, char** argv, io::byte_sink output, io::byte_
       "                    [--sweeps 1|2|4 [--nominate all|first|direct [--rescan]]] [--portable]\n"
       "                    [--donor DIR [--donor-bank BANK1] [--mode shapes|transfer|joint] [--allow-single]]\n"
       "                    [--fast] [--incremental] [--history] [--deduplicate]\n"
-      "                    [--projections [--contacts | --mixed [--complements]]]\n"
+      "                    [--projections [--contacts | --mixed [--complements]] | --dual-shapes | --star-shapes]\n"
       "                    [--rotate N [--seed S] [--selective [--directional]]]\n"
       "                    [--work N] [--verify-work N] [--seconds N] [--memory-mib N]\n"
       "Price the complete checkpoint or receipt. With a donor, transfer checked rows by default.\n"
@@ -1215,6 +1268,8 @@ int certificate_refit_cli(int argc, char** argv, io::byte_sink output, io::byte_
       "Add --directional to probe the value of rows returning to the original partition.\n"
       "Add --portable for larger supports from alternating block partitions (--directional or --complements).\n"
       "Use --projections with --rounds on one bank to explore saved site hints.\n"
+      "Use --dual-shapes with --rounds on one bank for contrast and four-site searches, then two cut passes.\n"
+      "Use --star-shapes with --rounds on one bank for triples and up to six conflicting splits.\n"
       "Add --contacts to explore rare pairs and complete them to triples.\n"
       "Use --mixed to keep pairs alongside contact triples and --complements to diversify over prices.\n"
       "Use --allow-single in joint mode to issue an ordinary proof if just one part pays.\n"

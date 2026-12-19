@@ -743,6 +743,18 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
         .field("bundle_triples", w.bundle_triples).field("bundle_singles", w.bundle_singles)
         .field("calls", w.calls).field("work", w.work)
         .field("checked_all", w.checked_all).field("offered_all", w.offered_all).field("kept_all", w.kept_all);
+    if (w.edited_partners || w.refresh_challengers) {
+      json.field("edited_partners", w.edited_partners).field("refresh_challengers", w.refresh_challengers)
+          .field("opening_n", w.opening_n).field("opening_d", w.opening_d)
+          .field("peak_n", w.peak_n).field("peak_d", w.peak_d)
+          .field("partner_seeds", w.partner_seeds).field("partner_checks", w.partner_checks)
+          .field("partner_kept", w.partner_kept).field("partner_prefixes", w.partner_prefixes)
+          .field("partner_charts", w.partner_charts).field("partner_raises", w.partner_raises)
+          .field("refresh_calls", w.refresh_calls).field("refresh_limits", w.refresh_limits)
+          .field("refresh_work", w.refresh_work).field("refresh_before", w.refresh_before)
+          .field("refresh_after", w.refresh_after).field("refresh_repairs", w.refresh_repairs)
+          .field("refresh_triples", w.refresh_triples);
+    }
     const auto counts = [&](const char* name, const uint64_t (&values)[6]) noexcept {
       json.key(name).array();
       for (auto v : values) json.number(v);
@@ -815,10 +827,15 @@ void describe_searches(io::json_writer& json, const topology_receipt_detail::cam
         .field("fractional_scans", p.fractional_scans)
         .field("challenger_scans", p.challenger_scans)
         .field("shape_offered", p.shape_offered)
+        .field("dual_candidates", p.dual_candidates)
+        .field("dual_guards", p.dual_guards)
+        .field("dual_scans", p.dual_scans)
         .field("shape_added", p.shape_added)
         .field("triples", p.triples)
         .field("weighted", p.weighted)
         .field("four", p.four)
+        .field("five", p.five)
+        .field("six", p.six)
         .field("near", p.near)
         .field("wide_paid", p.wide_paid)
         .field("shape_paid", p.shape_paid)
@@ -910,6 +927,8 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
     json.field("source", "source.pb").field("proof", "proof.txt");
     if (r.prior_proof_sha256[0])
       json.field("prior_proof_sha256", r.prior_proof_sha256);
+    if (r.donor_proof_sha256[0])
+      json.field("donor_proof_sha256", r.donor_proof_sha256);
     if (r.witness_sha256[0])
       json.field("witness", "witness.pb");
     if (r.plan_sha256[0])
@@ -1160,6 +1179,8 @@ bool build(const certificate_options& options, certificate_result& r, error& err
     return fail(err, errc::malformed, 0, "depth sweeps require a portfolio with 1, 2 or 4 sweeps");
   if (c.release && !c.depth_sweeps)
     return fail(err, errc::malformed, 0, "--release requires --depth-sweeps");
+  if (c.dual_shapes && (!c.portfolios || c.depth_sweeps))
+    return fail(err, errc::malformed, 0, "--dual-shapes requires a portfolio without depth sweeps");
   if (c.operand_reserve && (!c.operands || c.operand_reserve > 3))
     return fail(err, errc::malformed, 0, "--operand-reserve requires --operands and a policy from 1 to 3");
   if (c.bundle_slots && (!c.operands || c.operand_reserve || c.bundle_slots > 4096 || c.paid_projections))
@@ -1170,6 +1191,10 @@ bool build(const certificate_options& options, certificate_result& r, error& err
     return fail(err, errc::malformed, 0, "--mutation-period requires --mutation-cursor and a 32-bit period");
   if (c.stagger_widths && !c.operands)
     return fail(err, errc::malformed, 0, "--stagger-widths requires --operands");
+  if (c.edited_partners && (!c.stagger_widths || !c.bundle_slots))
+    return fail(err, errc::malformed, 0, "--edited-partners requires --stagger-widths and --bundle-slots");
+  if (c.refresh_challengers && (!c.operands || !c.pilot_rounds))
+    return fail(err, errc::malformed, 0, "--refresh-challengers requires --operands and --pilot-rounds");
   if (c.paid_projections && (!options.resume || fixed || trace || c.pilot_rounds || c.stagger_widths ||
                             c.restore != topology_receipt_detail::restore_policy::full))
     return fail(err, errc::malformed, 0, "--paid-projections requires ordinary full checkpoint resume");
@@ -1364,6 +1389,18 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     }
     if (certify && key == "--portfolios" && !q.campaign.portfolios) {
       q.campaign.portfolios = true;
+      continue;
+    }
+    if (certify && key == "--dual-shapes" && !q.campaign.dual_shapes) {
+      q.campaign.dual_shapes = true;
+      continue;
+    }
+    if (certify && key == "--edited-partners" && !q.campaign.edited_partners) {
+      q.campaign.edited_partners = true;
+      continue;
+    }
+    if (certify && key == "--refresh-challengers" && !q.campaign.refresh_challengers) {
+      q.campaign.refresh_challengers = true;
       continue;
     }
     if (certify && key == "--compare-admission" && !q.campaign.compare_admission) {
@@ -1579,7 +1616,7 @@ bool parse(int argc, char** argv, certificate_options& q, bool certify) noexcept
     } else
       return false;
   }
-  if (q.campaign.depth_sweeps) q.campaign.portfolios = true;
+  if (q.campaign.depth_sweeps || q.campaign.dual_shapes) q.campaign.portfolios = true;
   return true;
 }
 } // namespace
@@ -1722,6 +1759,7 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "  [--portfolios | --operands | --fixed-bank | --compare-splits | --compare-repairs | --compare-admission]\n"
                   "  [--admission all|first|light|diverse] [--stagger-widths] [--paid-projections] [--depth-sweeps 1|2|4]\n"
                   "  [--release] [--operand-reserve 1|2|3 | --bundle-slots N] [--mutation-cursor OFFSET [--mutation-period N]]\n"
+                  "  [--dual-shapes] [--edited-partners] [--refresh-challengers]\n"
                   "  [--strong | --root-trials] [--resolve-children] [--split-work N]\n"
                   "  [--cumulative-trials]\n"
                   "  [--work N] [--verify-work N] [--memory-mib N] [--seconds N]\n"
@@ -1731,6 +1769,9 @@ int certificate_cli(int argc, char** argv, byte_sink output, byte_sink diagnosti
                   "Resume with --donor to reprice another proof's supports. --targeted adds focused projections.\n"
                   "Fresh --portfolio runs three openings then continues the winner with an adaptive donor.\n"
                   "--portfolios prices incidence and shared-topology projections in one automatic search.\n"
+                  "--dual-shapes adds contrast and four-site searches to the portfolio.\n"
+                  "--edited-partners uses --stagger-widths and --bundle-slots to grow pairs together.\n"
+                  "--refresh-challengers checks integer assignments during operand pilots.\n"
                   "--operands expands complementary rows and neighborhoods of surviving assignments.\n"
                   "--strong compares candidate splits by solving trial child relaxations.\n"
                   "--fixed-bank branches from a restored bank without discovery or prior splits.\n"

@@ -1,4 +1,5 @@
 #include "../../src/topology_certify_growth.hpp"
+#include "../../src/topology_certify_paid.hpp"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -106,6 +107,22 @@ void losing_edits() {
   CHECK(mutations >= 30 * sites && candidates.primitives.size() == 1);
   CHECK(candidates.primitives[0].count == 32 && candidates.primitives[0].index == 496);
   replay(input, candidates, memory);
+
+  // Both full-width parents must survive temporary losses while regrowing
+  // through every late census. The independently rebuilt debit stays exact.
+  wide_recipe pair{memory}, edited{memory};
+  for (size_t j = 0; j < 2; ++j) {
+    CHECK(pair.primitives.push({hybrid_kind::diversity, 496, pair.labels.size(), 32}, err));
+    for (size_t i = 1; i <= 32; ++i) CHECK(pair.labels.push({i + j, 1}, err));
+  }
+  width_report widths{};
+  widths.staggered = widths.edited_partners = true;
+  CHECK(mutate_operands(input, prices, nullptr, pair, 0, 64, memory, work, edited, mutations, err, &widths, 1));
+  CHECK(widths.partner_prefixes == 8 && widths.checked[5] >= 2 && edited.primitives.size() >= 2);
+  for (size_t i = 0; i < 4; ++i) CHECK(widths.checked[i] == 2);
+  replay(input, edited, memory);
+  CHECK(!mutate_operands(input, prices, nullptr, pair, 0, 64, memory, work, edited, mutations, err, &widths, 2));
+  CHECK(err.code == errc::malformed);
 }
 
 // Changing representatives must keep all pattern classes reachable. Sites

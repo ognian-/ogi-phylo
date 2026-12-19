@@ -88,5 +88,5 @@ constexpr bool mutation_probe(size_t width, size_t start, size_t parent, size_t 
 bool mutate_operands(topology_bound_input, const double* prices, const uint32_t* target,
                      const wide_recipe& parents, uint64_t pass, size_t limit, memory_budget&,
                      topology_bound_meter&, wide_recipe& candidates, uint64_t& mutations,
-                     error&, width_report* = nullptr) noexcept;
+                     error&, width_report* = nullptr, size_t partner_pairs = 0) noexcept;
 } // namespace matsen::larch3::topology_receipt_detail

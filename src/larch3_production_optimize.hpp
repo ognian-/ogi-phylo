@@ -3,7 +3,7 @@
 #include <larch3/larch3_plateau.hpp>
 
 namespace matsen::larch3 {
-enum class founder_arm { standard, single, diverse, all, live, guarded, horizon };
+enum class founder_arm { standard, single, diverse, all, live, guarded, horizon, split };
 
 // Paths and any verified, original-coordinate site priorities in base.guide
 // are borrowed for this call. Only tree search uses the priorities. The
@@ -23,7 +23,7 @@ struct production_optimize_options {
   // Optional post-search leave-one-out work. Never feeds the incumbent.
   uint64_t ablation_work{};
   // Continue the input bytes after checking equality to the optimum
-  // assignment on this literal topology. For single or horizon --refine.
+  // assignment on this literal topology. For single, split or horizon --refine.
   bool literal_start{};
   // Separate post-direct allowance for screening independent families
   // and paired continuations of the nominated founder.

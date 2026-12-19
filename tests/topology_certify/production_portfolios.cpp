@@ -133,6 +133,34 @@ void contrasts() {
   CHECK(fresh.generate(input, structure, bank, rows, local, point, 0, {16, 0, 0},
                        menu, no_points, work, err, true, &hints));
   CHECK(!no_points.hint_vectors && !no_points.hint_offered && no_points.hint_scans == 1);
+  // Dual pricing runs from a saved integer vector or constructs its own.
+  // Use the short contrasts and four-site guards together, then replay
+  // every admitted recipe independently of its estimated debit.
+  for (bool inherited : {true, false}) {
+    portfolio_search dual{memory};
+    dual.dual_shapes = true;
+    portfolio_report counts{};
+    counter_points seed{memory};
+    hybrid_bank empty{memory};
+    empty.sites = empty.columns = n;
+    if (inherited) {
+      seed.sites = seed.stride = n;
+      seed.count = 1;
+      CHECK(seed.coordinates.resize(n, err));
+    }
+    for (auto& x : local) x = inherited ? 9. : .25;
+    wide_recipe fresh_rows{memory};
+    topology_bound_meter lease{full};
+    CHECK(dual.generate(input, structure, empty, fresh_rows, local, point, 0, {16, 0, 0},
+                        menu, counts, lease, err, true, &seed));
+    CHECK(counts.dual_scans == 3 && counts.dual_guards && counts.dual_candidates >= counts.shape_offered);
+    CHECK(counts.hint_vectors == 1 && counts.four && counts.triples && counts.weighted);
+    CHECK(extend_portfolio(fresh_rows, menu, memory, lease, err));
+    CHECK(dual.admitted(fresh_rows, 0, counts, lease, err) && counts.shape_added <= counts.shape_offered);
+    CHECK(build_hybrid_rows(input, structure, weights, fresh_rows.primitives.data(), fresh_rows.primitives.size(),
+                            fresh_rows.labels.data(), fresh_rows.labels.size(), memory, lease, replay, err));
+    CHECK(replay.rows.size() == counts.shape_added);
+  }
   hints.count = 1;
   CHECK(!fresh.generate(input, structure, bank, rows, local, point, 1, {16, 0, 0},
                         menu, no_points, work, err, true, &hints));

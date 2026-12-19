@@ -222,14 +222,14 @@ struct solution {
   path founder{}, witness{}, evidence{}, certificate{}, optimized{}, result{}, run{}, prior_tree{};
   const char* retained{};
   uint64_t retained_total{}, intake_ns{}, search_total{};
-  bool horizon{}, large_tree{}, resume_bank{}, retained_prior{};
+  bool split_founder{}, large_tree{}, resume_bank{}, retained_prior{};
   uint64_t leaves{}, screen_work{}, screen_verify{}, screen_ns{}, screen_low[2]{};
   int checkpoint{-1};
   struct attempt {
     const char* policy{};
     uint64_t lower{}, producer{}, verify{}, cap{}, pack_n{}, pack_d{}, rows{};
     uint64_t load_ns{}, replay_ns{}, elapsed_ns{}, end_ns{}, startup_work{}, restore_work{};
-    int parent{-1}, repeated_from{-1};
+    int parent{-1}, donor{-1}, repeated_from{-1};
     unsigned refit_rounds{};
     bool repeated{}, productive{}, restore_limited{};
     ogi::sha256_digest key{};
@@ -423,15 +423,19 @@ struct solution {
       // room for several exact restarts even if all workers run to cap.
       p.seconds = smaller(p.seconds, time - time / (near ? 2 : 3));
     }
-    if (opt.frontier && large_tree && time >= 300)
-      p.seconds = smaller(time - reserve, time - time / 3);
+    if (opt.frontier && large_tree && time >= 300) {
+      // Allow both descents to reach the last producer. On long runs
+      // leave at least six minutes for the projected proof and replay.
+      const auto proof_window = time >= 1080 ? (time / 8 > 360 ? time / 8 : 360) : time / 3;
+      p.seconds = smaller(time - reserve, time - proof_window);
+    }
     job.refine |= p.seconds < 26;
     job.frontier = opt.frontier && !job.refine && !opt.explicit_tbr && !p.donor_count;
     if (opt.frontier && large_tree && !p.donor_count && !job.refine && !opt.explicit_tbr && p.seconds >= 300) {
       job.founders = true;
-      job.arm = founder_arm::horizon;
+      job.arm = founder_arm::split;
       job.tbr_passes = 0;
-      horizon = true;
+      split_founder = true;
     }
     refine = job.refine;
     optimization_seconds = p.seconds;
@@ -556,8 +560,13 @@ struct solution {
         opt.proof.verify_work - verify_spent >= 4 * billion && !screen(selected)) return false;
     bool viable{}, bank = resume_bank;
     unsigned flat{}, quiet{}, growth_calls{};
-    bool compressed{}, switched{}, retry_restore{};
+    bool compressed{}, switched{}, tried_stars{}, retry_restore{};
     unsigned fit_rounds{};
+    // At a wide stall the ordinary and contrast searches can start
+    // from one checked state. Keep the primary live until the second
+    // arm has produced its own replayable receipt and a distinct bank.
+    int fork_stage = -1, donor_stage = -1;
+    certificate_result fork_parent{};
     ogi::sha256_digest prior_key{};
     const bool tracked_prior = resume_bank && state_key(evidence, prior_key);
     uint64_t bundle_cursor{};
@@ -594,6 +603,8 @@ struct solution {
       const bool narrow = known && gap <= ub / 20 + 1;
       const bool intermediate = narrow && (gap > ub / 40 + 1 || (growth_calls && gap > 2));
       const bool deep = !restart && remaining >= 24 * billion && time >= 80 && i + 1 < max_steps;
+      const bool sibling = fork_stage >= 0 && deep && remaining >= 72 * billion && prior.discovery.pack_d;
+      if (!sibling) fork_stage = -1;
       // Use work, rather than a succession of short wall-clock deadlines,
       // to delimit productive phases. Reserve a final independent check.
       q.seconds = deep ? time - time / 4 : time;
@@ -601,6 +612,7 @@ struct solution {
       q.work = remaining;
       auto& c = q.campaign;
       auto& a = steps[attempts++];
+      const auto previous = parent_stage >= 0 ? string_view{steps[parent_stage].policy} : string_view{};
       a.parent = restart ? -1 : parent_stage;
       a.policy = restart ? "reopen" : parent ? "restore" : "opening";
       if (restart) q.starter_seconds = time / 2;
@@ -620,24 +632,87 @@ struct solution {
       if (bank) {
         q.branch_percent = 0;
         if (deep) q.work = smaller(remaining, 120 * billion);
-        if (deep && i == 1 && selected == topology_starter::challenger &&
+        if (sibling) {
+          // Use the common prefix and leave room for transfer and pricing.
+          a.parent = fork_stage;
+          q.resume = paths[fork_stage];
+          fork_stage = -1;
+          q.work = smaller(remaining - 52 * billion, 44 * billion);
+          q.verify_work = smaller(q.verify_work, 8 * billion);
+          c.portfolios = c.dual_shapes = true;
+          c.pilot_rounds = 3;
+          a.policy = "contrast";
+        } else if (donor_stage >= 0 && remaining >= 12 * billion && time >= 25) {
+          a.donor = donor_stage;
+          donor_stage = -1;
+          q.work = smaller(remaining, 64 * billion);
+          a.policy = "merge";
+        } else if (deep && i == 1 && selected == topology_starter::challenger &&
             known && !narrow && gap <= ub / 10) {
-          // Reprice an intermediate-gap challenger once without its
-          // active set. Preserve the full bank on wider, growing paths.
+          // Reprice an intermediate-gap challenger without its active
+          // set. A longer lease can pay for two growth passes before
+          // switching to a portfolio and a capacity exchange.
           c.restore = td::restore_policy::rows;
-          c.portfolios = true;
-          c.depth_sweeps = 2;
-          c.pilot_rounds = 1;
-          q.work = 24 * billion;
-          a.policy = "rows-depth";
+          if (remaining >= 200 * billion && i + 2 < max_steps) {
+            c.pilot_rounds = 2;
+            q.work = 110 * billion;
+            a.policy = "rows-growth";
+          } else {
+            c.portfolios = true;
+            c.depth_sweeps = 2;
+            c.pilot_rounds = 1;
+            q.work = 24 * billion;
+            a.policy = "rows-depth";
+          }
+        } else if (previous == "rows-growth" && remaining >= 36 * billion) {
+          switched = c.portfolios = true;
+          q.work = smaller(remaining - 12 * billion, 80 * billion);
+          a.policy = "portfolio-growth";
+        } else if (previous == "portfolio-growth") {
+          // Reopen even an unfinished price scan. The restored fit can
+          // improve the proof before the first release proposal.
+          c.portfolios = c.release = true;
+          c.depth_sweeps = c.pilot_rounds = 1;
+          q.work = smaller(remaining, 24 * billion);
+          a.policy = "capacity";
+        } else if (deep && !narrow && !switched && prior.discovery.pack_d &&
+                   selected == topology_starter::challenger &&
+                   known && gap <= ub / 10 && remaining >= 96 * billion) {
+          // Use the full-row prices for both shape menus, followed by cuts.
+          switched = true;
+          c.dual_shapes = true;
+          a.refit_rounds = 2;
+          q.work = smaller(remaining / 2, 96 * billion);
+          q.verify_work = smaller(q.verify_work, 8 * billion);
+          a.policy = "dual-refit";
+        } else if (!narrow && switched && !tried_stars && prior.discovery.pack_d &&
+                   remaining >= 12 * billion && time >= 30 &&
+                   ((flat && !fit_rounds) || (fit_rounds == 3 && remaining < 56 * billion &&
+                                              parent_stage >= 0 && steps[parent_stage].donor < 0))) {
+          // On a thin tail try small panels around shared alternates
+          // before spending the last grant on another depth sweep.
+          tried_stars = true;
+          c.star_shapes = true;
+          a.refit_rounds = 1;
+          q.work = smaller(remaining, 48 * billion);
+          q.verify_work = smaller(q.verify_work, 8 * billion);
+          a.policy = "stars";
         } else if (!narrow && fit_rounds && remaining >= 15 * billion && time >= 25) {
           // A warm price scan can be much cheaper than the first one.
           // Leave room for complete four-sweep batches on a thin tail.
           a.refit_rounds = fit_rounds == 3 && remaining < 26 * billion ? 2 : fit_rounds;
-          q.work = smaller(remaining, (fit_rounds == 1 ? 48 : 32) * billion);
+          const bool after_merge = parent_stage >= 0 && steps[parent_stage].donor >= 0;
+          q.work = smaller(remaining, (after_merge ? 56 : fit_rounds == 1 ? 48 : 32) * billion);
           a.policy = "full-refit";
         } else if (!narrow && !switched && flat && remaining >= 24 * billion) {
           switched = true;
+          // Leave enough work to scan the merged basis and search a
+          // fresh star menu. Otherwise keep the single portfolio alive.
+          if (deep && prior.discovery.pack_d && remaining >= 240 * billion &&
+              i + 2 < max_steps && parent_stage >= 0) {
+            fork_stage = parent_stage;
+            fork_parent = last;
+          }
           c.portfolios = true;
           q.work = smaller(remaining, 125 * billion);
           a.policy = "portfolios";
@@ -653,15 +728,18 @@ struct solution {
           c.pilot_rounds = 16;
           if (deep) q.work = smaller(remaining, 48 * billion);
           a.policy = "grow-paid";
-          c.restore_percent = retry_restore ? 75 : 50;
-          if (growth_calls >= 3 && flat >= 2) {
-            // A fractional gain can still leave the same integer bound
-            // twice. Try complementary supports while growth is productive.
-            // Start the bundle schedule at its default width, independent
-            // of the number of earlier ordinary passes.
+          // A restore already costing a third of this grant has little
+          // room for bank growth at the usual half-share limit.
+          const bool heavy_load = prior.discovery.details.restore_work >= q.work / 3;
+          c.restore_percent = retry_restore || heavy_load ? 75 : 50;
+          if (growth_calls >= 3 && flat >= (bundle_cursor ? 1u : 2u)) {
+            // After two level batches, try complementary supports.
+            // A gain buys one ordinary batch. Resume the edited width
+            // schedule as soon as the integer bound stalls again.
             c.bundle_slots = 384;
+            c.edited_partners = c.refresh_challengers = true;
             if (bundle_cursor) c.mutation_cursor = bundle_cursor;
-            a.policy = "bundles";
+            a.policy = "partners";
           }
           ++growth_calls;
         } else if (intermediate && (i == 1 || !flat) && !opt.resume && !growth_calls) {
@@ -708,8 +786,9 @@ struct solution {
       a.cap = q.work;
       certificate_result next{};
       const auto began = clock_ns();
-      const bool ok = a.refit_rounds ? frontier_refit(q, a.refit_rounds, next, err)
-                                     : certify_directory(q, next, err);
+      const auto* donor = a.donor >= 0 ? paths[a.donor] : nullptr;
+      const bool ok = a.refit_rounds || donor ? frontier_refit(q, a.refit_rounds, next, err, donor)
+                                               : certify_directory(q, next, err);
       const auto end = clock_ns();
       a.elapsed_ns = end - began;
       a.end_ns = end - start;
@@ -722,6 +801,7 @@ struct solution {
         if (!charge(q.work, q.verify_work)) return false;
         err = {};
         if (opt.resume && parent_stage < 0) return retain_prior();
+        if (sibling || donor || c.dual_shapes || c.star_shapes) continue;
         if (i) break;
         // No partial result is promoted. Retry a cheaper terminal producer
         // only if the failed opening left room for another verified proof.
@@ -742,10 +822,11 @@ struct solution {
       a.restored = next.discovery.restored;
       a.limited = next.discovery.limited;
       if (!charge(a.producer, a.verify)) return false;
+      const auto& base = sibling ? fork_parent : prior;
       if (!next.verified.lower_available || (parent &&
-          (string_view{next.source_sha256} != prior.source_sha256 ||
-           (!restart && (string_view{next.prior_proof_sha256} != prior.proof_sha256 ||
-                         next.verified.lower_bound < v.lower_bound)))))
+          (string_view{next.source_sha256} != base.source_sha256 ||
+           (!restart && (string_view{next.prior_proof_sha256} != base.proof_sha256 ||
+                         next.verified.lower_bound < base.verified.lower_bound)))))
         return fail(err, errc::invalid_graph, i, "continuation changed the source, parent proof or bound");
       a.lower = next.verified.lower_bound;
       if (restart && a.lower < v.lower_bound) break;
@@ -759,6 +840,24 @@ struct solution {
             a.repeated_from = int(j);
             break;
           }
+      }
+      if (sibling) {
+        // Compare both proofs before merging. The stronger one remains
+        // valid even if the transfer cannot finish. A weaker bank can
+        // still supply useful ingredients, including unpaid rows.
+        const bool available = a.saved && !a.repeated && a.restored;
+        if (a.lower > v.lower_bound) {
+          donor_stage = parent_stage;
+          winner = i;
+          last = next;
+          if (!available || last.verified.globally_optimal) break;
+          parent = paths[i];
+          checkpoint = parent_stage = int(i);
+          flat = quiet = 0;
+          viable = next.discovery.survivors > 0;
+        } else if (available) donor_stage = int(i);
+        a.productive = available;
+        continue;
       }
       flat = parent && a.lower == v.lower_bound ? flat + 1 : 0;
       // Do not mistake a rising fractional packing for a stalled search
@@ -780,7 +879,7 @@ struct solution {
           last = next;
           break;
         }
-        if (a.restore_limited && compressed && !retry_restore && deep) {
+        if (a.restore_limited && compressed && c.restore_percent < 75 && !retry_restore && deep) {
           retry_restore = true;
           continue;
         }
@@ -794,6 +893,9 @@ struct solution {
         if (string_view{a.policy} == "portfolios") fit_rounds = 1;
         if (a.refit_rounds) fit_rounds = 3;
       }
+      // The merge has already repriced the ordinary arm. Compare the
+      // extended bank through a full batch even after a level merge.
+      if (donor && a.saved) fit_rounds = 3;
       parent = paths[i];
       parent_stage = int(i);
       bank = a.saved;
@@ -908,7 +1010,8 @@ struct solution {
         .field("elapsed_ns", clock_ns() - start)
         .field("profile", opt.frontier ? "frontier" : "standard")
         .field("resume", opt.resume)
-        .field("horizon", horizon)
+        .field("horizon", false)
+        .field("split_founder", split_founder)
         .field("seconds", opt.seconds)
         .field("memory_mib", opt.proof.memory_mib)
         .field("prior", bool(opt.prior))
@@ -949,6 +1052,7 @@ struct solution {
             .field("pack_n", a.pack_n).field("pack_d", a.pack_d).field("rows", a.rows)
             .field("stalled", a.frontier_stop);
         stage_index("parent", a.parent);
+        stage_index("donor", a.donor);
         j.field("refit_rounds", a.refit_rounds)
             .field("restore_work", a.restore_work).field("startup_work", a.startup_work)
             .field("load_ns", a.load_ns).field("replay_ns", a.replay_ns)

@@ -311,7 +311,8 @@ bool save_discovery(const char* path, const claim& old, const wide_recipe& rows,
 static bool read_discovery(const char* path, const claim& old, topology_bound_input input,
                     const topology_structure_bank& structure, const topology_weighted_bank& weights,
                     discovery_state& out, memory_budget& memory, topology_bound_meter& work,
-                    error& err, const char* retain_path, bool keep_rounded_basis, wide_recipe* menu) noexcept {
+                    error& err, const char* retain_path, bool keep_rounded_basis, wide_recipe* menu,
+                    bool grow_cuts = false) noexcept {
   buffer<uint8_t> bytes{memory, true};
   if (!read_file(path, bytes, work, err))
     return false;
@@ -465,9 +466,27 @@ static bool read_discovery(const char* path, const claim& old, topology_bound_in
     return false;
   if (bank.sites != sites || bank.columns != columns || bank.base != base)
     return reject(err);
-  for (const auto& c : r.cuts)
+  // append_hybrid_cut reserves its exact output width. On long operand
+  // restarts that can copy the entire coefficient array once per cut.
+  // Leave room for another quarter of the used prefix when the next
+  // cut might need a copy. Reserve no more than half of free memory,
+  // including the old buffer in tracked usage. Fall back to the usual
+  // exact reserve on tight budgets. The cut checker and pin are unchanged.
+  for (const auto& c : r.cuts) {
+    auto& cells = bank.coefficients;
+    const auto n = cells.size();
+    if (grow_cuts && r.cuts.size() >= 16 && cells.capacity() - n < bank.columns &&
+        n / 4 >= bank.columns && n <= SIZE_MAX - n / 4) {
+      const auto target = n + n / 4;
+      if (target <= (memory.limit() - memory.current()) / (2 * sizeof(hybrid_coefficient))) {
+        if (!work.take(n)) return false;
+        error local{};
+        if (!cells.reserve(target, local)) grow_cuts = false;
+      }
+    }
     if (!append_hybrid_cut(bank, r.inputs.data() + c.first, c.count, c.divisor, memory, work, err))
       return false;
+  }
   ogi::sha256_digest actual{};
   if (!bank_pin(bank, actual, work, err))
     return false;
@@ -507,9 +526,9 @@ bool read_discovery_menu(const char* path, const claim& old, topology_bound_inpu
 bool load_discovery(const char* path, const claim& old, topology_bound_input input,
                     const topology_structure_bank& structure, const topology_weighted_bank& weights,
                     discovery_state& out, memory_budget& memory, topology_bound_meter& work,
-                    error& err, const char* retain_path, bool keep_rounded_basis) noexcept {
+                    error& err, const char* retain_path, bool keep_rounded_basis, bool grow_cuts) noexcept {
   return read_discovery(path, old, input, structure, weights, out, memory, work, err,
-                        retain_path, keep_rounded_basis, nullptr);
+                        retain_path, keep_rounded_basis, nullptr, grow_cuts);
 }
 
 } // namespace matsen::larch3::topology_receipt_detail

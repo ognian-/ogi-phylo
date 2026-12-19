@@ -78,6 +78,15 @@ foreach(i RANGE 0 ${end})
   endif()
 endforeach()
 compare(profiled)
+# An empty packing needs no transfer even if the remaining lease could
+# cover two searches. The prior interval must still be replayable.
+trial(3 solve --source first.pb --refine --tbr-passes 0 --out empty-pack
+      --profile frontier --seconds 120 --work 320000000000 --verify-work 8000000000)
+compare(empty-pack)
+file(READ "${TEST_DIR}/empty-pack/RUN.json" empty_log)
+if(empty_log MATCHES "\"policy\":\"merge\"")
+  message(FATAL_ERROR "Tried to refit a missing packing")
+endif()
 file(READ "${TEST_DIR}/staged/RUN.json" log)
 string(JSON count LENGTH "${log}" campaign)
 string(JSON profile GET "${log}" profile)

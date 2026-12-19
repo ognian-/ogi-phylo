@@ -54,6 +54,54 @@ bool append_shapes(wide_recipe& dst, const wide_recipe& src, topology_bound_mete
   return true;
 }
 
+// Build an integer challenger for pricing when no saved assignment is
+// available. Round the current cover, repair occurrence rows first, then
+// spend on sites. A final exact scan catches any adverse signed change.
+// The result is a search hint only. It never sets an endpoint.
+bool integer_prices(const hybrid_bank& bank, const buffer<double>& live, uint64_t pass,
+                    memory_budget& memory, topology_bound_meter& work, buffer<double>& out,
+                    error& err) noexcept {
+  if (!bank.sites || bank.sites > bank.columns || bank.columns > live.size() ||
+      bank.columns > UINT32_MAX || bank.coefficients.size() > UINT32_MAX) return true;
+  buffer<uint32_t> x{memory, true};
+  if (!work.take(bank.columns) || !x.resize(bank.columns, err)) return false;
+  for (size_t j = 0; j < bank.columns; ++j) {
+    if (!__builtin_isfinite(live[j]) || live[j] >= UINT32_MAX) return true;
+    x[j] = live[j] > 0 ? uint32_t(live[j] + .5) : 0;
+  }
+  for (unsigned phase = 0; phase < 3; ++phase) {
+    for (const auto& r : bank.rows) {
+      if (r.first > bank.coefficients.size() || r.count > bank.coefficients.size() - r.first)
+        return fail(err, errc::invalid_graph, r.first, "invalid integer pricing row");
+      if (!work.take(r.count + 1)) return false;
+      __int128_t gap = r.rhs;
+      bool site{};
+      int64_t gain{};
+      size_t target{};
+      for (size_t a = 0; a < r.count; ++a) {
+        const auto c = bank.coefficients[r.first + (a + pass * 37) % r.count];
+        if (c.column >= x.size()) return fail(err, errc::invalid_graph, c.column, "unknown pricing column");
+        gap -= __int128_t(c.value) * x[c.column];
+        site |= c.column < bank.sites;
+        if ((c.column < bank.sites) == bool(phase) && c.value > gain) {
+          gain = c.value;
+          target = c.column;
+        }
+      }
+      if (gap <= 0) continue;
+      if (phase == 2) return true;
+      if (site != bool(phase)) continue;
+      if (!gain || gap > UINT64_MAX) return true;
+      const auto increase = 1 + (uint64_t(gap) - 1) / uint64_t(gain);
+      if (increase > UINT32_MAX - x[target]) return true;
+      x[target] += uint32_t(increase);
+    }
+  }
+  if (!work.take(bank.sites) || !out.resize(bank.sites, err)) return false;
+  for (size_t j = 0; j < bank.sites; ++j) out[j] = x[j];
+  return true;
+}
+
 bool support_slot(buffer<portfolio_search::support>& table, const wide_recipe& rows, const hybrid_primitive& p,
                   portfolio_search::support*& slot, topology_bound_meter& work, error& err,
                   bool hint = false) noexcept {
@@ -775,6 +823,8 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
   out = wide_recipe{memory};
   nominees.clear();
   if (((contacts || mixed) && !hints) || (contacts && mixed) || (complements && !mixed) ||
+      ((dual_shapes || star_shapes) && (contacts || mixed || incidence_only || portable)) ||
+      (dual_shapes && star_shapes) ||
       (portable && (!complements || incidence_only)))
     return fail(err, errc::malformed, pass, "invalid projection policy");
   if (prices.size() < input.sites || (!point.empty() && point.size() < input.sites) ||
@@ -804,7 +854,7 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     err = local;
     return false;
   };
-  if (room >= 100'000) {
+  if (!star_shapes && room >= 100'000) {
     topology_bound_meter meter{grant(room / 8, 900'000'000)};
     meter.cancellation = work.cancellation;
     meter.deadline_ns = work.deadline_ns;
@@ -839,7 +889,7 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
   // lets a new price vector expose a row missed on the preceding sweep.
   // Both are compared to the same bank before any new row enters the LP.
   const auto scan = [&](const buffer<double>& cover, uint64_t turn, uint64_t budget, uint64_t cap,
-                        bool challenger) noexcept {
+                        bool challenger, bridge_menu mode = bridge_menu::standard) noexcept {
     if (budget < 65'536 || cover.empty()) return true;
     topology_bound_meter meter{budget};
     meter.cancellation = work.cancellation;
@@ -848,9 +898,14 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     bridge_report report{};
     error local{};
     const auto ok = discover_bridge(input, cover.data(), cover.size(), cap, turn, memory, meter, menu,
-                                    report, local, true, &bank);
+                                    report, local, true, &bank, false, nullptr, mode);
     if (!settle(ok, meter, local)) return false;
     if (!ok) return true;
+    if (mode != bridge_menu::standard) {
+      ++stats.dual_scans;
+      stats.dual_candidates += report.candidates;
+      if (mode == bridge_menu::extensions) stats.dual_guards += report.candidates;
+    }
     if (challenger) ++stats.challenger_scans;
     else ++stats.fractional_scans;
     stats.limited += report.truncated;
@@ -859,14 +914,43 @@ bool portfolio_search::generate(topology_bound_input input, const topology_struc
     stats.triples += report.triples;
     stats.weighted += report.weighted;
     stats.four += report.four;
+    stats.five += report.five;
+    stats.six += report.six;
     stats.near += report.near;
     return append_shapes(out, menu, work, err);
   };
   const auto cap = room >= 4'000'000'000 ? 512u : room >= 500'000'000 ? 160u : 48u;
-  if (!scan(prices, pass, grant(room / 10, 800'000'000), cap, false) ||
-      !scan(point.empty() ? previous : point, pass + 43, grant(room / 16, 500'000'000),
-            cap / 2, !point.empty())) return false;
-  if (hints) {
+  if (star_shapes) {
+    if (!scan(prices, pass, grant(room / 8, 700'000'000), 2 * cap, false, bridge_menu::stars)) return false;
+  } else if (dual_shapes) {
+    // Both branches see the same bank. Alternate the cheap guard
+    // neighborhood between live and integer prices across refits.
+    buffer<double> alternate{memory, true};
+    if (point.empty()) {
+      if (hints && hints->count) {
+        const auto n = input.sites;
+        if (hints->count > 64 || hints->sites != n || hints->stride < n ||
+            hints->stride > SIZE_MAX / hints->count || hints->coordinates.size() != hints->stride * hints->count)
+          return fail(err, errc::invalid_graph, hints->count, "invalid dual projection hints");
+        if (!work.take(n) || !alternate.resize(n, err)) return false;
+        const auto start = pass % hints->count * hints->stride;
+        for (size_t j = 0; j < n; ++j) alternate[j] = hints->coordinates[start + j];
+      } else if (bank.sites == input.sites &&
+                 !integer_prices(bank, prices, pass, memory, work, alternate, err)) return false;
+    }
+    const bool integer = !point.empty() || !alternate.empty();
+    const auto& other = !point.empty() ? point : !alternate.empty() ? alternate :
+                        previous.empty() ? prices : previous;
+    stats.hint_vectors += integer;
+    const auto budget = grant((work.limit - work.used) / 12, 700'000'000);
+    if (!scan(prices, pass, budget, cap, false, bridge_menu::contrasts) ||
+        !scan(other, pass + 43, budget, cap, integer, bridge_menu::contrasts) ||
+        !scan(pass % 2 ? prices : other, pass + 79, budget / 2, cap / 4,
+              !(pass % 2) && integer, bridge_menu::extensions)) return false;
+  } else if (!scan(prices, pass, grant(room / 10, 800'000'000), cap, false) ||
+             !scan(point.empty() ? previous : point, pass + 43, grant(room / 16, 500'000'000),
+                   cap / 2, !point.empty())) return false;
+  if (hints && !dual_shapes && !star_shapes) {
     const auto began = work.used;
     // Occurrence coordinates belong to the old partition. Retain only
     // site prices and never treat these vectors as surviving assignments.

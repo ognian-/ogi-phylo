@@ -86,7 +86,7 @@ struct panel {
 };
 struct bid {
   double deficit{};
-  uint64_t sites[4]{}, doubled{}, ranks[7]{};
+  uint64_t sites[6]{}, doubled{}, ranks[7]{};
   unsigned width{}, tips{};
 };
 struct column {
@@ -112,13 +112,20 @@ struct separator {
   const hybrid_bank* prior;
   bool projections;
   const buffer<double>* live;
+  bridge_menu menu;
 
   // Separate winners per site. A seven-tip unit facet need not dominate
   // a smaller panel or a normal with a doubled coordinate in a later fit.
-  size_t stride() const noexcept { return prior ? 10 : streaming ? 5 : 3; }
-  double cutoff() const noexcept { return prior && !projections ? -.5 - eps : eps; }
+  bool stars() const noexcept { return menu == bridge_menu::stars; }
+  bool dual() const noexcept { return menu == bridge_menu::contrasts || menu == bridge_menu::extensions; }
+  size_t stride() const noexcept { return dual() ? 15 : prior ? 10 : streaming ? 5 : 3; }
+  double cutoff() const noexcept { return stars() ? eps : dual() ? -1 - eps : prior && !projections ? -.5 - eps : eps; }
+  unsigned tier(double gap) const noexcept {
+    return dual() && gap < -eps ? 10 : prior && gap <= eps ? 5 : 0;
+  }
   unsigned lane(const bid &b) const noexcept {
-    const unsigned base = prior && b.deficit <= eps ? 5 : 0;
+    if (stars() && b.width > 4) return b.width;
+    const unsigned base = tier(b.deficit);
     if (!streaming || b.width != 3) return base + b.width - 2;
     return base + (b.doubled ? 3 : b.tips == 7 ? 4 : 1);
   }
@@ -127,7 +134,7 @@ struct separator {
   }
   bool improves(size_t anchor, unsigned family, double gap) const noexcept {
     if (gap <= cutoff()) return false;
-    const auto offset = prior && gap <= eps ? 5 : 0;
+    const auto offset = tier(gap);
     const auto& b = best[stride() * anchor + family + offset];
     return !b.width || gap > b.deficit + eps;
   }
@@ -174,7 +181,7 @@ struct separator {
         if (++count[index[m]] == 2) ++repeated;
       }
       const auto lower = live && (*live)[s] < prices[s] ? (*live)[s] : prices[s];
-      if (repeated < 2 || lower >= 4 - cutoff()) continue;
+      if (repeated < 2 || lower >= (stars() ? 1 : 4) - cutoff()) continue;
       const auto first = masks.size(), id = cols.size();
       if (words > (SIZE_MAX - first) / states) return fail(err, errc::overflow, s, "bridge bitmap overflows");
       const auto end = first + states * words;
@@ -215,7 +222,7 @@ struct separator {
     for (size_t i = 0; i < n; ++i) {
       const auto& row = prior->rows[i];
       if (!work.take()) return false;
-      if (row.count < 2 || row.count > 4 || row.divisor != 1) continue;
+      if (row.count < 2 || row.count > (stars() ? 6u : 4u) || row.divisor != 1) continue;
       if (row.first > prior->coefficients.size() || row.count > prior->coefficients.size() - row.first)
         return fail(err, errc::malformed, i, "invalid bridge bank row");
       if (!work.take(row.count)) return false;
@@ -294,6 +301,7 @@ struct separator {
     bool found{};
     if (prior && !known(b, debit, found)) return false;
     if (found) return true;
+    ++report.candidates;
     for (uint64_t rank = 0; b.tips < 4; ++rank) {
       bool used = false;
       for (unsigned j = 0; j < b.tips; ++j) used |= b.ranks[j] == rank;
@@ -312,6 +320,13 @@ struct separator {
       report.finalists += !contact->width;
       *contact = b;
       return true;
+    }
+    if (stars() && b.width >= 4) {
+      // Keep the first rotated panel for this anchor in addition to
+      // each member's best score. One dense cluster can otherwise
+      // nominate a single overlapping panel for all its members.
+      auto& first = best[stride() * anchor(ids[0], keys[0]) + b.width + 3];
+      if (!first.width) first = b;
     }
     for (unsigned i = 0; i < b.width; ++i) {
       const auto a = keys ? anchor(ids[i], keys[i]) : ids[i];
@@ -368,6 +383,13 @@ struct separator {
   }
 
   double cost(size_t i) const noexcept { return cols[splits[i].id].price; }
+  // Favor violations supported by sparse columns. The score is advice
+  // only. Quantization makes repeated permutations share a sorting key.
+  double sparse_score(double gap, const size_t* ids, unsigned n) const noexcept {
+    double mass = 1;
+    for (unsigned j = 0; j < n; ++j) mass += input.columns[cols[ids[j]].site - 1].size;
+    return double(uint64_t(gap / mass * 1e10 + .5)) * 1e-10;
+  }
   const uint64_t *side(size_t i, bool alt) const noexcept {
     return bits(splits[i].id, alt ? splits[i].alt : 0);
   }
@@ -393,8 +415,8 @@ struct separator {
     // Stratify its rotated list instead. For each interval sample one
     // neighbor at a deterministic offset. Compaction never overwrites
     // an unread neighbor. The next price vector rotates the list again.
-    constexpr size_t width = 192;
-    if (projections && !live && neighbors.size() > width) {
+    const size_t width = (dual() || stars()) ? 64 : 192;
+    if ((dual() || stars() || (projections && !live)) && neighbors.size() > width) {
       if (!work.take(width)) return false;
       size_t first{};
       const auto count = neighbors.size();
@@ -508,6 +530,13 @@ struct separator {
         const size_t keys[]{i, j, k}, ids[]{u, v, r};
         auto gap = upper - 4 + (f < 0 ? 3 - cost(keys[-f - 1]) : f);
         const unsigned slot = !streaming ? 1 : f < 0 ? 3 : occupied == 255 ? 4 : 1;
+        if (stars()) {
+          // A wedge may rely on a zero-priced bridge between arms.
+          // Keep at least one fractional member to diversify the fit.
+          if (gap <= eps || (cost(i) <= eps && cost(j) <= eps && cost(k) <= eps)) continue;
+          if (!work.take(3)) return false;
+          gap = sparse_score(gap, ids, 3);
+        }
         if (contact) {
           ++report.facets;
           if (!work.take(12)) return false;
@@ -549,7 +578,27 @@ struct separator {
   bool guards(size_t i) noexcept {
     if ((!prior && cost(i) < .75 - eps) || cost(i) >= 3 - cutoff() || neighbors.size() < 3) return true;
     size_t g[32]{}, n{};
-    for (size_t j = 0; j < neighbors.size() && n < 32; ++j) {
+    // Keep distinct sites in a bounded neighborhood. The first half
+    // rotates through alternatives, the rest favor cheap guards. This
+    // also lets a cheap target connect three higher-priced guard splits.
+    if (dual()) {
+      constexpr size_t limit = 14;
+      for (size_t j = 0; j < neighbors.size(); ++j) {
+        if (!work.take(2 * limit)) return false;
+        const auto k = neighbors[(j + pass * 31 + i * 17) % neighbors.size()];
+        if (cost(k) + cost(i) >= 3 - cutoff()) continue;
+        size_t a{};
+        while (a < n && splits[g[a]].id != splits[k].id) ++a;
+        if (a != n) continue;
+        if (n < limit) g[n++] = k;
+        else {
+          size_t worst = limit / 2;
+          for (a = worst + 1; a < limit; ++a)
+            if (cost(g[a]) > cost(g[worst])) worst = a;
+          if (cost(k) < cost(g[worst])) g[worst] = k;
+        }
+      }
+    } else for (size_t j = 0; j < neighbors.size() && n < 32; ++j) {
       if (!work.take()) return false;
       const auto k = neighbors[(j + pass * 31) % neighbors.size()];
       if (cost(k) <= cost(i) + eps && cost(k) + cost(i) < 3 - cutoff()) g[n++] = k;
@@ -588,6 +637,173 @@ struct separator {
           if (candidate.tips == 7 && !offer(candidate, ids, 3, keys)) return false;
         }
       }
+    return true;
+  }
+
+  // On the named panel every alternate occurs at a common tip and one
+  // private tip. Any two such binary splits conflict (UA witnesses 00),
+  // so at most one incurs zero excess. Thus k sites give debit k-1.
+  // Other states must not appear at the named tips. Test the reference
+  // bitmaps explicitly, even for sites with several alternate states.
+  bool witness(const size_t* keys, unsigned n, bid& b) noexcept {
+    uint64_t rank[7]{};
+    for (size_t w = 0; w < words; ++w) {
+      if (!work.take(1 + 3 * n)) return false;
+      uint64_t prefix[6]{}, refs = UINT64_MAX, common = UINT64_MAX;
+      for (unsigned j = 0; j < n; ++j) {
+        prefix[j] = refs;
+        refs &= side(keys[j], false)[w];
+        common &= side(keys[j], true)[w];
+      }
+      if (common && !rank[n]) rank[n] = w * 64 + __builtin_ctzll(common) + 1;
+      refs = UINT64_MAX;
+      for (unsigned j = n; j--;) {
+        const auto mask = refs & prefix[j] & side(keys[j], true)[w];
+        if (mask && !rank[j]) rank[j] = w * 64 + __builtin_ctzll(mask) + 1;
+        refs &= side(keys[j], false)[w];
+      }
+    }
+    for (unsigned j = 0; j <= n; ++j)
+      if (!rank[j]) return true;
+    b.width = n;
+    for (unsigned j = 0; j <= n; ++j) b.ranks[b.tips++] = rank[j] - 1;
+    return true;
+  }
+
+  // Fractional covers can be supported by several cycles of binding
+  // pairs around one tip. Peeling the pendant arms leaves small groups
+  // in which to exchange members between otherwise similar panels.
+  // Enumerate five-site subsets of their 2-core and let them compete
+  // at the ordinary sparse score, even if none wins an anchor outright.
+  bool core_stars() noexcept {
+    const auto first = best.size();
+    for (size_t t = 0; t < input.leaves; ++t) {
+      if (!work.take(splits.size() + 1)) return false;
+      const auto tip = rotate(t, input.leaves);
+      size_t arms[64]{}, n{};
+      for (size_t i = 0; i < splits.size(); ++i) {
+        if (cost(i) <= eps || !(side(i, true)[tip / 64] & (uint64_t{1} << (tip % 64)))) continue;
+        if (n == 64) { report.truncated = true; break; }
+        arms[n++] = i;
+      }
+      if (n < 5) continue;
+      // Exactly one alternate per site can own this tip. Scan order
+      // therefore gives sorted, distinct site numbers for each pair.
+      uint64_t edges[64]{};
+      if (!work.take(n * n)) return false;
+      for (size_t j = 1; j < n; ++j)
+        for (size_t i = 0; i < j; ++i) {
+          if (__builtin_fabs(cost(arms[i]) + cost(arms[j]) - 1) > eps) continue;
+          bid pair{};
+          pair.width = 2;
+          pair.sites[0] = cols[splits[arms[i]].id].site;
+          pair.sites[1] = cols[splits[arms[j]].id].site;
+          bool found{};
+          if (!known(pair, 1, found)) return false;
+          if (found) {
+            edges[i] |= uint64_t{1} << j;
+            edges[j] |= uint64_t{1} << i;
+          }
+        }
+      auto live = UINT64_MAX >> (64 - n);
+      for (;;) {
+        auto keep = live;
+        if (!work.take(n)) return false;
+        for (auto mask = live; mask; mask &= mask - 1) {
+          const auto i = __builtin_ctzll(mask);
+          if (__builtin_popcountll(edges[i] & live) < 2) keep &= ~(uint64_t{1} << i);
+        }
+        if (keep == live) break;
+        live = keep;
+      }
+      const auto size = __builtin_popcountll(live);
+      if (size > 10) { report.truncated = true; continue; }
+      if (size < 5) continue;
+      for (auto mask = live; mask; mask = (mask - 1) & live) {
+        if (!work.take()) return false;
+        if (__builtin_popcountll(mask) != 5) continue;
+        size_t keys[5]{}, ids[5]{}, k{};
+        double gap = 4;
+        if (!work.take(10)) return false;
+        for (auto x = mask; x; x &= x - 1) {
+          keys[k] = arms[__builtin_ctzll(x)];
+          ids[k] = splits[keys[k]].id;
+          gap -= cost(keys[k++]);
+        }
+        if (gap <= eps) continue;
+        bid b{}, candidate{};
+        if (!witness(keys, 5, b)) return false;
+        if (!b.width) continue;
+        b.deficit = sparse_score(gap, ids, 5);
+        if (b.deficit <= eps) continue;
+        if (!offer(b, ids, 4, keys, &candidate)) return false;
+        if (!candidate.width) continue;
+        bool seen{};
+        for (size_t j = first; j < best.size() && !seen; ++j) {
+          if (!work.take(5)) return false;
+          seen = !compare(best[j], candidate);
+        }
+        if (seen) continue;
+        if (!push(best, candidate)) return false;
+        if (best.size() - first == 128) { report.truncated = true; return true; }
+      }
+    }
+    return true;
+  }
+
+  // Grow several panels around each contrast. Favor a large shared
+  // alternate population relative to the symmetric difference, with
+  // cheaper sites first on ties. The anchor need not have the same
+  // number of alternates as its neighbors.
+  bool extend_star(size_t i) noexcept {
+    if (cost(i) <= eps || neighbors.size() < 3) return true;
+    struct edge { size_t key; double similarity; };
+    edge order[64]{};
+    size_t count{};
+    const auto a = side(i, true);
+    for (auto k : neighbors) {
+      if (cost(k) <= eps) continue;
+      const auto b = side(k, true);
+      if (!work.take(2 * words + count + 1)) return false;
+      uint64_t shared{}, diff{};
+      for (size_t w = 0; w < words; ++w) {
+        shared += __builtin_popcountll(a[w] & b[w]);
+        diff += __builtin_popcountll(a[w] ^ b[w]);
+      }
+      const auto score = double(shared) / (1. + double(diff));
+      size_t j = count++;
+      while (j && (score > order[j - 1].similarity ||
+                   (score == order[j - 1].similarity && cost(k) < cost(order[j - 1].key)))) {
+        order[j] = order[j - 1];
+        --j;
+      }
+      order[j] = {k, score};
+    }
+    for (size_t seed = 0; seed < count && seed < 4; ++seed) {
+      const auto offset = seed ? seed - 1 : (pass * 1009 + i * 31) % count;
+      size_t keys[6]{i}, ids[6]{splits[i].id};
+      unsigned n = 1;
+      double gap = -cost(i);
+      for (size_t j = 0; j < count && n < 6; ++j) {
+        if (!work.take(n)) return false;
+        const auto k = order[(offset + j) % count].key;
+        size_t t{};
+        while (t < n && ids[t] != splits[k].id) ++t;
+        if (t != n) continue;
+        keys[n] = k;
+        ids[n] = splits[k].id;
+        bid b{};
+        if (!witness(keys, n + 1, b)) return false;
+        if (!b.width) continue;
+        ++n;
+        gap += 1 - cost(k);
+        if (n < 4 || gap <= eps) continue;
+        if (!work.take(n)) return false;
+        b.deficit = sparse_score(gap, ids, n);
+        if (b.deficit <= eps) continue;
+        if (!offer(b, ids, n - 1, keys)) return false;
+      }
+    }
     return true;
   }
 
@@ -650,9 +866,9 @@ struct separator {
       }
       previous = nullptr;
     }
-    size_t quota[10]{};
+    size_t quota[15]{};
     if (streaming && !projections) {
-      size_t available[10]{}, distinct{};
+      size_t available[15]{}, distinct{};
       if (!work.take(order.size())) return false;
       for (auto i : order) {
         const auto &b = best[i];
@@ -666,10 +882,19 @@ struct separator {
       // ordering within each lane. Pairs get two turns per cycle.
       constexpr unsigned schedule[]{0, 1, 3, 0, 4, 2};
       constexpr unsigned contrast[]{1, 3, 2, 4, 0, 6, 1, 8, 3, 2, 9, 4, 7, 1, 0, 5};
+      // Disjoint quotas for strict, tight and mildly slack projections.
+      // A dense set of positive pair deficits must not suppress all
+      // weighted triples or the guard sweep's near-tight alternatives.
+      constexpr unsigned short_rows[]{0, 1, 3, 0, 4, 5, 6, 8, 1, 0, 9, 10, 11, 13, 14, 5};
+      constexpr unsigned long_rows[]{2, 2, 7, 12};
+      constexpr unsigned star_rows[]{1, 2, 5, 6, 3, 1, 2, 5, 4};
       size_t placed{};
       for (size_t j = 0; placed < cap && placed < distinct; ++j) {
         if (!work.take()) return false;
-        const auto k = prior ? contrast[j % 16] : schedule[j % 6];
+        const auto k = stars() ? star_rows[j % 9] :
+                       menu == bridge_menu::contrasts ? short_rows[j % 16] :
+                       menu == bridge_menu::extensions ? long_rows[j % 4] :
+                       prior ? contrast[j % 16] : schedule[j % 6];
         if (quota[k] < available[k]) {
           ++quota[k];
           ++placed;
@@ -698,8 +923,12 @@ struct separator {
       else if (b.width == 3) {
         ++report.triples;
         if (b.doubled) ++report.weighted;
-      } else
+      } else if (b.width == 4)
         ++report.four;
+      else if (b.width == 5)
+        ++report.five;
+      else
+        ++report.six;
     }
     return true;
   }
@@ -725,6 +954,17 @@ struct separator {
     const auto reserve = best.size() < remaining / 3 / 192 ? best.size() * 192 : remaining / 3;
     const auto end = work.limit - reserve;
     const auto room = end - work.used;
+    if (stars()) {
+      if (!slice(room / 8, [&]() noexcept { return core_stars(); })) return false;
+      if (!slice(end - work.used, [&]() noexcept {
+        for (size_t rank = 0; rank < splits.size(); ++rank) {
+          const auto i = rotate(rank, splits.size());
+          if (!adjacent(i) || !extend_star(i) || !triples(i)) return false;
+        }
+        return true;
+      })) return false;
+      return emit() && work.take(0);
+    }
     // Include the pair lookup table in the share before dividing search.
     const auto pairs_budget = room > 65536 ? 65536 + (room - 65536) / 3 : room / 3;
     if (live) {
@@ -734,10 +974,12 @@ struct separator {
         degree[i] = neighbors.size();
         report.edges += degree[i];
       }
-    } else if (!slice(pairs_budget, [&]() noexcept { return pairs(); })) return false;
+    } else if (menu != bridge_menu::extensions &&
+               !slice(pairs_budget, [&]() noexcept { return pairs(); })) return false;
     if (live && work.used >= end) { report.truncated = true; return true; }
     const auto left = end - work.used;
-    if (!projections && !slice(left / 8, [&]() noexcept {
+    if (!projections && menu != bridge_menu::contrasts &&
+        !slice(menu == bridge_menu::extensions ? left : left / 8, [&]() noexcept {
           for (size_t rank = 0; rank < splits.size(); ++rank) {
             if (!work.take()) return false;
             const auto i = rotate(rank, splits.size());
@@ -747,7 +989,7 @@ struct separator {
           return true;
         }))
       return false;
-    if (!slice(end - work.used, [&]() noexcept {
+    if (menu != bridge_menu::extensions && !slice(end - work.used, [&]() noexcept {
           for (size_t rank = 0; rank < splits.size(); ++rank) {
             const auto i = rotate(rank, splits.size());
             if (!adjacent(i) || !triples(i)) return false;
@@ -774,7 +1016,7 @@ struct separator {
 bool discover_bridge(topology_bound_input input, const double *prices, size_t columns, uint64_t cap,
                      uint64_t pass, memory_budget &memory, topology_bound_meter &work, wide_recipe &out,
                      bridge_report &report, error &err, bool streaming, const hybrid_bank* prior,
-                     bool projections, const buffer<double>* live) noexcept {
+                     bool projections, const buffer<double>* live, bridge_menu menu) noexcept {
   out.primitives.clear();
   out.labels.clear();
   out.selection.clear();
@@ -782,10 +1024,12 @@ bool discover_bridge(topology_bound_input input, const double *prices, size_t co
   out.cuts.clear();
   report = {};
   if (!input.columns || !input.sites || input.leaves == UINT64_MAX || !prices || columns < input.sites ||
-      (projections && !prior) || (live && (!projections || live->size() < input.sites)))
+      (projections && !prior) || (live && (!projections || live->size() < input.sites)) ||
+      (menu != bridge_menu::standard && (!prior || projections)))
     return fail(err, errc::malformed, columns, "invalid bridge separation request");
   if (input.leaves < 4 || !cap) return true;
-  separator s{input, prices, cap, pass, memory, work, out, report, err, streaming || prior, prior, projections, live};
+  separator s{input, prices, cap, pass, memory, work, out, report, err,
+              streaming || prior, prior, projections, live, menu};
   if (s.run()) return true;
   report = {};
   out.primitives.clear();

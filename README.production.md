@@ -95,15 +95,17 @@ The solver uses checked site guidance when available. With at least
 256 nodes can use a longer SPR search, two waves of alternative
 founders and a bounded retry of skipped reconnections. On a tree above
 12,000 named leaves with at least 300 optimization seconds, the automatic
-profile can use sequential repair followed by one family comparison.
+profile can repair two descendants independently, exchange their
+distinct clades and run another repair menu on the result.
 Specifying a TBR budget, supplying donors or requesting `--refine`
 keeps the standard optimizer. Panels above 4,096 named leaves retain
 the projected proof path.
 
-On a large founder the controller can extend the SPR window once
-the remaining time can cover at least 420 seconds of direct repair
-and family comparison. The actual lease is limited by the time left
-after input and by the overall optimization deadline.
+On a large founder with at least 1,080 seconds left, the controller
+reserves at least 360 seconds for proof and verification and can give
+up to seven eighths of the remaining time to optimization. The SPR,
+independent repairs and exchange share that deadline. Look for
+`split_founder` in `RUN.json` and `split` in `optimization/RESULT.json`.
 
 Given sufficient time and work on smaller panels, up to sixteen calls
 share the proof and replay budgets. A wide interval favors deeper
@@ -128,21 +130,34 @@ optimized witness. Both trials share the solve budget. Inspect
 and `screen_ns` in `RUN.json`. The chosen search starts afresh on
 the witness. A challenger with a gap between roughly 5% and 10%
 can reprice the validated rows once without the old active set.
+With at least 200 billion producer units remaining it can grow
+two rounds from those prices, run a separate portfolio, then
+reopen the bank for a one-round capacity exchange.
 After a wide interval stalls, the controller can switch to ordinary
 portfolio pricing and then use four-sweep refits while the fractional
 packing or verified lower bound advances.
 
+With enough work for a second branch, the controller can return to
+the stalled parent and try a different projection search. It merges
+compatible inequalities from the two checkpoints, reconstructs cut
+dependencies, removes duplicates and prices the union. Unpaid rows
+can become useful in the merge. The stronger checked endpoint survives
+even when the second arm or merge runs out of work.
+
 The `winner` index identifies the selected campaign proof.
 `checkpoint` identifies the last bank accepted for continuation.
 If the two differ, find the latter in `step-N/`. When they agree,
-use `certificate/`. Each stage records its `parent`, whether the bank
-was `restored` or `saved`, and whether a load hit its work limit
+use `certificate/`. Each stage records its `parent`, any second parent
+in `donor`, whether the bank was `restored` or `saved`,
+and whether a load hit its work limit
 (`restore_limited`). A repeated checkpoint can end a search without
 replacing a useful earlier bank. `repeated_from` identifies a matching
 earlier stage when available. Missing indices are JSON null. A match
 to the input bank can set `repeated` with no earlier stage.
 The controller uses the stored digest only for detecting repeats.
 Reusing a checkpoint still requires reconstructing its contents.
+A merge records both `prior_proof_sha256` and `donor_proof_sha256`
+in its own `RESULT.json`. The output proof stands on its own.
 
 To extend a certificate produced on a literal tree, use a fresh output.
 The original observations and fixed reference must match.
@@ -164,6 +179,13 @@ and any `evidence/` together.
 
 ### Optional search controls
 
+- `optimize --founders --founder-arm split` starts two repair
+  paths from one input. For a saved tree use `--refine` instead
+  of `--founders`, with optional `--literal-start`. Both paths
+  share the `--founder-work` allowance. The alternate path uses a
+  complementary scout when available and reverses the order of
+  repairs. A tie can still have different child partitions.
+  Inspect `split` for the two paths and the outcome of each exchange.
 - `optimize --founder-arm horizon` uses independent SPR founders.
   For prepared literal trees use `--refine --donor OTHER.pb` and
   optionally `--literal-start` to preserve checked internal assignments.
@@ -178,6 +200,15 @@ and any `evidence/` together.
   Add `--release` to try freeing saturated capacity. In `refit`,
   use `--rescan` with `first` or `direct` to check omitted rows
   for violations after the smaller fit.
+- `certify --dual-shapes` implies `--portfolios` and excludes
+  `--depth-sweeps`. It searches state contrasts for pairs and
+  weighted triples, with a second menu for four-site extensions.
+  `refit --resume CERT --dual-shapes --rounds 2 --fast --incremental
+  --out NEW` prices the union on the full bank and runs two rounds
+  of modular cut discovery. Use `--star-shapes` in place of
+  `--dual-shapes` in a refit to search for shared and private
+  changes on panels of up to six sites. These shape modes require
+  one input and exclude `--sweeps` and `--projections` in a refit.
 - With `refit --rotate 1 --selective --directional`, add `--portable`
   to explore four larger support chains across blocks and test donor
   recovery on all four debit vetoes. With `--projections --mixed
@@ -199,6 +230,17 @@ and any `evidence/` together.
   remains intact. Inspect `discovery.widths.bundle_peak`,
   `bundle_overfull` and `bundle_work`. This option excludes
   `--operand-reserve` and `--paid-projections`.
+- Add `--edited-partners` to `--operands --stagger-widths
+  --bundle-slots N` to vary the members of interacting pairs.
+  With `--operands --pilot-rounds N` on a resumed certificate,
+  `--refresh-challengers` samples checked integer assignments
+  around the growth batch. Inspect `discovery.widths` for the
+  work spent, the peak root packing and surviving assignments.
+  Complete survivors can also trigger guard pricing. Elimination
+  of the sampled assignments alone earns no bound. During operand
+  restoration, cut storage grows geometrically when memory permits.
+  The frontier controller can reserve up to three quarters of a
+  grant for a large restore or a single retry.
 - `certify --resume CERT --compare-admission --out NEW` compares four
   compact repair policies with a cumulative trial cap and rechecked
   prefixes. For a single `--fixed-bank` run, `--admission` accepts

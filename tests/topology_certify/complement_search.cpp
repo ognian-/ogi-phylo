@@ -238,6 +238,24 @@ void reserve() {
   }
 }
 
+void partners() {
+  fixture f;
+  auto& r = f.rows;
+  CHECK(f.search());
+  for (auto& x : f.fit.dual) x = 0.25;
+  CHECK(r.selection.push({4, {1, 2}}, f.err));
+  buffer<uint64_t> retained{f.memory, true};
+  width_report w{};
+  w.staggered = w.edited_partners = true;
+  w.bundle_slots = 3;
+  CHECK(separate_complements(f.input, f.weights, f.fit, f.points, r, 0, 32, f.report, f.memory, f.work,
+                             f.err, true, &w, &retained));
+  CHECK(w.partner_seeds == 1 && w.partner_checks && w.partner_kept && w.partner_checks >= w.partner_kept);
+  CHECK(w.bundle_paid == 2 && w.bundle_kept == 3 && retained.size() == 3);
+  hybrid_bank bank{f.memory};
+  CHECK(f.rebuild(bank, 0, r.primitives.size()));
+}
+
 void bundles() {
   // The imported operand names site 4. Reject a shorter input before
   // reading its price or modifying the retained slate.
@@ -417,6 +435,7 @@ int main() {
   limits();
   interactions();
   reserve();
+  partners();
   bundles();
   residual_center();
   for (unsigned mask = 0; mask < 4; ++mask)

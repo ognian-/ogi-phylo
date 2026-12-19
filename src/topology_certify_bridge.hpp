@@ -9,7 +9,15 @@ struct bridge_report {
   bool truncated{};
   uint64_t contrasts{}, near{};
   uint64_t edges{}, rare{}, anchors{}, wedges{}, facets{}, alternate{}, consensus{}, finalists{};
+  uint64_t candidates{}, five{}, six{};
 };
+
+// The contrast and guard menus compare against a checked prior and
+// retain some near misses. The star menu seeks strict violations on
+// sparse triples and panels with a common alternate tip and one
+// private alternate tip per member, up to six sites. Larger panels
+// require fractional prices on every member, triples on at least one.
+enum class bridge_menu : uint8_t { standard, contrasts, extensions, stars };
 
 // Separate against one price vector in original site order. All recipes
 // carry actual named tip ranks. Only exact materialization by build_hybrid_rows
@@ -25,6 +33,7 @@ struct bridge_report {
 bool discover_bridge(topology_bound_input, const double *prices, size_t columns, uint64_t cap, uint64_t pass,
                      memory_budget &, topology_bound_meter &, wide_recipe &, bridge_report &,
                      error &, bool streaming = false, const hybrid_bank* prior = nullptr,
-                     bool projections = false, const buffer<double>* live = nullptr) noexcept;
+                     bool projections = false, const buffer<double>* live = nullptr,
+                     bridge_menu menu = bridge_menu::standard) noexcept;
 
 } // namespace matsen::larch3::topology_receipt_detail

@@ -23,6 +23,14 @@ struct width_report {
   uint64_t bundle_slots{}, bundle_rounds{}, bundle_overfull{}, bundle_work{};
   uint64_t bundle_paid{}, bundle_paid_peak{}, bundle_kept{}, bundle_peak{}, bundle_reused{};
   uint64_t bundle_pairs{}, bundle_triples{}, bundle_singles{};
+  // Partner seeds count parent pairs. Checks and kept count interactions
+  // between two new operands. Refresh counts are local to this invocation.
+  bool edited_partners{}, refresh_challengers{};
+  uint64_t partner_seeds{}, partner_checks{}, partner_kept{}, partner_prefixes{};
+  uint64_t partner_charts{}, partner_raises{};
+  uint64_t refresh_calls{}, refresh_limits{}, refresh_work{}, refresh_before{}, refresh_after{};
+  uint64_t refresh_repairs{}, refresh_triples{};
+  uint64_t opening_n{}, opening_d{}, peak_n{}, peak_d{};
   operand_history history{};
 };
 

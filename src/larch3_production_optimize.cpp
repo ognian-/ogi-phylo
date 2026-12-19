@@ -40,12 +40,14 @@ constexpr char usage[]{
     "  --leader-seconds N  requested leader lease inside SPR including checks (>=4)\n"
     "  --leader-pulses N   neutral pulses before the last descent (1..1000)\n"
     "  --scout-waves N     follow-up waves, 0..8 (zero skips scouts)\n"
-    "  --founder-arm single|diverse|all|live|protected|horizon  controlled repairs, with\n"
+    "  --founder-arm single|diverse|all|live|protected|horizon|split  controlled repairs, with\n"
     "                    --refine for a fixed start or --founders for fresh SPR\n"
     "  --founder-work N  repair, selection, exchange and audit cap (30000000000)\n"
     "  --founder-rounds N  controlled repair rounds (1 to 6, default 6)\n"
     "  --ablation-work N  extra first-exchange omission work for live or protected\n"
-    "  --literal-start   keep a checked tie in input order (single or horizon --refine)\n"
+    "  --literal-start   keep input order on a checked tie (single, split or horizon --refine)\n"
+    "  split runs two independent repair orders and exchanges distinct descendants\n"
+    "  under one work limit, with up to N rounds per side and one per exchange\n"
     "  --family-work N   extra screening and paired repairs for horizon (12000000000)\n"
     "  --founder-horizon N  compare the first N producers, 1..4 (default 3)\n"
     "  --replace-rule N  force one shared partition alternative (1-based), horizon\n"
@@ -106,6 +108,7 @@ bool parse(int argc, char** argv, production_optimize_options& opts) noexcept {
       else if (string_view{argv[i]}=="live") opts.arm=founder_arm::live;
       else if (string_view{argv[i]}=="protected") opts.arm=founder_arm::guarded;
       else if (string_view{argv[i]}=="horizon") opts.arm=founder_arm::horizon;
+      else if (string_view{argv[i]}=="split") opts.arm=founder_arm::split;
       else return false;
     }
     else if (key == "--source" && !p.source) p.source = argv[i];
@@ -259,6 +262,18 @@ struct omission {
   char file[128]{};
 };
 
+struct split_search {
+  struct path {
+    uint64_t allowance{}, window{}, continuation_work{}, continuation_ns{}, work{}, elapsed{};
+    unsigned start{}, first{}, end{}, calls{};
+    bool complete{}, flat{};
+  } direct{}, alternate{}, joined{}, reversed{};
+  unsigned exchange{}, reverse_exchange{};
+  uint64_t screen{};
+  bool screened{}, different{};
+  const char* stop{"initial_limit"};
+};
+
 struct optimizer {
   production_optimize_options opts;
   error err{};
@@ -283,6 +298,7 @@ struct optimizer {
   unsigned frozen_exchange{}, attempts{};
   direct_checkpoint checkpoints[founders_rounds]{};
   comparison panel{};
+  split_search branches{};
   unsigned checkpoint_count{};
   uint64_t withheld{}, peak_direct{}, peak_direct_ns{};
   uint64_t omitted_work{};
@@ -295,6 +311,7 @@ struct optimizer {
            !opts.base.donor_count && opts.base.seconds>=300;
   }
   bool horizon() const noexcept { return opts.arm==founder_arm::horizon; }
+  bool split() const noexcept { return opts.arm==founder_arm::split; }
   bool guarded() const noexcept { return opts.arm==founder_arm::guarded; }
   bool live() const noexcept { return opts.arm==founder_arm::live || guarded(); }
   static uint64_t cpu_ns() noexcept { return uint64_t(ogi::now(ogi::clock_id::process_cpu).to_ns()); }
@@ -320,8 +337,8 @@ struct optimizer {
          (opts.leader_seconds && (opts.leader_seconds<4 || opts.leader_seconds>=p.seconds ||
           (!opts.automatic_spr && opts.leader_seconds>p.spr_seconds)))))
       return fail(err, errc::invalid_graph, 0, "invalid leader or scout schedule");
-    if (opts.literal_start && (!opts.refine || (opts.arm!=founder_arm::single && !horizon())))
-      return fail(err, errc::invalid_graph, 0, "literal start requires single or horizon --refine");
+    if (opts.literal_start && (!opts.refine || (opts.arm!=founder_arm::single && !horizon() && !split())))
+      return fail(err, errc::invalid_graph, 0, "literal start requires single, split or horizon --refine");
     if (horizon() && ((!p.donor_count && opts.refine) || !opts.family_work ||
         opts.family_work>=UINT64_MAX-opts.founder_work || !opts.founder_horizon ||
         opts.founder_horizon>menu_size || p.donor_count>plateau_options::donor_capacity))
@@ -585,7 +602,7 @@ struct optimizer {
     plateau::exchange_limits limits{.memory_bytes=bytes, .deadline_ns=finish_search,
                                     .cancellation=cancel};
     if (replace) limits.replace_rule=opts.replace_rule;
-    if (replace || assign || opts.arm==founder_arm::all) limits.work_limit=remaining_work();
+    if (replace || assign || opts.arm==founder_arm::all || split()) limits.work_limit=remaining_work();
     else if (opts.arm==founder_arm::diverse || live()) {
       plateau::clade_report report{};
       limits.work_limit=remaining_work();
@@ -646,7 +663,7 @@ struct optimizer {
   bool grow(family& f, unsigned parent, producer kind, bool side, ogi::stop_token cancel) noexcept {
     if (capped) return true;
     auto& origin = events[parent];
-    if (kind==producer::indexed && origin.indexed && !guarded() && !horizon()) return true;
+    if (kind==producer::indexed && origin.indexed && !guarded() && !horizon() && !split()) return true;
     if (kind==producer::indexed) origin.indexed = true;
     const auto start = clock_ns();
     const unsigned id = event_count++;
@@ -907,12 +924,8 @@ struct optimizer {
     return ok;
   }
 
-  bool nominate(ogi::stop_token cancel) noexcept {
-    static_assert(2+founders_rounds*menu_size+plateau_options::donor_capacity+1+2*menu_size<=event_limit);
+  bool select_family(ogi::stop_token cancel) noexcept {
     auto& p=panel;
-    p.direct_work=arm_work;
-    p.activated=true;
-    p.allowance=arm_work+opts.family_work;
     p.stop="intake_limit";
     p.count=1;
     p.inputs[0]={p.initial, events[p.initial].total, events[p.initial].ua};
@@ -966,7 +979,7 @@ struct optimizer {
     // trajectory. Include its endpoint in the census but never nominate
     // it for another paid restart of the same search.
     unsigned n=p.count, endpoint{};
-    if (long_search() && p.endpoint!=p.initial) {
+    if ((long_search() || split()) && p.endpoint!=p.initial) {
       if (n>=family_size) return fail(err, errc::overflow, n, "no room for direct endpoint");
       if (!join(names[n], root, events[p.endpoint].file, err)) return false;
       endpoint=n++;
@@ -1006,19 +1019,20 @@ struct optimizer {
         return fail(err, errc::overflow, i, "unrepresentable family forecast");
       item.forecast=int64_t(value);
       if (!item.distinct || !item.novel) continue;
-      if (!long_search()) {
+      if (!long_search() && !split()) {
         if (item.forecast>p.inputs[chosen].forecast) chosen=i;
         continue;
       }
       // Require some unused structural option. Do not spend a matched
       // horizon just to erase a deficit larger than direct's measured gain.
       if (item.novel==item.overlap || (scores[i]>scores[0] && scores[i]-scores[0]>direct_gain)) continue;
-      // Among the cheapest eligible trees, prefer Jaccard overlap with
-      // the new rules found by direct repair. Compare fractions exactly.
+      // Among the cheapest eligible trees the paired restart prefers
+      // agreement with direct. For exchange prefer unused alternatives.
       const auto& old=p.inputs[chosen];
       const auto a=__uint128_t(item.overlap)*(p.direct_novel+old.novel-old.overlap);
       const auto b=__uint128_t(old.overlap)*(p.direct_novel+item.novel-item.overlap);
-      if (!chosen || scores[i]<scores[chosen] || (scores[i]==scores[chosen] && a>b)) chosen=i;
+      const auto prefer=split() ? item.novel-item.overlap>old.novel-old.overlap : a>b;
+      if (!chosen || scores[i]<scores[chosen] || (scores[i]==scores[chosen] && prefer)) chosen=i;
     }
     if (opts.replace_rule) {
       // The order matters here. Keep the protected start's rules even if
@@ -1034,10 +1048,21 @@ struct optimizer {
       if (event_count==id) return limited(p.stop);
       p.nominee=id;
     } else {
-      if (!chosen) { p.stop=long_search() ? "no_complement" : "no_positive_forecast"; return true; }
+      if (!chosen) { p.stop=(long_search() || split()) ? "no_complement" : "no_positive_forecast"; return true; }
       p.nominee=p.inputs[chosen].id;
       if (p.inputs[chosen].forecast>0) p.forecast=uint64_t(p.inputs[chosen].forecast);
     }
+    return true;
+  }
+
+  bool nominate(ogi::stop_token cancel) noexcept {
+    static_assert(2+founders_rounds*menu_size+plateau_options::donor_capacity+1+2*menu_size<=event_limit);
+    auto& p=panel;
+    p.direct_work=arm_work;
+    p.activated=true;
+    p.allowance=arm_work+opts.family_work;
+    if (!select_family(cancel)) return false;
+    if (!p.nominee) return true;
     p.stop="assignment_limit";
     if (clock_ns()>=finish_search || !remaining_work()) return limited(p.stop);
     family selected{{p.nominee},1};
@@ -1059,6 +1084,148 @@ struct optimizer {
     if (!paired_path(p.literal, p.nominee, window) ||
         !paired_path(p.normalized, p.assignment, window)) return false;
     if (p.literal.complete && p.normalized.complete) p.stop="compared";
+    return true;
+  }
+
+  // The two branches own their calls. Even a byte-identical result must
+  // remain a descendant of the producer that paid for it on this path.
+  bool split_path(split_search::path& run, unsigned parent, ogi::stop_token cancel,
+                  uint64_t hold_work, uint64_t hold_ns, bool reverse=false, bool polish=false) noexcept {
+    const auto now=clock_ns(), outer=finish_search, before=arm_work;
+    run.start=run.end=parent;
+    run.first=event_count;
+    if (now>=outer || hold_ns>=outer-now || hold_work>=remaining_work())
+      return limited("split_limit");
+    const auto end=outer-hold_ns;
+    ogi::deadline_stop timer{};
+    if (timer.start({int64_t(end/second), int32_t(end%second)}))
+      return fail(err, errc::resource_limit, 0, "could not start split deadline");
+    run.allowance=remaining_work();
+    run.window=outer-now;
+    run.continuation_work=run.allowance-hold_work;
+    run.continuation_ns=end-now;
+    const auto earlier=round;
+    const auto descend=[&]() noexcept {
+      for (unsigned step=1; step<=(polish ? 1 : opts.founder_rounds); ++step) {
+        // A slow first publication should not forfeit the fourth call
+        // while time and work are still available. Impose the share only
+        // for additional rounds. The outer deadline and meter always bind.
+        if (step==2) {
+          if (remaining_work()<=hold_work || clock_ns()>=end) return limited("split_reserve");
+          finish_search=end;
+          withheld=hold_work;
+        }
+        round=step;
+        const auto initial=run.end;
+        for (unsigned i=0; i<menu_size; ++i) {
+          if (clock_ns()>=finish_search || !remaining_work()) return limited("split_limit");
+          family next{{run.end},1};
+          const auto kind=menu[reverse ? menu_size-1-i : i];
+          if (!grow(next, run.end, kind, reverse, step==1 ? cancel : timer.token())) return false;
+          if (capped) return true;
+          const auto& job=events[event_count-1];
+          if (job.verified) run.end=event_count-1;
+          else if (string_view{job.stop}!="completed_declared_menu")
+            return limited("split_incomplete");
+          ++run.calls;
+        }
+        if (initial==run.end) { run.flat=true; break; }
+      }
+      run.complete=true;
+      return run.flat || limited("founder_limit");
+    };
+    const bool success=descend();
+    if (round<earlier) round=earlier;
+    run.work=arm_work-before;
+    run.elapsed=clock_ns()-now;
+    withheld=0;
+    finish_search=outer;
+    capped=false;
+    return success;
+  }
+
+  bool split_founders(unsigned initial, ogi::stop_token cancel) noexcept {
+    // Incumbent and assignment, two full descents, scouts and leader,
+    // one exchange and its four-call continuation.
+    static_assert(2+2*founders_rounds*menu_size+plateau::spr_donor_capacity+1+1+menu_size<=event_limit);
+    auto& b=branches;
+    const auto left=[&]() noexcept {
+      const auto now=clock_ns();
+      return now<finish_search ? finish_search-now : uint64_t{};
+    };
+    // Reserve three fifths against further direct rounds and a third of
+    // the remaining balance against further rounds of the alternate.
+    b.stop="direct_limit";
+    if (!split_path(b.direct, initial, cancel, remaining_work()/5*3, left()/5*3)) return false;
+    if (b.direct.calls<menu_size) return limited(b.stop);
+    panel.initial=initial;
+    panel.direct=panel.endpoint=b.direct.end;
+    if (handoff.donors || handoff.leader_saved) {
+      b.stop="scout_limit";
+      if (!remaining_work() || !left()) return limited(b.stop);
+      if (!select_family(cancel)) return false;
+      if (!panel.screened) return limited(b.stop);
+    }
+    // A cold scout may supply an independent starting topology. Otherwise
+    // reverse the order on the original parent, never on a direct child.
+    b.stop="alternate_limit";
+    if (!split_path(b.alternate, panel.nominee ? panel.nominee : initial, cancel,
+                    remaining_work()/3, left()/3, true)) return false;
+    if (b.alternate.calls<menu_size) return limited(b.stop);
+    b.stop="screen_limit";
+    if (!remaining_work() || !left()) return limited(b.stop);
+    const auto direct=b.direct.end, alternate=b.alternate.end;
+    path first{}, second_path{};
+    if (!join(first,root,events[direct].file,err) || !join(second_path,root,events[alternate].file,err))
+      return false;
+    const char* paths[]{first,second_path};
+    const uint64_t prices[]{events[direct].total,events[alternate].total};
+    const plateau::exchange_limits limits{.memory_bytes=bytes,.work_limit=remaining_work(),
+                                         .deadline_ns=finish_search,.cancellation=cancel};
+    plateau::clade_report report{};
+    const auto start=clock_ns();
+    b.screened=plateau::measure_clades(paths,2,prices,0,1,0,limits,report,err,true,true);
+    b.screen=report.work;
+    auto& last=events[event_count-1];
+    last.elapsed+=clock_ns()-start;
+    last.selection_work+=b.screen;
+    if (!charge(b.screen)) return false;
+    if (!b.screened) {
+      if (err.code==errc::unsupported) err={};
+      return limited(b.stop);
+    }
+    b.different=bool(report.different[0]&2);
+    if (!b.different) { b.stop="same_partitions"; return true; }
+    b.stop="exchange_limit";
+    if (!remaining_work() || !left()) return limited(b.stop);
+    family inputs{{direct},1};
+    if (!include(inputs, alternate)) return false;
+    const auto id=event_count;
+    unsigned winner{};
+    if (!join_family(inputs, winner, cancel)) return false;
+    if (event_count==id) return limited(b.stop);
+    b.exchange=id;
+    events[id].direct=direct;
+    if (!events[id].verified) return limited(b.stop);
+    b.stop="joined_limit";
+    if (!split_path(b.joined,id,cancel,0,0,false,true)) return false;
+    if (!b.joined.complete) return true;
+    b.stop=b.direct.complete && b.alternate.complete ? "joined" : "partial_join";
+    // Ordering tied parents can change the literal chosen at the same
+    // exchange price. If a productive join stalls immediately, try the
+    // other order with its own full menu, subject to all three caps.
+    if (prices[0]!=prices[1] || !b.joined.flat || events[id].total>=prices[0] ||
+        event_count+1+menu_size>event_limit || remaining_work()<events[id].work+b.joined.work ||
+        left()<events[id].elapsed+b.joined.elapsed) return true;
+    family swapped{{alternate,direct},2};
+    const auto retry=event_count;
+    if (!join_family(swapped,winner,cancel)) return false;
+    if (event_count==retry) return true;
+    b.reverse_exchange=retry;
+    events[retry].direct=direct;
+    if (!events[retry].verified) { b.stop="reverse_exchange_limit"; return true; }
+    if (!split_path(b.reversed,retry,cancel,0,0,false,true)) return false;
+    if (!b.reversed.complete) b.stop="reverse_limit";
     return true;
   }
 
@@ -1092,6 +1259,7 @@ struct optimizer {
         seeds.ids[0]=assigned;
       }
     }
+    if (split()) return split_founders(seeds.ids[0], cancel);
     if (opts.arm==founder_arm::single || horizon()) {
       // Sequential control. Every checked improvement becomes the next
       // parent immediately. A complete flat cycle ends the trajectory.
@@ -1211,7 +1379,8 @@ struct optimizer {
     const plateau::exchange_limits limits{.memory_bytes=bytes, .work_limit=opts.founder_work/5,
                                          .deadline_ns=finish_search, .cancellation=timer.token()};
     plateau::clade_report report{};
-    audited=plateau::measure_clades(inputs, n, scores, 0, winner, 0, limits, report, err, live() || horizon(), guarded());
+    audited=plateau::measure_clades(inputs, n, scores, 0, winner, 0, limits, report, err,
+                                    live() || horizon() || split(), guarded());
     audit_work=report.work;
     if (!audited) {
       if (err.code==errc::unsupported) err={};
@@ -1503,7 +1672,7 @@ struct optimizer {
       j.key("trajectory").object()
         .field("arm", opts.arm==founder_arm::single ? "single" :
                       opts.arm==founder_arm::diverse ? "diverse" : guarded() ? "protected" :
-                      live() ? "live" : horizon() ? "horizon" : "all")
+                      live() ? "live" : horizon() ? "horizon" : split() ? "split" : "all")
         .field("work_limit", opts.founder_work+(horizon() ? opts.family_work : 0))
         .field("work", arm_work).field("audit_work", audit_work)
         .field("process_cpu_ns", cpu_ns()-cpu_start).field("drift_eligible", !opts.refine)
@@ -1511,8 +1680,29 @@ struct optimizer {
       if (opts.literal_start) j.field("literal_start", true);
       if (audited) j.field("novel_clades", novel).field("productive_clades", productive)
                     .field("retained_clades", retained);
-      if ((live() || horizon()) && audited) j.field("novel_partitions", novel_partitions)
+      if ((live() || horizon() || split()) && audited) j.field("novel_partitions", novel_partitions)
           .field("productive_partitions", productive_partitions).field("retained_partitions", retained_partitions);
+      j.end();
+    }
+    if (split()) {
+      const auto& b=branches;
+      j.key("split").object().field("stop",b.stop).field("nominee",panel.nominee)
+        .field("scout_screen_work",panel.screen).field("screen_work",b.screen)
+        .field("screened",b.screened).field("partitions_differ",b.different)
+        .field("exchange",b.exchange).field("reverse_exchange",b.reverse_exchange);
+      const auto trace=[&](const char* name, const split_search::path& run) {
+        j.key(name).object().field("complete",run.complete).field("flat",run.flat)
+          .field("calls",run.calls).field("work_limit",run.allowance).field("work",run.work)
+          .field("continuation_work_limit",run.continuation_work).field("continuation_window_ns",run.continuation_ns)
+          .field("window_ns",run.window).field("wall_ns",run.elapsed);
+        if (run.first) j.field("start",run.start).field("first",run.first)
+          .field("end",run.end).field("total",events[run.end].total).field("actual_UA",events[run.end].ua);
+        j.end();
+      };
+      trace("direct",b.direct);
+      trace("alternate",b.alternate);
+      trace("joined",b.joined);
+      trace("reversed",b.reversed);
       j.end();
     }
     if (horizon()) {
@@ -1605,7 +1795,7 @@ struct optimizer {
             .field("marginal_clades", e.marginal).field("work_at", cumulative).field("best_at", cheapest);
           if (audited && e.verified) j.field("introduced_clades", e.introduced)
                                      .field("surviving_clades", e.survived);
-          if (live() || horizon()) {
+          if (live() || horizon() || split()) {
             j.field("marginal_partitions", e.marginal_partitions)
               .field("alternative_partitions", e.alternatives);
             if (e.round && string_view{e.kind}=="exchange") j.field("direct", e.direct);

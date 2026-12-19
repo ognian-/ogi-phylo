@@ -63,7 +63,7 @@ struct certificate_result {
   certificate_improvement_report discovery{};
   certificate_portfolio_report portfolio{};
   char observations_sha256[65]{}, reference_sha256[65]{};
-  char prior_proof_sha256[65]{};
+  char prior_proof_sha256[65]{}, donor_proof_sha256[65]{};
 };
 
 // Optional gzip decoding of a graph file whose original bytes are already

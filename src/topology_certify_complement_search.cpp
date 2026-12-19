@@ -69,6 +69,9 @@ struct search {
     double rank;
   };
   buffer<choice> reserve{memory, true};
+  // Consecutive IDs name both sides of one retained cycle. The scratch
+  // view never owns weights or changes the paid closure.
+  buffer<uint64_t> partners{memory, true};
 
   bool charge_reserve(uint64_t n) noexcept {
     const auto before = work.used;
@@ -436,6 +439,48 @@ struct search {
     w.bundle_pairs += pairs;
     w.bundle_triples += triples;
     w.bundle_singles += singles;
+    if (w.edited_partners) {
+      // Pick pairs from exactly the same retained set as ordinary bundles.
+      // Give near-tight pairs a turn even when both endpoint prices are
+      // individually slack. Rotate ties and prohibit repeated parents.
+      struct seed {
+        size_t left{}, right{};
+        double slack{};
+        uint64_t tie{};
+      };
+      buffer<seed> seeds{memory, true};
+      const auto limit_pairs = cap / 16;
+      if (!work.take(rows.primitives.size() + 3 * limit_pairs) ||
+          !seeds.reserve(limit_pairs, err) || !partners.reserve(2 * limit_pairs, err)) return false;
+      for (const auto& p : rows.primitives) {
+        if (p.kind != hybrid_kind::cycle) continue;
+        const auto ab = rows.labels[p.first];
+        if (!owners[ab.block] || !owners[ab.tip]) continue;
+        const auto& a = group[owners[ab.block] - 1];
+        const auto& b = group[owners[ab.tip] - 1];
+        if (!a.selected || !b.selected || a.id == b.id) continue;
+        const auto slack = a.slack + b.slack - double(p.index);
+        if (slack > 1.0 + epsilon) continue;
+        const seed candidate{a.id, b.id, slack, mix(a.id ^ mix(b.id ^ mix(pass)))};
+        if (!work.take(3 * seeds.size() + 1)) return false;
+        size_t at{};
+        bool duplicate{};
+        for (const auto& s : seeds) {
+          if (s.left == a.id || s.right == a.id || s.left == b.id || s.right == b.id)
+            duplicate = true;
+          if (s.slack < slack || (s.slack == slack && s.tie < candidate.tie)) ++at;
+        }
+        if (duplicate || at == limit_pairs) continue;
+        if (seeds.size() < limit_pairs && !seeds.push({}, err)) return false;
+        for (size_t j = seeds.size() - 1; j > at; --j) seeds[j] = seeds[j - 1];
+        seeds[at] = candidate;
+      }
+      for (const auto& s : seeds) {
+        if (!partners.push(s.left, err) || !partners.push(s.right, err)) return false;
+        allow[s.left] = allow[s.right] = 2;
+      }
+      w.partner_seeds += seeds.size();
+    }
     return true;
   }
 
@@ -467,14 +512,30 @@ struct search {
   bool mutate(size_t cap) noexcept {
     const auto count = panel.size() < cap / 8 ? panel.size() : cap / 8;
     if (!count) return true;
+    if (partners.size() > count)
+      return fail(err, errc::malformed, partners.size(), "inconsistent partner panel");
     wide_recipe parents{memory}, batch{memory};
     if (!work.take(count * (1 + topology_block_sites_max)) ||
         !parents.primitives.reserve(count, err) ||
         !parents.labels.reserve(count * topology_block_sites_max, err)) return false;
+    size_t cursor{};
     for (size_t i = 0; i < count; ++i) {
+      uint64_t id{};
+      if (i < partners.size()) id = partners[i];
+      else {
+        bool used{};
+        do {
+          if (cursor >= panel.size())
+            return fail(err, errc::malformed, i, "missing mutation parent");
+          id = panel[cursor++].id;
+          used = false;
+          if (!partners.empty() && !work.take(partners.size())) return false;
+          for (auto partner : partners) used |= id == partner;
+        } while (used);
+      }
       uint64_t sites[topology_block_sites_max]{}, debit{};
       size_t width{};
-      if (!read(panel[i].id, sites, width, debit) ||
+      if (!read(id, sites, width, debit) ||
           !parents.primitives.push({hybrid_kind::diversity, debit, parents.labels.size(), width}, err))
         return false;
       for (size_t j = 0; j < width; ++j)
@@ -485,7 +546,7 @@ struct search {
     local.limit = local.used + (local.limit - local.used) / 3;
     const auto* target = live ? points.coordinates.data() + challengers[0] : nullptr;
     const bool ok = mutate_operands(input, opt.dual.data(), target, parents, pass, cap, memory,
-                                    local, batch, report.mutations, err, widths);
+                                    local, batch, report.mutations, err, widths, partners.size() / 2);
     if (widths) {
       ++widths->calls;
       widths->work += local.used - work.used;
@@ -780,7 +841,11 @@ struct search {
     for (size_t h = 0; h < live; ++h)
       if (bonus > a.residual[h] + b.residual[h] + (three ? c.residual[h] : 0))
         item.mask |= 1U << h;
-    if (!item.mask && gain <= epsilon)
+    // Keep a narrow fringe of doubly edited pairs whose combined cost
+    // is close to paying. Their priority remains below every violation.
+    const bool fringe = !partners.empty() && !three &&
+                        a.id >= ordinary && b.id >= ordinary && gain >= -0.25;
+    if (!item.mask && gain <= epsilon && !fringe)
       return true;
     const auto order = [](uint64_t& x, uint64_t& y) noexcept {
       if (y < x) {
@@ -821,12 +886,23 @@ struct search {
       const auto quota = (limit + 2) / 3;
       if (!work.take(at * 2)) return false;
       size_t hits{};
-      for (const auto& old : winners) hits += old.mask != 0;
+      const auto targeted = [](const proposal& p) noexcept { return p.mask && p.c != UINT64_MAX; };
+      size_t triples{};
+      for (const auto& old : winners) {
+        hits += old.mask != 0;
+        triples += targeted(old);
+      }
       size_t victim = at - 1;
-      const bool fill = item.mask && hits < quota;
-      if (fill || (!item.mask && hits <= quota)) {
-        while (victim && winners[victim].mask) --victim;
-        if (winners[victim].mask) return true;
+      const auto protected_triples = widths && widths->refresh_challengers ? (quota + 1) / 2 : 0;
+      const bool fill = (item.mask && hits < quota) || (targeted(item) && triples < protected_triples);
+      const auto protect = [&](const proposal& p) noexcept {
+        if (p.mask && (hits < quota || (!item.mask && hits == quota))) return true;
+        return targeted(p) && (triples < protected_triples ||
+                               (triples == protected_triples && !targeted(item)));
+      };
+      while (protect(winners[victim])) {
+        if (!victim) return true;
+        --victim;
       }
       if (!fill && item.merit <= winners[victim].merit) return true;
       for (size_t r = victim + 1; r < at; ++r) winners[r - 1] = winners[r];
@@ -911,8 +987,21 @@ struct search {
     const auto left = work.limit - work.used;
     const auto pair_end = work.used + left / 2;
     const auto triple_end = work.limit - left / 8;
+    // Test the new endpoints against each other before the ordinary
+    // triangle can consume the whole scan lease.
+    const auto first_edit = n - edits.primitives.size();
+    const bool paired = !partners.empty();
+    if (paired) {
+      for (size_t j = first_edit; j < n && work.used < pair_end; ++j)
+        for (size_t i = first_edit; i < j && work.used < pair_end; ++i) {
+          ++widths->partner_checks;
+          auto& rank = ranks[j * n + i];
+          if (!pair(i, j, rank) || (rank && !offer(i, j, n, rank))) return false;
+        }
+    }
     for (size_t j = 1; j < n && work.used < pair_end; ++j)
       for (size_t i = 0; i < j && work.used < pair_end; ++i) {
+        if (paired && i >= first_edit) break;
         auto& rank = ranks[j * n + i];
         if (!pair(i, j, rank) || (rank && !offer(i, j, n, rank)))
           return false;
@@ -971,11 +1060,13 @@ struct search {
           !rows.primitives.push(
               {three ? hybrid_kind::triple : hybrid_kind::cycle, p.bonus, first, 1 + size_t(three)}, err))
         return false;
-      if (three)
+      if (three) {
         ++report.triples_kept;
-      else {
+        if (widths && widths->refresh_challengers && points.full && p.mask) ++widths->refresh_triples;
+      } else {
         ++report.cycles_kept;
         if (p.b >= ordinary) ++report.edited_pairs;
+        if (!partners.empty() && p.a >= ordinary) ++widths->partner_kept;
       }
       if (points.full && p.mask) ++report.integer_kept;
       excluded |= p.mask;

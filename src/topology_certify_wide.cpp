@@ -938,7 +938,8 @@ struct search {
     const auto mode = run.options.restore;
     const auto ok = load_discovery(run.prior_state, old, input, structure, weights,
                                    state, memory, meter, local,
-                                   mode == restore_policy::full ? run.next_state : nullptr) &&
+                                   mode == restore_policy::full ? run.next_state : nullptr,
+                                   false, run.options.operands) &&
                     select_restore(state, mode, run.details, memory, meter, local);
     run.state_work += meter.used;
     if (!budget.settle(work, run.details)) return false;
@@ -1104,10 +1105,14 @@ struct search {
 
   bool guards(const hybrid_repack& opt, uint64_t pass) noexcept {
     auto& run = *job.automatic;
-    if (!run.options.guards && !scheduled_guards) return true;
+    const bool full = !fractional_refit && points.full && points.viable;
+    // Complementary triples have already had first use of this panel.
+    // Price additional guards on surviving or repaired full points only.
+    // A sticky schedule would keep spending on the dual once they vanish.
+    if (!run.options.guards && !scheduled_guards && !(run.options.refresh_challengers && full))
+      return true;
     auto& audit = run.details;
     buffer<double> point{memory, true};
-    const bool full = !fractional_refit && points.full && points.viable;
     if (full && !challenger(pass, point)) return false;
     if (full) ++audit.guard_points;
     const auto& prices = full ? point : opt.dual;
@@ -1326,8 +1331,9 @@ struct search {
     if (points.full && points.viable && !challenger(pass, point)) return false;
     wide_recipe batch{memory};
     const auto first = rows.primitives.size();
+    portfolio.dual_shapes = job.automatic->options.dual_shapes;
     if (!portfolio.generate(input, structure, bank, rows, opt.dual, point, pass, job.limits,
-                            batch, report, work, err) ||
+                            batch, report, work, err, false, portfolio.dual_shapes ? &points : nullptr) ||
         !merge(batch.primitives, batch.labels, hybrid_kind::incidence, job.added) ||
         !merge(batch.primitives, batch.labels, hybrid_kind::shape, job.separated_kept)) return false;
     return portfolio.admitted(rows, first, report, work, err);
@@ -1739,6 +1745,63 @@ struct search {
     return complete;
   }
 
+  // An ordinary pilot has no final branch lease. Sample integer points
+  // on the exact bank at both ends of a pilot, at its current ceiling.
+  // Keep the existing branch prefix private. A capped search says nothing
+  // about feasibility and never invalidates an earlier checked result.
+  bool refresh(const frame& proof, const claim& old, hybrid_bank& bank, hybrid_repack& opt,
+               bool final) noexcept {
+    auto& run = *job.automatic;
+    auto& stats = run.details.widths;
+    if (!stats.refresh_challengers || run.interrupted_round || !opt.available ||
+        !job.pack_d || (old.have_upper && lower >= old.upper)) return true;
+    const auto before = work.used, remaining = work.limit - before;
+    if (remaining < 40'000'000) return true;
+    const auto started = clock_ns();
+    branch_report trial{memory};
+    if (work.deadline_ns) {
+      if (!started || started >= work.deadline_ns) return work.take(0);
+      trial.deadline_ns = started + (work.deadline_ns - started) / 5;
+    }
+    trial.work_limit = remaining / 5;
+    if (trial.work_limit > 2'000'000'000) trial.work_limit = 2'000'000'000;
+    trial.nodes_limit = 127;
+    trial.pivot_limit = 8192;
+    trial.seed = broad ? &carry : nullptr;
+    ++stats.refresh_calls;
+    branch_bank_report subset{};
+    const auto target = lower;
+    const bool ok = compact_branch_hybrid(proof, old, rows, bank, weights.rows.size(), opt, target,
+                                          input.sites <= 32 && bank.rows.size() <= 2048 ? bank.rows.size() : 128,
+                                          memory, work, trial, subset, err);
+    stats.refresh_work += work.used - before;
+    stats.refresh_limits += trial.limited || trial.timed_out;
+    run.details.experiments.add(trial.experiments);
+    if (!ok) return false;
+    if (trial.proved) {
+      run.saved = static_cast<buffer<uint8_t>&&>(trial.candidate);
+      lower = job.best_lower = run.saved_lower = trial.lower;
+      prior_branch.clear();
+      points = counter_points{memory};
+      return true;
+    }
+    // Recheck old panel members including defeated centers. An unverified
+    // partial search cannot supply a new primary assignment.
+    if (!trial.survived) trial.survivor.clear();
+    const auto begin = work.used;
+    if (!expand_challengers(bank, target, points, trial.survivor, memory, work,
+                            run.details.experiments, err)) return false;
+    stats.refresh_work += work.used - begin;
+    const auto count = points.full ? __builtin_popcountll(points.viable) : 0;
+    if (final) stats.refresh_after = count;
+    else stats.refresh_before = count;
+    if (count) {
+      job.point_initial = job.point_live = count;
+      job.tips = 0;
+    }
+    return true;
+  }
+
   bool split_or_repair(const frame& proof, const claim& old, hybrid_bank& bank,
                        hybrid_repack& opt) noexcept {
     auto& run = *job.automatic;
@@ -2001,6 +2064,20 @@ struct search {
       if (!remember(proof, old)) return false;
       if (released && run.saved_lower > saved_before) ++run.details.portfolios.release_saved;
       if (points.full && points.viable && !points.filter(bank, job, false, work, err)) return false;
+      if (run.details.widths.refresh_challengers && points.full && points.count && !points.viable) {
+        // Try one- and two-coordinate repairs immediately, before the next
+        // growth wave can replace defeated full points by rounded hints.
+        auto& stats = run.details.widths;
+        const auto began = work.used;
+        buffer<uint32_t> empty{memory, true};
+        if (!expand_challengers(bank, lower, points, empty, memory, work,
+                                run.details.experiments, err)) return false;
+        stats.refresh_work += work.used - began;
+        if (points.viable) {
+          job.point_initial = job.point_live = __builtin_popcountll(points.viable);
+          stats.refresh_repairs += job.point_live;
+        }
+      }
       if (donor) {
         if (!work.take(rows.selection.size())) return false;
         for (const auto& k : rows.selection)
@@ -2368,6 +2445,8 @@ struct search {
     run.details.widths.staggered = run.options.stagger_widths;
     run.details.widths.reserve = run.options.operand_reserve;
     run.details.widths.bundle_slots = run.options.bundle_slots;
+    run.details.widths.edited_partners = run.options.edited_partners;
+    run.details.widths.refresh_challengers = run.options.refresh_challengers;
     run.details.widths.cursor = run.options.mutation_cursor;
     run.details.widths.period = run.options.mutation_period;
     // Version 5 needs a checked nonempty structural partition. Narrow or
@@ -2451,10 +2530,16 @@ struct search {
     job.mod_passes = job.parity_passes = 16;
     job.mod_limit = deep ? 64 : 24;
     job.parity_limit = deep ? 24 : 8;
+    if (!refresh(proof, old, bank, opt, false)) return false;
     if (!probe_early(proof, old, bank, opt, start_pass, stale_start, reserve)) return false;
     if (harvested()) return true;
     if (!run.interrupted_round && !donor_rounds(proof, old, bank, opt, reserve)) return false;
     uint64_t stale{stale_start}, cost{}, last_n = job.pack_n, last_d = job.pack_d;
+    auto& widths = run.details.widths;
+    if (widths.edited_partners || widths.refresh_challengers) {
+      widths.opening_n = widths.peak_n = last_n;
+      widths.opening_d = widths.peak_d = last_d;
+    }
     uint64_t previous_ns{};
     // Spend more rounds while the *fractional* charge is rising. A flat
     // integer floor can hide productive steps near the next ceiling.
@@ -2483,6 +2568,10 @@ struct search {
         stale = 0;
         last_n = job.pack_n;
         last_d = job.pack_d;
+        if (widths.edited_partners || widths.refresh_challengers) {
+          widths.peak_n = last_n;
+          widths.peak_d = last_d;
+        }
       } else {
         ++stale;
       }
@@ -2518,6 +2607,7 @@ struct search {
       }
     }
     if (run.options.completion_gate && !run.passes) return true;
+    if (run.passes && !refresh(proof, old, bank, opt, true)) return false;
     if ((automatic || run.branch_percent) && !split_or_repair(proof, old, bank, opt)) return false;
     // A rolled-back fit discarded numerical hints. Keep the last complete
     // snapshot unless the integer pass actually extended its search.

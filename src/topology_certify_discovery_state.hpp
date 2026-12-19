@@ -49,7 +49,8 @@ struct discovery_state {
 // numerical basis independently of the already checked positive slate.
 bool load_discovery(const char* path, const claim&, topology_bound_input, const topology_structure_bank&,
                     const topology_weighted_bank&, discovery_state&, memory_budget&, topology_bound_meter&,
-                    error&, const char* retain_path = nullptr, bool keep_rounded_basis = false) noexcept;
+                    error&, const char* retain_path = nullptr, bool keep_rounded_basis = false,
+                    bool grow_cuts = false) noexcept;
 
 // Save only named constraints before a bank extension. The caller must
 // translate all displaced row ordinals before attempting a warm restart.

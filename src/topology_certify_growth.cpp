@@ -1,5 +1,6 @@
 #include "topology_certify_growth.hpp"
 #include "topology_certify_paid.hpp"
+#include "topology_certify_attachment.hpp"
 #include "topology_certify_counter.hpp"
 #include "topology_certify_wide.hpp"
 #include "topology_certify_block_count.hpp"
@@ -358,10 +359,12 @@ uint64_t mutation_pass(uint64_t pass, const width_report* w) noexcept {
 bool mutate_operands(topology_bound_input input, const double* prices, const uint32_t* target,
                      const wide_recipe& parents, uint64_t pass, size_t limit, memory_budget& memory,
                      topology_bound_meter& work, wide_recipe& candidates, uint64_t& mutations,
-                     error& err, width_report* widths) noexcept {
+                     error& err, width_report* widths, size_t partner_pairs) noexcept {
   if (!input.columns || !input.sites || input.sites > SIZE_MAX / 2 || !input.leaves ||
       input.leaves >= SIZE_MAX || !prices || &parents == &candidates)
     return fail(err, errc::malformed, input.sites, "invalid mutation domain");
+  if (partner_pairs > parents.primitives.size() / 2 || (partner_pairs && !widths))
+    return fail(err, errc::malformed, partner_pairs, "invalid mutation partners");
   if (!limit || parents.primitives.empty()) return true;
   // Advance only the mutation draw. Dual prices, the panel ranking,
   // challenger order and all other separators follow the real pass.
@@ -375,6 +378,15 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
       !g.collect(true, classes.data()) || !work.take(tips) || !g.membership.resize(tips, err) ||
       !work.take(tips) || !g.states.resize(tips, err) || !work.take(tips) ||
       !g.cells.resize(tips, err)) return false;
+  // Maintain the partition induced by the union with the other endpoint.
+  // Its additional distinct words predict extra edges of the incidence
+  // graph. Only the exact cycle rank on both final supports earns credit.
+  grow joint{input, prices, work, candidates, err, buffer<pattern>{memory, true},
+             buffer<size_t>{memory, true}, buffer<size_t>{memory, true},
+             buffer<uint8_t>{memory, true}, buffer<cell>{memory, true}};
+  if (partner_pairs && (!work.take(tips) || !joint.membership.resize(tips, err) ||
+      !work.take(tips) || !joint.states.resize(tips, err) || !work.take(tips) ||
+      !joint.cells.resize(tips, err))) return false;
 
   // Try the intact parent, then up to three different one-site deletions.
   // A full sweep of parents precedes each new deletion position.
@@ -386,8 +398,31 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
           parent.first > parents.labels.size() || parent.count > parents.labels.size() - parent.first)
         return fail(err, errc::malformed, parent.first, "invalid mutation parent");
       const auto salt = mix(++ordinal ^ mix(pass));
-      if ((!trial && parent.count == max_width) || trial > parent.count) continue;
-      const auto drop = trial ? (salt % parent.count + trial - 1) % parent.count : parent.count;
+      const bool paired = ordinal <= 2 * partner_pairs;
+      if ((!paired && !trial && parent.count == max_width) || trial > parent.count) continue;
+      const auto drop = trial || parent.count == max_width
+                      ? (salt % parent.count + trial + parent.count - 1) % parent.count : parent.count;
+      // One sweep truncates long parents to a rotating prefix of at most
+      // 26 sites. The other sweeps retain insertions and substitutions.
+      const auto remove = paired && trial == 1 && parent.count > 26 ? parent.count - 26 : size_t{1};
+      if (paired) {
+        const auto& other = parents.primitives[(ordinal - 1) ^ 1];
+        if (!is_projection(other.kind) || other.count < 2 || other.count > max_width ||
+            other.first > parents.labels.size() || other.count > parents.labels.size() - other.first)
+          return fail(err, errc::malformed, other.first, "invalid paired mutation parent");
+        if (!work.take(tips) || !work.take(other.count)) return false;
+        for (auto& i : joint.membership) i = 0;
+        joint.count = 1;
+        joint.cells[0].size = tips;
+        for (size_t j = 0; j < other.count; ++j) {
+          const auto label = parents.labels[other.first + j];
+          if (!label.block || label.block > input.sites || label.tip != 1 ||
+              (j && label.block <= parents.labels[other.first + j - 1].block))
+            return fail(err, errc::malformed, label.block, "invalid paired mutation site");
+          const auto id = classes[label.block - 1];
+          if (id && !joint.split(g.patterns[id - 1])) return false;
+        }
+      }
       const bool guided = target && ((ordinal + trial + pass) % 2);
       if (!work.take(tips) || !work.take(parent.count)) return false;
       for (auto& i : g.membership) i = 0;
@@ -402,7 +437,7 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
         if (!j || j > input.sites || label.tip != 1 ||
             (i && j <= parents.labels[parent.first + i - 1].block))
           return fail(err, errc::malformed, j, "invalid mutation site");
-        if (i == drop) {
+        if (drop < parent.count && (i + parent.count - drop) % parent.count < remove) {
           omitted = j;
           continue;
         }
@@ -410,7 +445,7 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
         // every named tip. Keep the actual physical cost and site label.
         if (const auto id = classes[j - 1]) {
           const auto& p = g.patterns[id - 1];
-          if (!g.split(p)) return false;
+          if (!g.split(p) || (paired && !joint.split(p))) return false;
           floor += p.states - 1;
         }
         sites[width++] = j;
@@ -429,14 +464,17 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
           if (!more || (width == start && p.site + 1 == omitted)) continue;
           const auto cost = guided ? 0.75 * target[p.site] + 0.25 * p.excess : p.excess;
           const auto draw = mix(salt ^ mix(trial * max_width + width) ^ mix(p.site));
-          const auto value = double(more) - (p.states - 1) - cost + double(draw >> 32) / 8589934592.0;
+          size_t edges{};
+          if (paired && !joint.gain(p, edges)) return false;
+          const auto benefit = paired ? 0.25 * double(more) + 0.75 * double(edges) : double(more);
+          const auto value = benefit - (p.states - 1) - cost + double(draw >> 32) / 8589934592.0;
           if (!winner || value > best) {
             winner = &p;
             best = value;
           }
         }
         if (!winner) break;
-        if (!g.split(*winner) || !work.take(width + 1)) return false;
+        if (!g.split(*winner) || (paired && !joint.split(*winner)) || !work.take(width + 1)) return false;
         const auto next = winner->site + 1;
         size_t pos = width++;
         while (pos && sites[pos - 1] > next) {
@@ -450,7 +488,8 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
 
         // Do not stop on a losing edit. Recompute the full contact and
         // metric debit at the edit and at progressively longer supports.
-        if (g.count < tips && width < g.patterns.size() &&
+        const bool prefix = paired && width >= 27 && width <= 30;
+        if (!prefix && g.count < tips && width < g.patterns.size() &&
             !mutation_probe(width, start, ordinal - 1, trial, pass, widths && widths->staggered)) continue;
         topology_counted_block computed{memory};
         uint64_t metric{};
@@ -461,11 +500,24 @@ bool mutate_operands(topology_bound_input input, const double* prices, const uin
           ++widths->checked_all;
           if (width >= 27) ++widths->checked[width - 27];
         }
-        const auto lower = metric > computed.lower ? metric : computed.lower;
+        const auto common = metric > computed.lower ? metric : computed.lower;
+        auto lower = common;
+        if (prefix) ++widths->partner_prefixes;
+        if (paired && computed.components >= 3 && computed.components <= 8 && computed.rows.size() <= 512) {
+          topology_attachment_result bound{};
+          if (!topology_attachment_floor(computed.rows.data(), computed.rows.size(), width,
+                                         memory, work, bound, err)) return false;
+          ++widths->partner_charts;
+          if (bound.lower > common) {
+            ++widths->partner_raises;
+            lower = bound.lower;
+          }
+        }
         if (lower <= floor) continue;
         const auto debit = lower - floor;
-        if (price > double(debit) + 1.01 && (!target || challenge > double(debit))) continue;
-        const auto kind = lower > computed.rows.size() - 1 ? hybrid_kind::connector : hybrid_kind::diversity;
+        if (price > double(debit) + (paired ? 3.01 : 1.01) && (!target || challenge > double(debit))) continue;
+        const auto kind = lower > common ? hybrid_kind::network :
+                          lower > computed.rows.size() - 1 ? hybrid_kind::connector : hybrid_kind::diversity;
         if (!g.issue(sites, width, debit, kind)) return false;
         if (widths) {
           ++widths->offered_all;
