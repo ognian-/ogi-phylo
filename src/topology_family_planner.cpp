@@ -166,7 +166,7 @@ bool run::hierarchy() noexcept {
   if (opts.joint && !artifact("/joint.tsv", [&](byte_sink sink) noexcept {
         return joint(input, ceiling, p, price, memory, work, sink, err,
                      opts.residual ? &fixed : nullptr, opts.residual ? &banned : nullptr,
-                     opts.pairs ? &state : nullptr, trace) && sink.flush();
+                     (opts.pairs || opts.extend) ? &state : nullptr, trace) && sink.flush();
       })) return false;
   buffer<uint64_t> need{memory, true}, avoid{memory, true};
   symbolic_result tree{memory};

@@ -242,6 +242,10 @@ def winners(path, report, masks, columns, groups, perfect, positive):
 
 
 class Pricing:
+    # Earlier certificates charge the budget of each coordinate separately.
+    # A conditional pricing audit may prove identities between coordinates.
+    pooled = None
+
     def __init__(self, report, witness, columns, parts):
         proof = (witness.parent / "certificate/proof.txt").read_bytes()
         header, rows = replay.receipt(proof.decode())
@@ -281,6 +285,9 @@ class Pricing:
     def hierarchy_row(self, sites):
         check(False, "hierarchy packing outside an adaptive partition")
 
+    def grid_triangle(self, sites, floors, perfect):
+        check(False, "grid triangle outside a wide partition")
+
     def packed(self, row, floors, perfect, merged=None):
         zero = {s for q in self.fixed | perfect for s in self.groups[q]}
         scale, text = row["packed_d"], row["packing"]
@@ -302,14 +309,15 @@ class Pricing:
         for term in (text.split(",") if text else ()):
             key, raw = term.split("=")
             mass = number(raw)
-            check(0 < mass <= scale, "invalid repacking mass")
-            if key.startswith("h"):
+            check(mass > 0 and (self.pooled is not None or mass <= scale), "invalid repacking mass")
+            if key.startswith(("h", "g")):
                 sites = tuple(sorted(map(number, key[1:].split("+"))))
                 check(len(sites) >= 2 and len(set(sites)) == len(sites)
                       and zero.isdisjoint(sites), "invalid hierarchy row")
                 body = dict.fromkeys(sites, 1)
-                rhs = self.hierarchy_row(sites)
-                index = ("h", *sites)
+                rhs = (self.hierarchy_row(sites) if key[0] == "h"
+                       else self.grid_triangle(sites, floors, perfect))
+                index = (key[0], *sites)
             elif "+" in key:
                 a, b = sorted(map(number, key.split("+")))
                 check(a != b and a in self.groups and b in self.groups and a not in zero and b not in zero,
@@ -327,8 +335,9 @@ class Pricing:
             check(index not in used and body, "duplicate term or empty repacked row")
             used.add(index)
             for s, c in body.items():
-                spent[s] += mass * c
-                check(spent[s] <= scale, f"overdrawn site {s}")
+                account, copies = self.pooled[s] if self.pooled is not None else (s, 1)
+                spent[account] += mass * c
+                check(spent[account] <= copies * scale, f"overdrawn site {s}")
                 rhs -= c * floors[s]
             check(rhs > 0, "nonpositive shifted row")
             value += mass * rhs

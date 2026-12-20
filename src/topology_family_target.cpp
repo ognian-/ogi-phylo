@@ -91,6 +91,9 @@ struct search {
   buffer<uint64_t> masks{memory, true};
   partition merged{};
   buffer<uint64_t> hierarchy{memory, true};
+  wide_stats* wide{};
+  bool pooled{}, triangles{};
+  buffer<uint64_t> scale{memory, true};
 
   bool conflict(size_t a, size_t c) const noexcept {
     return (b.conflicts[a * b.graph_words + c / 64] >> (c % 64)) & 1;
@@ -153,25 +156,40 @@ struct search {
   // a common row or column, each extra cell can merge at most two prior
   // components. A connected set needs at least one fewer step than cells.
   // Compute component counts in the equivalent bipartite incidence graph.
+  bool grid_entry(unsigned m) noexcept {
+    if (!work.take(16 * 9)) return false;
+    unsigned parent[8]{0, 1, 2, 3, 4, 5, 6, 7}, vertices{}, joins{};
+    for (unsigned bits = m; bits; bits &= bits - 1) {
+      const unsigned k = unsigned(__builtin_ctz(bits)), a = k / 4, c = 4 + k % 4;
+      vertices |= (1u << a) | (1u << c);
+      const auto x = parent[a], y = parent[c];
+      if (x == y) continue;
+      ++joins;
+      for (auto& id : parent)
+        if (id == x) id = y;
+    }
+    grid_cost[m] = uint8_t(__builtin_popcount(m) + __builtin_popcount(vertices) - joins - 2);
+    return true;
+  }
+
   bool initialize_grid() noexcept {
     constexpr size_t entries = 1u << 16;
     if (!work.take(entries) || !grid_cost.resize(entries, err)) return false;
-    for (unsigned m = 1; m < entries; ++m) {
-      if (!work.take(16 * 9)) return false;
-      unsigned parent[8]{0, 1, 2, 3, 4, 5, 6, 7}, vertices{}, joins{};
-      for (unsigned bits = m; bits; bits &= bits - 1) {
-        const unsigned k = unsigned(__builtin_ctz(bits)), a = k / 4, c = 4 + k % 4;
-        vertices |= (1u << a) | (1u << c);
-        const auto x = parent[a], y = parent[c];
-        if (x == y) continue;
-        ++joins;
-        for (auto& id : parent)
-          if (id == x) id = y;
-      }
-      grid_cost[m] = uint8_t(__builtin_popcount(m) + __builtin_popcount(vertices) - joins - 2);
-    }
+    if (wide) return true;
+    for (unsigned m = 1; m < entries; ++m)
+      if (!grid_entry(m)) return false;
     return true;
   }
+
+  // A single cell probes only a small fraction of the full 4 x 4 table.
+  // Cache its costs on first use. A singleton legitimately costs zero.
+  struct grid_lookup {
+    search& s;
+    unsigned operator[](unsigned m) const noexcept {
+      if (!s.grid_cost[m] && (m & (m - 1)) && !s.grid_entry(m)) return 0;
+      return s.grid_cost[m];
+    }
+  };
 
   // A perfect q has one connected component per observed q state. On
   // each edge joining components we may move the i,j changes into one
@@ -201,7 +219,7 @@ struct search {
         }
       }
     }
-    const auto& cost = grid_cost;
+    const grid_lookup cost{*this};
     unsigned best = 255;  // Even four full grids cost at most 60.
     auto save = [](unsigned& dest, unsigned val) noexcept { if (val < dest) dest = val; };
     if (d == 1) {
@@ -243,6 +261,7 @@ struct search {
             }
           }
     }
+    if (work.stop != topology_bound_stop::none) return false;
     const auto below = unsigned(x.count + y.count - 2);
     rhs = best > below ? best - below : unsigned(incompatible);
     return true;
@@ -391,6 +410,74 @@ struct search {
     return true;
   }
 
+  // Equal site partitions (including the reference) incur equal excess
+  // on every tree, regardless of state names. Redistribute a coefficient
+  // equally over its copies so a proof can spend their shared capacity.
+  // Multiply each row by the LCM of the multiplicities it uses. Limiting
+  // averaging to groups of at most ten bounds multipliers by 2520.
+  // The trace converts back to masses on the original integer rows.
+  bool average() noexcept {
+    buffer<size_t> first{memory, true}, next{memory, true}, used{memory, true};
+    if (!work.take(groups.size()) || !work.take(floors.size()) || !work.take(rows.rows.size()) ||
+        !first.resize(groups.size(), err) || !next.resize(floors.size(), err) ||
+        !used.resize(floors.size(), err) || !scale.resize(rows.rows.size(), err)) return false;
+    for (auto& i : first) i = none;
+    for (size_t site = floors.size(); site-- > 0;) {
+      const auto i = b.site_group[site];
+      if (i >= groups.size()) continue;
+      next[site] = first[i];
+      first[i] = site;
+    }
+    const auto copies = [&](size_t site) noexcept -> uint64_t {
+      const auto i = b.site_group[site];
+      return i < groups.size() && b.capacities[i] <= 10 ? b.capacities[i] : 1;
+    };
+    buffer<slack_term> expanded{memory, true};
+    for (size_t r = 0; r < rows.rows.size(); ++r) {
+      auto& row = rows.rows[r];
+      if (!work.take(row.count)) return false;
+      auto& factor = scale[r];
+      factor = 1;
+      for (size_t k = 0; k < row.count; ++k) {
+        const auto n = copies(rows.terms[row.first + k].site);
+        auto a = factor, c = n;
+        while (c) {
+          const auto rest = a % c;
+          a = c;
+          c = rest;
+        }
+        factor *= n / a;
+      }
+      const auto begin = expanded.size();
+      for (size_t k = 0; k < row.count; ++k) {
+        const auto& term = rows.terms[row.first + k];
+        const auto n = copies(term.site);
+        uint64_t coefficient{};
+        if (!checked_mul(term.coefficient, factor / n, coefficient))
+          return fail(err, errc::overflow, r, "shared coefficient overflows");
+        auto site = n == 1 ? term.site : first[b.site_group[term.site]];
+        for (; site != none; site = n == 1 ? none : next[site]) {
+          if (!work.take()) return false;
+          // A row may already have terms on several copies of this group.
+          if (used[site] > begin) {
+            auto& out = expanded[used[site] - 1].coefficient;
+            if (!checked_add(out, coefficient, out))
+              return fail(err, errc::overflow, r, "merged coefficient overflows");
+          } else {
+            if (!push(expanded, slack_term{site, coefficient})) return false;
+            used[site] = expanded.size();
+          }
+        }
+      }
+      row.first = begin;
+      row.count = expanded.size() - begin;
+      if (!checked_mul(row.rhs, factor, row.rhs))
+        return fail(err, errc::overflow, r, "shared row demand overflows");
+    }
+    rows.terms = static_cast<buffer<slack_term>&&>(expanded);
+    return true;
+  }
+
   bool condition(size_t q, size_t& impossible, size_t second = none, size_t first_extra = none) noexcept {
     rows.reset();
     source.clear();
@@ -415,6 +502,8 @@ struct search {
       if (!push(source, origin{r, 0}) ||
           !push(rows.rows, slack_row{first, rows.terms.size() - first, row.rhs, 0})) return false;
     }
+    buffer<uint64_t> links{memory, true};
+    if (triangles && (!work.take(b.conflicts.size()) || !links.resize(b.conflicts.size(), err))) return false;
     for (size_t k = 0; k < pairs.size(); ++k) {
       if (!work.take()) return false;
       const auto [i, j] = pairs[k];
@@ -441,6 +530,30 @@ struct search {
           !push(rows.rows, slack_row{rows.terms.size(), 2, rhs, 0}) ||
           !push(rows.terms, slack_term{size_t(a - 1), 1}) ||
           !push(rows.terms, slack_term{size_t(c - 1), 1})) return false;
+      if (!wide) continue;
+      ++wide->edges;
+      if (!triangles) continue;
+      // A retained projection forbids simultaneously attaining the two
+      // integer floors. A triangle therefore pays at least two extra units.
+      // Pairs are generated by increasing high endpoint, then low endpoint.
+      auto* left = links.data() + i * b.graph_words;
+      const auto* right = links.data() + j * b.graph_words;
+      if (!work.take(j / 64 + 1)) return false;
+      for (size_t w = 0; w <= j / 64; ++w) {
+        for (auto common = left[w] & right[w]; common; common &= common - 1) {
+          if (!work.take()) return false;
+          const auto v = 64 * w + unsigned(__builtin_ctzll(common));
+          const auto d = b.groups[v].site;
+          const auto cost = x + groups[j].excess + groups[v].excess + 2;
+          if (!push(source, origin{a, c, 0, d}) ||
+              !push(rows.rows, slack_row{rows.terms.size(), 3, cost, 0}) ||
+              !push(rows.terms, slack_term{size_t(a - 1), 1}) ||
+              !push(rows.terms, slack_term{size_t(c - 1), 1}) ||
+              !push(rows.terms, slack_term{size_t(d - 1), 1})) return false;
+          ++wide->triangles;
+        }
+      }
+      left[j / 64] |= uint64_t{1} << (j % 64);
     }
     for (const auto& cut : cuts) {
       if (!work.take()) return false;
@@ -454,7 +567,7 @@ struct search {
           !push(rows.terms, slack_term{cut.second - 1, 1}) ||
           (cut.third && !push(rows.terms, slack_term{cut.third - 1, 1}))) return false;
     }
-    return true;
+    return !pooled || average();
   }
 
   bool field(uint64_t n) noexcept { return sink.write("\t") && write_uint(sink, n); }
@@ -467,10 +580,14 @@ struct search {
       if (!work.take() || (!first && !sink.write(","))) return false;
       first = false;
       const auto item = source[term.row];
-      if ((item.bound && !sink.write("h")) || !write_uint(sink, item.first) ||
+      auto mass = term.mass;
+      if (pooled && !checked_mul(mass, scale[term.row], mass))
+        return fail(err, errc::overflow, term.row, "shared packing mass overflows");
+      if ((item.bound && !sink.write("h")) || (!item.bound && item.third && !sink.write("g")) ||
+          !write_uint(sink, item.first) ||
           (item.second && (!sink.write("+") || !write_uint(sink, item.second))) ||
           (item.third && (!sink.write("+") || !write_uint(sink, item.third))) ||
-          !sink.write("=") || !write_uint(sink, term.mass)) return false;
+          !sink.write("=") || !write_uint(sink, mass)) return false;
     }
     return sink.write("\n");
   }
@@ -1116,6 +1233,11 @@ struct implications {
           !repack_rows(s.rows, s.floors.data(), s.floors.size(), base, s.memory, s.work, result, s.err))
         return false;
     }
+    if (s.wide && contradiction == none && impossible == none) {
+      const bool packed = __uint128_t(result.numerator) * den > __uint128_t(direct) * result.denominator;
+      s.wide->numerator = packed ? result.numerator : direct;
+      s.wide->denominator = packed ? result.denominator : den;
+    }
     if (!s.perfect.resize(first_extra, s.err) || !s.work.take(ordered.size())) return false;
     for (const auto j : ordered) s.groups[j].required = s.groups[j].rejected = false;
     closed = contradiction != none || impossible != none || direct > __uint128_t(s.ceiling) * den ||
@@ -1271,6 +1393,27 @@ bool price_hierarchy(topology_bound_input input, uint64_t ceiling, const hierarc
       plan.regions.empty() || input.leaves < 2)
     return fail(err, errc::invalid_graph, 0, "missing or incompatible partition premises");
   search trial{ceiling, plan, price, memory, work, sink, err};
+  implications graph{trial};
+  hierarchy_cost cell{trial};
+  return trial.prepare(input, true) && trial.install(state) && cell.prepare(required, forbidden) &&
+         cell.compute() && graph.partition_row(required, forbidden, rejected) && work.take(0);
+}
+
+bool price_wide(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                const plan_prices& price, const joint_state& state, symbolic_masks required,
+                symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
+                ogi::io::byte_sink sink, bool& rejected, error& err, wide_stats* stats,
+                bool pooled, bool triangles) noexcept {
+  if (!sink || !price.repack || !price.base.denominator || price.residual.size() != input.sites ||
+      !price.rows.ready || price.rows.sites != input.sites || plan.floors.size() != input.sites ||
+      plan.regions.empty() || input.leaves < 2)
+    return fail(err, errc::invalid_graph, 0, "missing or incompatible partition premises");
+  search trial{ceiling, plan, price, memory, work, sink, err};
+  wide_stats local{};
+  trial.wide = stats ? stats : &local;
+  *trial.wide = {};
+  trial.pooled = pooled;
+  trial.triangles = triangles;
   implications graph{trial};
   hierarchy_cost cell{trial};
   return trial.prepare(input, true) && trial.install(state) && cell.prepare(required, forbidden) &&

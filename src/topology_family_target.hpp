@@ -69,4 +69,17 @@ bool price_hierarchy(topology_bound_input input, uint64_t ceiling, const hierarc
                      symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
                      ogi::io::byte_sink sink, bool& rejected, error& err) noexcept;
 
+struct wide_stats {
+  uint64_t edges{}, triangles{};  // Positive projected gaps and triangles before repacking.
+  uint64_t numerator{}, denominator{};  // Stronger bound, both zero for a contradiction.
+};
+
+// The same hierarchy with triangles of conflicting floor attainments.
+// In the proof, equal partitions share the sum of their site capacities.
+bool price_wide(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                const plan_prices& price, const joint_state& state, symbolic_masks required,
+                symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
+                ogi::io::byte_sink sink, bool& rejected, error& err, wide_stats* stats = nullptr,
+                bool pooled = true, bool triangles = true) noexcept;
+
 }  // namespace matsen::family

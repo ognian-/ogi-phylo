@@ -1,0 +1,7 @@
+seed	prior	status	mass	max_cells	binary	multistate	yes_rejected	no_rejected	chart_site	chart_states	chart_tips	chart_yes_rejected	chart_no_rejected	chart_max_cells	chart_mass	priced_site	priced_states	priced_tips	priced_yes_rejected	priced_no_rejected	priced_max_cells	priced_mass
+1	rejected	rejected	418509787500	32	2	0	2	2	14	1	2	1	1	0	0	14	1	2	1	1	0	0
+3	rejected	rejected	837019575000	32	2	0	2	2	14	1	2	1	1	0	0	14	1	2	1	1	0	0
+5	rejected	rejected	837019575000	32	2	0	2	2	7002	2	69	1	1	0	0	7002	2	69	1	1	0	0
+7	rejected	rejected	279006525000	32	1	0	1	1	8681	2	2	1	1	0	0	8681	2	2	1	1	0	0
+8	open	open	46501087500	32	0	0	0	0	-	-	-	-	-	-	-	-	-	-	-	-	-	-
+9	rejected	rejected	93002175000	32	0	0	0	0	-	-	-	-	-	-	-	-	-	-	-	-	-	-

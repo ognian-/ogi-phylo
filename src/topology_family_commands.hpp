@@ -24,6 +24,7 @@ constexpr char hex_digits[] = "0123456789abcdef";
 
 struct options {
   const char *source{}, *out{}, *contains{}, *certificate{}, *program{}, *reuse{};
+  const char *extend{}, *focus{};
   const char* others[7]{};
   size_t unions{}, filters{};
   uint64_t probes{}, release{}, protected_count{}, pairs{}, adaptive{};

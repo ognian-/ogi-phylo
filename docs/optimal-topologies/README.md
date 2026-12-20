@@ -18,6 +18,8 @@
 
 [A7 and B7](../../publication/A7-B7.md) reprice each conditional hierarchy and split the largest remaining charts. Two independent bounds eliminate all three known losing families on d7 and d8. The d6 run identifies four large junctions where all available binary questions are settled.
 
+[A8 and B8](../../publication/A8-B8.md) exclude all four stalled d6 families using triangle inequalities. Pricing both sides of clade questions halves the largest d2 chart and removes 70% of the remaining d10 candidates for score 628. The d10 interval remains 628–629.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

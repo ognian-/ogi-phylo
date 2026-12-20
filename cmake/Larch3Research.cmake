@@ -27,6 +27,9 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_frontier.cpp
   src/topology_family_projection.cpp
   src/topology_family_adaptive.cpp
+  src/topology_family_seed.cpp
+  src/topology_family_questions.cpp
+  src/topology_family_extension.cpp
   src/topology_family_stars.cpp
   src/topology_family_grammar_query.cpp
   src/topology_family_project.cpp

@@ -20,6 +20,8 @@
 
 [A7 and B7](../../publication/A7-B7.md) check both complementary counts at each adaptive split, compare candidate chart sizes with exact tree counts and trace intersections between two d10 decompositions. The d2 and d6 counts cover trees satisfying necessary conditions. Complete optimum counts on those datasets remain open.
 
+[A8 and B8](../../publication/A8-B8.md) count both sides of 4,341 candidate splits, including unions of multistate classes. Intersecting all verified answers gives 19 new clade decisions on d2. The exact d5, d7 and d8 optimum counts are unchanged.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

@@ -163,6 +163,8 @@ bool run::frontier(topology_bound_input input, uint64_t ceiling, const hierarchy
     if (!math.decimal(optimum.count, trees)) return false;
   }
   const auto counted = work.used;
+  if (opts.extend && !extend_partitions(*this, input, ceiling, plan, price, state, math, optimum))
+    return false;
 
   pair_ranking ranking{memory};
   buffer<uint8_t> rejected{memory, true};
@@ -287,6 +289,7 @@ bool run::frontier(topology_bound_input input, uint64_t ceiling, const hierarchy
         .field("max_cells", string_view{largest.data(), largest.size()})
         .field("total_cells", string_view{total.data(), total.size()})
         .field("profile_work", profiled - begin);
+    if (opts.extend) j.field("extension_premise_sha256", opts.extend);
     if (opts.multiset) {
       j.key("multiset").object();
       if (optimum.count.count) j.field("score", optimum.score);

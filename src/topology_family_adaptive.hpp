@@ -28,4 +28,8 @@ bool refine_partitions(run&, topology_bound_input, uint64_t ceiling, const hiera
                        const plan_prices&, const joint_state&, adaptive_inputs&, family_math& totals,
                        natural remaining, const multiset_result& optimum) noexcept;
 
+bool extend_partitions(run&, topology_bound_input, uint64_t ceiling, const hierarchy_plan&,
+                       const plan_prices&, const joint_state&, family_math& totals,
+                       const multiset_result& optimum) noexcept;
+
 }  // namespace matsen::larch3::family_commands

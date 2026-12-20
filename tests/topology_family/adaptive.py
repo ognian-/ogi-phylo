@@ -154,7 +154,7 @@ class HierarchyPricing(Pricing):
         return sum(self.singletons[s] for s in sites) + 2
 
 
-def premises(archive, prior, current, case, exhaustive):
+def premises(archive, prior, current, case, exhaustive, pricing_type=HierarchyPricing):
     panel = "public" if case == "d10" else "validation"
     witness = archive / "candidate/panels" / panel / "cold" / case / "solution/witness.pb"
     folder = "target-d10" if case == "d10" else f"plan-{case}"
@@ -171,7 +171,7 @@ def premises(archive, prior, current, case, exhaustive):
             check(data == (current / name).read_bytes(), f"changed prior {name}")
     report = read(prior / "RESULT.json")
     names, columns, required, _, _ = dataset(witness, prior)
-    pricing = HierarchyPricing(report, witness, columns, hierarchy(len(names), required))
+    pricing = pricing_type(report, witness, columns, hierarchy(len(names), required))
     with (prior / "joint.tsv").open() as stream:
         order = [number(row["site"]) for row in csv.DictReader(stream, delimiter="\t")
                  if row["round"] == "1" and row["record"] == "perfect"]
