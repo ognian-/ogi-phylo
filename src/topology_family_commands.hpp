@@ -30,7 +30,7 @@ struct options {
   char** args{};
   bool optimal{}, plan{}, symbolic{}, query{}, verify{}, node_ids{}, support{}, proof{}, conditional{},
       bounded{}, slack{}, tight{}, multiset{}, if_better{}, grammar{}, read_grammar{}, repack{}, target{},
-      random_release{}, stars{};
+      random_release{}, stars{}, direct{}, factor{}, refactor{}, joint{}, residual{};
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;
 };
@@ -70,6 +70,9 @@ struct run {
   bool counts() noexcept;
   bool verify_totals(const family_circuit&, size_t clades, family_totals&) noexcept;
   bool optimal() noexcept;
+  bool direct_optimal(topology_bound_input, uint64_t, const buffer<uint64_t>&,
+                      const topology_bound_report&, const buffer<forced_clade>&,
+                      const dual_report&, const hierarchy_plan&, size_t joint_clades) noexcept;
   bool tight_covers() noexcept;
   bool emit_grammar(const family_grammar&, const buffer<uint64_t>&, const topology_bound_report&,
                     uint64_t score, string_view expected) noexcept;

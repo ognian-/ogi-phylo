@@ -3,6 +3,7 @@
        command=="plan-topologies" || command=="verify-plan" ||
        command=="symbolic-topologies" || command=="verify-symbolic" ||
        command=="query-topologies" || command=="verify-query" ||
+       command=="factor-grammar" || command=="verify-factor" ||
        command=="query-grammar" || command=="verify-grammar")
       return larch3::topology_family_cli(argc,argv,output,diagnostics);
     if(command=="refit")return larch3::certificate_refit_cli(argc,argv,output,diagnostics);

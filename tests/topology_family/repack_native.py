@@ -2,7 +2,7 @@
 """Verify the native repacking round against an independently replayed slack plan.
 
 Run python3 -B tests/topology_family/repack_native.py R21_ARCHIVE A3_PLANS A4_PLANS
-[--case d7]. Each plans directory holds plan-d7, plan-d8 or target-d10.
+[--case d7]. Each plans directory holds plan-CASE or target-d10.
 The R21 score proofs are premises. No optimizer or native executable is required.
 """
 
@@ -129,7 +129,7 @@ def main():
     parser.add_argument("archive", type=Path)
     parser.add_argument("prior", type=Path)
     parser.add_argument("current", type=Path)
-    parser.add_argument("--case", choices=("d7", "d8", "d10", "d5"))
+    parser.add_argument("--case", choices=("d2", "d5", "d6", "d7", "d8", "d10"))
     args = parser.parse_args()
     for case in ([args.case] if args.case else ("d7", "d8", "d10")):
         panel, prefix = ("public", "target") if case == "d10" else ("validation", "plan")

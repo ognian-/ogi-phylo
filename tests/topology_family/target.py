@@ -232,7 +232,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("plans", type=Path)
-    parser.add_argument("--case", choices=("d10", "d7", "d8", "d5"))
+    parser.add_argument("--case", choices=("d2", "d5", "d6", "d7", "d8", "d10"))
     parser.add_argument("--dag", type=Path)
     args = parser.parse_args()
     if args.dag and not args.case:

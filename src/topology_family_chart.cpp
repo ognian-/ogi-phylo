@@ -1,4 +1,6 @@
 #include "topology_family_conditional.hpp"
+#include "topology_family_direct.hpp"
+#include "topology_family_invariant.hpp"
 
 #include <ogi/fnv1a.hpp>
 
@@ -16,7 +18,7 @@ struct cell {
   size_t begin{}, count{};
 };
 struct region {
-  size_t begin{}, full{};
+  size_t begin{}, full{}, arity{};  // Nonzero arity denotes a proved free region.
 };
 
 // First compute costs only. A reverse pass marks and counts just the
@@ -54,6 +56,10 @@ struct engine {
   uint64_t upper{UINT64_MAX}, floor{};
   buffer<lane> palette{memory, true}, fixed{memory, true};
   uint64_t cheapest[max_units]{};
+  direct_result* direct{};
+  size_t active_sites{};
+  buffer<size_t> pending{memory, true};
+  buffer<uint64_t> invariant{memory, true};
 
   bool overflow(uint64_t at) noexcept {
     return fail(err, errc::overflow, at, "topology family chart extent or score overflows");
@@ -94,10 +100,15 @@ struct engine {
       // all internal vertices. Every other state costs one incident edge.
       if (repeated <= 1) {
         if (!checked_add(constant, distinct - 1, constant)) return overflow(s);
+      } else if (direct && invariant[s] != UINT64_MAX) {
+        if (!checked_add(constant, invariant[s], constant)) return overflow(s);
+        ++direct->retired_sites;
       } else if (!append(active, s))
         return false;
     }
 
+    active_sites = active.size();
+    if (direct) direct->active_sites = active_sites;
     width = active.size() / 64 + (active.size() % 64 != 0);
     if (width > SIZE_MAX / input.leaves) return overflow(width);
     const size_t n = width * input.leaves;
@@ -280,6 +291,185 @@ struct engine {
     return true;
   }
 
+  // x is the attachment state on the exterior side of the edge. For
+  // any particular child profiles, the inside minimum has already been
+  // paid. Connecting x and one minimizing state per child costs at least
+  // the size of a hitting palette minus one. Conversely, label every
+  // new internal vertex y and pay for children missing y and the edge
+  // from x to y. Use the union of possible child responses in the lower
+  // bound, and the intersection in the upper. Equality certifies every
+  // resolution and every combination of retained child profiles.
+  bool uniform_site(const cell* units, size_t arity, size_t w, uint64_t bit,
+                    unsigned outside, bool& same) noexcept {
+    unsigned possible[16]{}, votes[4]{};
+    for (size_t i = 0; i < arity; ++i) {
+      const auto [begin, count] = units[i];
+      if (!work.take(count)) return false;
+      unsigned any = 0, all = 15;
+      for (size_t j = begin; j < begin + count; ++j) {
+        const auto& row = sets[j * width + w];
+        unsigned value{};
+        for (size_t s = 0; s < 4; ++s) value |= unsigned((row.bits[s] & bit) != 0) << s;
+        any |= value;
+        all &= value;
+      }
+      ++possible[any];
+      for (size_t s = 0; s < 4; ++s) votes[s] += (all >> s) & 1;
+    }
+    // A minimizing exterior state always occurs outside the region
+    // (including the fixed UA). No other states can be needed to price
+    // a graft. Keep the actual profile of a canonical binary witness.
+    if (!work.take(16 * 16)) return false;
+    size_t floor[4]{4, 4, 4, 4};
+    for (unsigned palette = 1; palette < 16; ++palette) {
+      bool hits = true;
+      for (unsigned k = 1; k < 16; ++k)
+        if (possible[k] && !(k & palette)) hits = false;
+      if (!hits) continue;
+      const size_t cost = __builtin_popcount(palette) - 1;
+      for (size_t s = 0; s < 4; ++s)
+        if ((palette & (1u << s)) && cost < floor[s]) floor[s] = cost;
+    }
+    for (unsigned x = 0; x < 4; ++x) {
+      if (!(outside & (1u << x))) continue;
+      size_t bound = arity + 1;
+      for (unsigned y = 0; y < 4; ++y) {
+        const auto charge = arity - votes[y] + (x != y);
+        if (charge < bound) bound = charge;
+      }
+      if (bound != floor[x]) {
+        same = false;
+        break;
+      }
+    }
+    return true;
+  }
+
+  bool free_region(Mask mask, cell* units, size_t arity, bool& same, cell& out) noexcept {
+    same = true;
+    if (!exterior(mask)) return false;
+    // Test only informative sites. Padding lanes and invariant columns
+    // have topology-independent scores by construction.
+    for (size_t w = 0; w < width; ++w) {
+      uint64_t states[4]{UINT64_MAX, 0, 0, 0};
+      for (auto k = full ^ mask; k; k &= k - 1) {
+        if (!work.take()) return false;
+        const auto& row = sets[size_t(__builtin_ctzg(k)) * width + w];
+        for (size_t s = 1; s < 4; ++s) states[s] |= row.bits[s];
+      }
+      for (size_t k = 0; k < 64 && 64 * w + k < active_sites; ++k) {
+        const auto bit = uint64_t{1} << k;
+        unsigned outside{};
+        for (size_t s = 0; s < 4; ++s) outside |= unsigned((states[s] & bit) != 0) << s;
+        if (!uniform_site(units, arity, w, bit, outside, same)) return false;
+        if (!same) return true;
+      }
+    }
+
+    // Only the minimum inside costs can tie. Preserve *all* child
+    // profiles at those costs. A left fold supplies the witness used
+    // for exterior computations, with retirement only at the region.
+    size_t best[max_tips]{};
+    uint64_t cost{};
+    for (size_t i = 0; i < arity; ++i) {
+      const auto [begin, count] = units[i];
+      if (!work.take(count)) return false;
+      best[i] = begin;
+      for (size_t j = begin + 1; j < begin + count; ++j)
+        if (entries[j].score < entries[best[i]].score) best[i] = j;
+      if (!checked_add(cost, entries[best[i]].score, cost)) return overflow(i);
+    }
+    for (size_t w = 0; w < width; ++w) {
+      if (!work.take(arity)) return false;
+      auto z = sets[best[0] * width + w];
+      for (size_t i = 1; i < arity; ++i) {
+        const auto& y = sets[best[i] * width + w];
+        uint64_t common{};
+        for (size_t s = 0; s < 4; ++s) common |= z.bits[s] & y.bits[s];
+        for (size_t s = 0; s < 4; ++s)
+          z.bits[s] = (z.bits[s] & y.bits[s]) | (~common & (z.bits[s] | y.bits[s]));
+        if (!checked_add(cost, __builtin_popcountll(~common), cost)) return overflow(i);
+      }
+      if (!checked_add(cost, __builtin_popcountll(retire[w] & ~z.bits[0]), cost)) return overflow(w);
+      z.bits[0] |= retire[w];
+      for (size_t s = 1; s < 4; ++s) z.bits[s] &= ~retire[w];
+      if (!append(sets, z)) return false;
+    }
+    out = {entries.size(), 1};
+    if (!append(entries, {mask, cost, 0})) return false;
+    regions[levels++] = {cells.size(), 0, arity};
+    for (size_t i = 0; i < arity; ++i)
+      if (!append(cells, units[i])) return false;
+    if (!append(cells, out)) return false;
+    ++direct->free_regions;
+    if (arity > direct->max_free) direct->max_free = arity;
+    return true;
+  }
+
+  bool node(grammar_op op, Mask mask, const size_t* ids, size_t n, size_t& id) noexcept {
+    auto& g = direct->grammar;
+    id = g.nodes.size();
+    if (!append(g.nodes, {op, g.children.size(), n}) || !append(g.masks, uint64_t(mask)) ||
+        (g.words == 2 && !append(g.masks, uint64_t(__uint128_t(mask) >> 64)))) return false;
+    for (size_t i = 0; i < n; ++i)
+      if (!append(g.children, ids[i])) return false;
+    return true;
+  }
+
+  bool free_pass(region r, pass mode) noexcept {
+    auto& out = entries[cells[r.begin + r.arity].begin];
+    size_t children[max_tips]{};
+    for (size_t i = 0; i < r.arity; ++i) {
+      const auto [begin, count] = cells[r.begin + i];
+      if (!work.take(2 * count)) return false;
+      auto best = entries[begin].score;
+      for (size_t j = begin + 1; j < begin + count; ++j)
+        if (entries[j].score < best) best = entries[j].score;
+      pending.clear();
+      for (size_t j = begin; j < begin + count; ++j) {
+        if (entries[j].score != best) continue;
+        if (mode == pass::mark) entries[j].live = true;
+        else if (!append(pending, entries[j].node)) return false;
+      }
+      if (mode == pass::emit) {
+        if (pending.size() == 1) children[i] = pending[0];
+        else if (!node(grammar_op::choice, entries[begin].mask, pending.data(), pending.size(),
+                       children[i])) return false;
+      }
+    }
+    return mode == pass::mark || node(grammar_op::refine, out.mask, children, r.arity, out.node);
+  }
+
+  // A subset may have several live joint profiles. Group ties in a
+  // single temporary array for that subset. No global child-pair DAG.
+  bool prepare_choices(cell out) noexcept {
+    pending.clear();
+    size_t total{};
+    for (size_t i = out.begin; i < out.begin + out.count; ++i) {
+      auto& p = entries[i];
+      if (!p.live) continue;
+      p.node = total;
+      if (!p.ties || p.ties > SIZE_MAX - total) return overflow(i);
+      total += p.ties;
+    }
+    return work.take(total) && pending.resize(total, err);
+  }
+
+  bool finish_choices(cell out) noexcept {
+    size_t offset{};
+    if (!work.take(out.count)) return false;
+    for (size_t i = out.begin; i < out.begin + out.count; ++i) {
+      auto& p = entries[i];
+      if (!p.live) continue;
+      if (p.node != offset + p.ties)
+        return fail(err, errc::invalid_graph, i, "missing direct chart alternative");
+      if (p.ties == 1) p.node = pending[offset];
+      else if (!node(grammar_op::choice, p.mask, pending.data() + offset, p.ties, p.node)) return false;
+      offset += p.ties;
+    }
+    return true;
+  }
+
   bool join(cell& output, size_t a, size_t b, pass mode) noexcept {
     if (!work.take()) return false;
     if (mode == pass::emit && (!entries[a].live || !entries[b].live)) return true;
@@ -332,6 +522,11 @@ struct engine {
       if (mode == pass::mark) {
         entries[a].live = entries[b].live = true;
         ++p.ties;
+      } else if (direct) {
+        if (p.node >= pending.size())
+          return fail(err, errc::invalid_graph, p.node, "unexpected direct chart alternative");
+        const size_t pair[]{entries[a].node, entries[b].node};
+        if (!node(grammar_op::join, p.mask, pair, 2, pending[p.node++])) return false;
       } else {
         auto& node = dag.nodes[p.node];
         if (node.count >= p.ties)
@@ -344,6 +539,7 @@ struct engine {
   }
 
   bool visit(region r, pass mode) noexcept {
+    if (r.arity) return free_pass(r, mode);
     auto* table = cells.data() + r.begin;
     Mask outer{};
     if (upper != UINT64_MAX && !summarize(table, r.full, outer)) return false;
@@ -372,6 +568,7 @@ struct engine {
         mask = entries[table[set ^ rest].begin].mask | entries[table[rest].begin].mask;
       }
       if (!reindex(out) || !exterior(mask)) return false;
+      if (direct && mode == pass::emit && !prepare_choices(out)) return false;
       // The least unit always stays in the first child. Each unordered
       // split is visited once, and each child topology has one profile.
       for (auto side = rest; side; side = (side - 1) & rest) {
@@ -384,6 +581,7 @@ struct engine {
           for (size_t b = y.begin; b < y.begin + y.count; ++b)
             if (!join(out, a, b, mode)) return false;
       }
+      if (direct && mode == pass::emit && !finish_choices(out)) return false;
     }
     return true;
   }
@@ -412,7 +610,7 @@ struct engine {
     for (size_t k = 0; k < n; ++k) {
       const auto mask = order[k];
       if (!work.take(count)) return false;
-      cell units[max_units]{};
+      cell units[max_tips]{};
       size_t arity{}, next{};
       for (size_t i = 0; i < count; ++i) {
         const auto piece = frontier[i];
@@ -422,13 +620,27 @@ struct engine {
           continue;
         }
         if (tips & ~mask) return fail(err, errc::invalid_graph, mask, "crossing topology family clades");
-        if (arity == max_units)
-          return fail(err, errc::resource_limit, mask, "topology family region exceeds 16 units");
         units[arity++] = piece;
       }
       if (arity < 2) return fail(err, errc::invalid_graph, mask, "duplicate topology family clade");
       if (arity > dag.max_arity) dag.max_arity = arity;
+      if (direct && arity > 2) {
+        bool same{};
+        cell out{};
+        if (!free_region(mask, units, arity, same, out)) return false;
+        if (same) {
+          frontier[next++] = out;
+          count = next;
+          continue;
+        }
+      }
+      if (arity > max_units)
+        return fail(err, errc::resource_limit, mask, "topology family region exceeds 16 units");
       const auto size = size_t{1} << arity;
+      if (direct) {
+        if (arity > direct->max_table) direct->max_table = arity;
+        direct->cells += size;
+      }
       const region r{cells.size(), size - 1};
       regions[levels++] = r;
       if (!work.take(size) || (r.begin + size > cells.capacity() && !work.take(r.begin)) ||
@@ -475,6 +687,21 @@ struct engine {
       return fail(err, errc::invalid_graph, dag.score, "topology family minimum exceeds upper bound");
     for (size_t i = levels; i; --i)
       if (!visit(regions[i - 1], pass::mark)) return false;
+    if (direct) {
+      auto& g = direct->grammar;
+      g.tips = input.leaves;
+      g.words = (g.tips + 63) / 64;
+      for (size_t i = 0; i < g.tips; ++i)
+        if (!node(grammar_op::leaf, entries[i].mask, nullptr, 0, entries[i].node)) return false;
+      for (size_t i = 0; i < levels; ++i)
+        if (!visit(regions[i], pass::emit)) return false;
+      direct->score = dag.score;
+      direct->profiles = dag.profiles;
+      direct->joins = dag.joins;
+      direct->max_arity = dag.max_arity;
+      direct->pruned = dag.pruned;
+      return work.take(0);
+    }
     size_t pairs{};
     for (auto& p : entries) {
       if (!work.take()) return false;
@@ -611,6 +838,18 @@ bool wide_chart(topology_bound_input input, uint64_t upper, const buffer<forced_
   run.upper = upper;
   if (!run.solve(required)) return false;
   out = static_cast<family_dag&&>(run.dag);
+  return true;
+}
+
+bool direct_chart(topology_bound_input input, uint64_t upper, const buffer<forced_clade>& required,
+                  memory_budget& memory, topology_bound_meter& work, direct_result& out, error& err) noexcept {
+  engine<__uint128_t> run{input, memory, work, err};
+  direct_result result{memory};
+  run.upper = upper;
+  run.direct = &result;
+  if (!invariant_sites(input, required, memory, work, run.invariant, err) ||
+      !run.solve(required)) return false;
+  out = static_cast<direct_result&&>(result);
   return true;
 }
 

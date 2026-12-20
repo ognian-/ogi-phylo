@@ -7,5 +7,7 @@
   "  query-topologies    condition, sample or test membership in a DAG\n"
   "  query-grammar       count, condition and sample a mixed topology grammar\n"
   "  verify-grammar      replay a query on a saved grammar\n"
+  "  factor-grammar      factor a disjoint grammar while preserving its language\n"
+  "  verify-factor       replay and check a grammar factorization\n"
   "  verify-plan, verify-symbolic, verify-query   check saved results\n"
   "  refit      reprice a checkpoint or combine two partitions\n"

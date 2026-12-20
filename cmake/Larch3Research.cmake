@@ -15,6 +15,9 @@ target_link_libraries(larch3_runtime PRIVATE ogi::natural)
 target_sources(larch3_runtime PRIVATE
   src/topology_family_cli.cpp
   src/topology_family_compile.cpp
+  src/topology_family_invariant.cpp
+  src/topology_family_factor.cpp
+  src/topology_family_verify_direct.cpp
   src/topology_family_grammar_check.cpp
   src/topology_family_grammar_cli.cpp
   src/topology_family_target.cpp
@@ -22,6 +25,7 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_grammar_query.cpp
   src/topology_family_project.cpp
   src/topology_family_repack.cpp
+  src/topology_family_residual.cpp
   src/topology_family_covers.cpp
   src/topology_family_multiset.cpp
   src/topology_family_tight.cpp

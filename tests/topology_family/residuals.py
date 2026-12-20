@@ -64,6 +64,43 @@ def hybrid(rows, columns, baseline, header):
     debit = [row["lower"] - sum(baseline[s] for s in blocks[i])
              for i, row in enumerate(rows["structural_block"])]
 
+    # Give each projected genotype its own negative coordinate. Incidence
+    # rows and bridge rows can cancel individual coordinates in rounded cuts.
+    # The receipt orders the reference after all named tips.
+    size = len(columns[0])
+
+    @cache
+    def representatives(block):
+        check(0 <= block < len(debit), "foreign incidence block")
+        first = {}
+        labels = []
+        for tip in range(size):
+            genotype = tuple(columns[s - 1][(tip + 1) % size] for s in blocks[block])
+            labels.append(first.setdefault(genotype, tip))
+        check(len(first) == rows["structural_block"][block]["distinct"], "wrong genotype count")
+        return labels
+
+    def incidence(terms, lower):
+        bits = {label: 1 << k for k, label in enumerate(terms)}
+        owners = {b for b, t in terms}
+        check(len(bits) == len(terms) and len(owners) >= 2, "invalid incidence labels")
+        for b, t in terms:
+            check(0 <= t < size and representatives(b)[t] == t, "invalid genotype representative")
+        # Keep distinct observed tuples covered at every block. The number
+        # of binary dependencies supplies the row's maximum valid debit.
+        vectors = {sum(bits.get((b, representatives(b)[t]), 0) for b in owners) for t in range(size)}
+        vectors = {v for v in vectors if v.bit_count() == len(owners)}
+        pivots = {}
+        for v in vectors:
+            while v:
+                index = v.bit_length()
+                if index not in pivots:
+                    pivots[index] = v
+                    break
+                v ^= pivots[index]
+        check(0 < lower <= len(vectors) - len(pivots), "invalid incidence debit")
+        return {-1 - b * size - t: 1 for b, t in terms}
+
     integer_rows, selected = [], []
     total = sum(baseline.values())
     denominator = 1
@@ -75,10 +112,10 @@ def hybrid(rows, columns, baseline, header):
         if kind == "w":
             factors, rhs = weights[i], excess[i]
         elif kind == "b":
-            # Each occurrence of this block carries the same coefficient.
-            # One negative key represents all of them through cut rounding.
             factors, rhs = dict(blocks[i]), debit[i]
-            factors[-i - 1] = -1
+            factors.update({-1 - i * size - t: -1 for t in representatives(i)})
+        elif kind == "m":
+            factors, rhs = incidence(terms, i), i
         elif kind == "c":
             clause = rows["structural_clause"][i]
             check(clause["left_debit"] == clause["right_debit"] == 1, "nonunit R21 clause")
@@ -188,7 +225,7 @@ def pair_bound(active, omitted):
 
 
 def check_exchange(mask, region, parts, informative, leaves):
-    """Every d10 exchange has zero loss, independent of the anchor choice."""
+    """The tested exchanges have zero loss, independent of the anchor choice."""
     whole = (1 << (leaves + 1)) - 1
     parent = min(m for m in parts if mask & m == mask)
     units = parts[parent] + [whole ^ parent]  # The exterior includes the UA.
@@ -350,7 +387,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("campaign", type=Path)
-    parser.add_argument("--case", choices=("d8", "d7", "d5", "d10"))
+    parser.add_argument("--case", choices=("d2", "d5", "d6", "d7", "d8", "d10"))
     args = parser.parse_args()
     for case in ([args.case] if args.case else ("d8", "d7", "d5")):
         panel, prefix = ("public", "target") if case == "d10" else ("validation", "plan")

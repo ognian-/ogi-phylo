@@ -1,3 +1,6 @@
+#include "topology_family_direct.hpp"
+#include "topology_family_factor.hpp"
+#include "topology_family_verify_direct.hpp"
 #include "topology_family_commands.hpp"
 #include "topology_family_grammar_check.hpp"
 #include "topology_family_grammar_query.hpp"
@@ -127,8 +130,8 @@ bool run::emit_grammar(const family_grammar& g, const buffer<uint64_t>& tips,
   return artifact("/grammar.json", [&](byte_sink sink) noexcept {
     json_writer j{sink};
     j.object()
-        .field("schema", "larch3.optimal-grammar.v1")
-        .field("global_coverage", true)
+        .field("schema", opts.refactor ? "larch3.display-grammar.v1" : "larch3.optimal-grammar.v1")
+        .field("global_coverage", !opts.refactor)
         .field("source_sha256", pin)
         .field("reference_sha256", ref)
         .field("observations_sha256", obs)
@@ -142,6 +145,111 @@ bool run::emit_grammar(const family_grammar& g, const buffer<uint64_t>& tips,
     for (size_t i = 0; i < 4; ++i) j.field(names[i], counts[i]);
     j.end();
     return ranks(j, tips) && j.end().finish_line();
+  });
+}
+
+namespace {
+void write_factor(json_writer& j, const family_grammar& before, const family_grammar& after,
+                  const factor_report& f) noexcept {
+  j.key("factor").object()
+      .field("input_nodes", before.nodes.size())
+      .field("input_edges", before.children.size())
+      .field("nodes", after.nodes.size())
+      .field("edges", after.children.size())
+      .field("max_arity", f.max_arity)
+      .field("covers", f.covers)
+      .field("splits", f.splits)
+      .field("fallback", f.fallback).end();
+}
+}  // namespace
+
+bool run::direct_optimal(topology_bound_input input, uint64_t upper, const buffer<uint64_t>& tips,
+                         const topology_bound_report& basis, const buffer<forced_clade>& required,
+                         const dual_report& evidence, const hierarchy_plan& plan, size_t joint_clades) noexcept {
+  direct_result result{memory};
+  const auto& original = result.grammar;
+  const auto start = work.used;
+  if (!direct_chart(input, upper, required, memory, work, result, err)) return false;
+  const auto chart_work = work.used - start;
+  if (result.score > upper || result.score < certificate_lower)
+    return fail(err, errc::invalid_graph, result.score, "direct minimum outside verified bounds");
+  family_math math{memory, work, opts.max_limbs, 0, err};
+  buffer<natural> counts{memory, true};
+  buffer<char> digits{memory, true};
+  if (!check_grammar(original, memory, work, err) ||
+      !grammar_count(original, {}, math, memory, work, counts, err) ||
+      !math.decimal(counts[counts.size() - 1], digits)) return false;
+  const string_view count{digits.data(), digits.size()};
+  family_grammar reduced{memory};
+  factor_report stats{};
+  const auto before_factor = work.used;
+  if (opts.factor && !factor_grammar(original, math, memory, work, reduced, stats, err)) return false;
+  const auto factor_work = work.used - before_factor;
+  const auto& g = opts.factor ? reduced : original;
+  if (!emit_grammar(g, tips, basis, result.score, count)) return false;
+  direct_replay replay{};
+  const auto before_replay = work.used;
+  if (!verify_direct(g, input, result.score, required, opts.max_limbs, memory, work, replay, err)) return false;
+  const auto replay_work = work.used - before_replay;
+  hash_text ref{}, obs{};
+  format_hash(basis.reference_sha256, ref);
+  format_hash(basis.observations_sha256, obs);
+  return artifact("/RESULT.json", [&](byte_sink sink) noexcept {
+    json_writer j{sink};
+    j.object()
+        .field("schema", "larch3.direct-topologies.v1")
+        .field("complete", true)
+        .field("global_coverage", true)
+        .field("scope", "named_rooted_binary")
+        .field("scoring", "unit_free_internal_fixed_reference_ua")
+        .field("source_sha256", pin)
+        .field("reference_sha256", ref)
+        .field("observations_sha256", obs)
+        .field("leaves", tips.size())
+        .field("sites", input.sites)
+        .field(opts.certificate ? "witness_upper" : "insertion_upper", upper)
+        .field("minimum_changes", result.score)
+        .field("represented_trees", count)
+        .field("forced_clades", required.size())
+        .field("retired_informative_sites", result.retired_sites)
+        .field("active_sites", result.active_sites)
+        .field("free_regions", result.free_regions)
+        .field("max_free", result.max_free)
+        .field("max_arity", result.max_arity)
+        .field("max_table_arity", result.max_table)
+        .field("table_cells", result.cells)
+        .field("profiles", result.profiles)
+        .field("joins", result.joins)
+        .field("pruned", result.pruned)
+        .field("chart_work", chart_work)
+        .field("factor_work", factor_work)
+        .field("replay_work", replay_work)
+        .key("replay").object()
+        .field("summarized", replay.summarized)
+        .field("stars", replay.stars)
+        .field("charts", replay.charts)
+        .field("cells", replay.cells)
+        .field("profiles", replay.profiles)
+        .field("joins", replay.joins).end();
+    if (opts.factor) write_factor(j, original, reduced, stats);
+    if (opts.joint) j.field("joint_clades", joint_clades);
+    if (opts.certificate) write_dual(j, evidence);
+    if (opts.repack && !write_repacking(j, plan)) return false;
+    j.key("exclusions").array();
+    for (size_t i = 0; i < required.size(); ++i) {
+      const auto r = required[i];
+      if (!work.take()) return false;
+      j.object().field("mask", r.mask).field("mask_high", r.high).field("site", r.site);
+      if (i >= required.size() - joint_clades) {
+        j.field("joint", true);
+      } else {
+        j.field("weight", r.weight).field("round", r.round);
+        if (r.omission) j.field("omission_floor", r.omission);
+        else j.field("exchange", true);
+      }
+      j.end();
+    }
+    return j.end().end().finish_line();
   });
 }
 
@@ -181,6 +289,29 @@ bool run::grammar_query() noexcept {
   const natural total = partial ? natural{} : inside[inside.size() - 1];
   buffer<char> digits{memory, true};
   if (!math.decimal(total, digits)) return false;
+  if (opts.refactor) {
+    family_grammar reduced{memory};
+    factor_report stats{};
+    const string_view count{digits.data(), digits.size()};
+    if (!factor_grammar(g, math, memory, work, reduced, stats, err) ||
+        !emit_grammar(reduced, tips, basis, score, count)) return false;
+    return artifact("/RESULT.json", [&](byte_sink sink) noexcept {
+      json_writer j{sink};
+      j.object()
+          .field("schema", "larch3.factor-grammar.v1")
+          .field("complete", true)
+          .field("scope", "displayed_named_rooted_binary")
+          .field("global_coverage", false)
+          .field("source_sha256", pin)
+          .field("grammar_sha256", program)
+          .field("reference_sha256", ref)
+          .field("observations_sha256", obs)
+          .field("declared_score", score)
+          .field("represented_trees", count);
+      write_factor(j, g, reduced, stats);
+      return j.end().finish_line();
+    });
+  }
   if ((opts.filters || opts.contains) && !artifact("/conditions.tsv", [&](byte_sink sink) noexcept {
         for (size_t i = 0; i < required.count; ++i)
           if (!work.take(g.words) || !write_mask(sink, required.data + i * g.words, g.words) ||

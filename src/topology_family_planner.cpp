@@ -2,6 +2,7 @@
 #include "topology_family_plan.hpp"
 #include "topology_family_branch.hpp"
 #include "topology_family_target.hpp"
+#include "topology_family_residual.hpp"
 #include "larch3_certificate_cli.hpp"
 #include "topology_family_math.hpp"
 #include "topology_certify_intake.hpp"
@@ -147,6 +148,58 @@ bool run::hierarchy() noexcept {
   if (opts.target && !artifact("/target.tsv", [&](byte_sink sink) noexcept {
         return target(input, ceiling, p, price, memory, work, sink, err) && sink.flush();
       })) return false;
+  buffer<uint64_t> fixed{memory, true}, banned{memory, true};
+  buffer<char> residual{memory, true};
+  if (opts.joint && !artifact("/joint.tsv", [&](byte_sink sink) noexcept {
+        return joint(input, ceiling, p, price, memory, work, sink, err,
+                     opts.residual ? &fixed : nullptr, opts.residual ? &banned : nullptr) && sink.flush();
+      })) return false;
+  if (opts.residual) {
+    buffer<uint8_t> status{memory, true};
+    buffer<uint64_t> need{memory, true}, avoid{memory, true};
+    if (!work.take(input.sites) || !status.resize(input.sites, err) ||
+        !work.take(p.masks.size()) || !need.reserve(p.masks.size(), err)) return false;
+    for (size_t j = 0; j < p.masks.size() - p.words; ++j)
+      if (!need.push(p.masks[j], err)) return false;
+    const auto flag = [&](const buffer<uint64_t>& sites, uint8_t mark) noexcept {
+      for (const auto site : sites) {
+        if (!work.take()) return false;
+        if (!site || site > input.sites || status[site - 1])
+          return fail(err, errc::invalid_graph, site, "invalid binary decision");
+        status[site - 1] = mark;
+      }
+      return true;
+    };
+    if (!flag(fixed, 1) || !flag(banned, 2)) return false;
+    if (!artifact("/binary.tsv", [&](byte_sink sink) noexcept {
+          for (size_t i = 0; i < input.sites; ++i) {
+            if (!work.take()) return false;
+            if (!status[i]) continue;
+            const auto& c = input.columns[i];
+            auto& dst = status[i] == 1 ? need : avoid;
+            const auto start = dst.size();
+            if (!work.take(c.size) || !work.take(p.words)) return false;
+            for (size_t w = 0; w < p.words; ++w)
+              if (!dst.push(0, err)) return false;
+            for (size_t j = 0; j < c.size; ++j) {
+              const auto d = c.deviations[j];
+              if (d.mask != c.deviations[0].mask || d.leaf >= tips.size())
+                return fail(err, errc::invalid_graph, i, "expected binary partition");
+              dst[start + d.leaf / 64] |= uint64_t{1} << (d.leaf % 64);
+            }
+            if (!sink.write(status[i] == 1 ? "required\t" : "forbidden\t") ||
+                !write_uint(sink, i + 1) || !sink.write("\t") ||
+                !write_mask(sink, dst.data() + start, p.words) || !sink.write("\n")) return false;
+          }
+          return sink.flush();
+        })) return false;
+    const symbolic_masks required{need.data(), need.size() / p.words};
+    symbolic_result tree{memory};
+    natural left{};
+    if (!symbolic(tips.size(), &required, 1, {}, math, memory, work, tree, err) ||
+        !residual_count(tree, {avoid.data(), banned.size()}, math, memory, work, left, err) ||
+        !math.decimal(left, residual)) return false;
+  }
   if (opts.probes && !artifact("/branches.tsv", [&](byte_sink sink) noexcept {
         return branch(input, upper, certificate_lower, evidence, prices, opts.probes, math, memory, work,
                       sink, err, &rows) && sink.flush();
@@ -186,6 +239,8 @@ bool run::hierarchy() noexcept {
     if (opts.slack) j.field("slack_rows", rows.rows.size());
     if (opts.repack && !write_repacking(j, p)) return false;
     if (opts.target) j.field("target", true);
+    if (opts.joint) j.field("joint", true);
+    if (opts.residual) j.field("residual_refinements", string_view{residual.data(), residual.size()});
     if (opts.probes) j.field("probes", opts.probes);
     j.key("rounds").array();
     for (auto v : p.rounds) {

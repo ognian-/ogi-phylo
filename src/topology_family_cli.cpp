@@ -5,6 +5,7 @@
 #include "topology_family_proof.hpp"
 #include "topology_family_plan.hpp"
 #include "topology_family_slack.hpp"
+#include "topology_family_target.hpp"
 #include "topology_family_cli.hpp"
 #include "topology_certify_intake.hpp"
 #include "larch3_certificate_cli.hpp"
@@ -22,16 +23,20 @@ namespace matsen::larch3::family_commands {
 constexpr char usage[] =
     "larch3 optimal-topologies --source INPUT.pb --out NEW_DIR [--conditional | --bounded-chart "
     "[--certificate DIR [--slack [--repack]]]] [--grammar [--symbolic-replay]]\n"
+    "larch3 optimal-topologies --source INPUT.pb --out NEW_DIR --direct [--factor] "
+    "[--certificate DIR --slack [--repack [--joint]]]\n"
+    "larch3 factor-grammar --source INPUT.pb --grammar FILE --out NEW_DIR\n"
     "larch3 optimal-topologies --source TREE.pb --out NEW_DIR --tight-covers [--multiset] [--grammar] [queries]\n"
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR [--certificate DIR [--slack [--repack]] [--probes K]]\n"
-    "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --slack [--if-better] [--repack] [--target]\n"
+    "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --slack [--if-better] "
+    "[--repack] [--target [--joint [--residual]]]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
     "[--protect HEX]... --samples N [--seed N]\n"
     "larch3 count-topologies --source DAG.pb --out NEW_DIR [--support] [--proof] [identity]\n"
     "larch3 query-topologies --source DAG.pb --out NEW_DIR [queries] [identity]\n"
     "larch3 query-grammar --source INPUT.pb --grammar FILE --out NEW_DIR [queries]\n"
-    "Replay with verify-topologies, verify-plan, verify-symbolic, verify-count, verify-grammar or verify-query\n"
+    "Replay with verify-topologies, verify-plan, verify-symbolic, verify-count, verify-factor, verify-grammar or verify-query\n"
     "and --result DIR in place of --out NEW_DIR. Repeat the other flags.\n"
     "Queries: [--require HEX]... or --contains FILE (one proper clade mask per line)\n"
     "         [--samples N --seed N]  Exact set membership uses --contains.\n"
@@ -39,6 +44,10 @@ constexpr char usage[] =
     "Identity: --leaf-identity name|node-id  (node IDs require unnamed tips).\n"
     "Limits: --memory-mib 1024 --work 12000000000 --seconds 120 --max-limbs 65536\n"
     "The joint chart uses 2..63 tips (127 with --slack), up to 16 children per region.\n"
+    "Direct emits only a grammar (2..127 tips). Proven free regions bypass the 16-child limit.\n"
+    "Factor searches for disjoint local choices, preserving coupled regions.\n"
+    "Joint propagates strict exclusions after repacking. Plans also need --target.\n"
+    "Residual counts refinements satisfying all joint binary decisions (128 bans per junction).\n"
     "Default and conditional modes replay all remaining refinements.\n"
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
     "certificate must match the named observations of the supplied witness.\n"
@@ -60,7 +69,8 @@ bool options::parse(int argc, char** argv) noexcept {
   plan = cmd == "plan-topologies" || cmd == "verify-plan";
   symbolic = cmd == "symbolic-topologies" || cmd == "verify-symbolic";
   query = cmd == "query-topologies" || cmd == "verify-query";
-  read_grammar = cmd == "query-grammar" || cmd == "verify-grammar";
+  refactor = cmd == "factor-grammar" || cmd == "verify-factor";
+  read_grammar = cmd == "query-grammar" || cmd == "verify-grammar" || refactor;
   const bool count = cmd == "count-topologies" || cmd == "verify-count";
   if (!(optimal || plan || symbolic || query || count || read_grammar)) return false;
   verify = cmd.substr(0, 7) == "verify-";
@@ -76,6 +86,22 @@ bool options::parse(int argc, char** argv) noexcept {
     }
     if (arg == "--grammar" && optimal && !grammar) {
       grammar = true;
+      continue;
+    }
+    if (arg == "--direct" && optimal && !direct) {
+      direct = true;
+      continue;
+    }
+    if (arg == "--factor" && optimal && !factor) {
+      factor = true;
+      continue;
+    }
+    if (arg == "--joint" && (plan || optimal) && !joint) {
+      joint = true;
+      continue;
+    }
+    if (arg == "--residual" && plan && !residual) {
+      residual = true;
       continue;
     }
     if (arg == "--symbolic-replay" && optimal && !stars) {
@@ -171,10 +197,15 @@ bool options::parse(int argc, char** argv) noexcept {
     }
   }
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
-         (!certificate || plan || bounded) && !(bounded && conditional) &&
+         (!certificate || plan || bounded || direct) && !(bounded && conditional) &&
          (!slack || certificate) && (!plan || !probes || certificate) &&
          (!if_better || (slack && !probes)) &&
          (!(target || repack) || slack) && (!read_grammar || program) &&
+         (!joint || ((target || direct) && repack && !probes)) &&
+         (!residual || joint) &&
+         (!refactor || !(samples || filters || contains)) &&
+         (!factor || direct) && (!direct || (!(tight || conditional || bounded || stars || grammar) &&
+                                             (!certificate || slack))) &&
          (!stars || (bounded && grammar)) &&
          (!(protected_count || random_release) || release) &&
          (!release || (samples && !probes && !unions && !filters && !contains)) &&
@@ -201,7 +232,8 @@ run::~run() {
   const char* names[]{"dag.json",        "topologies.pb",  "support.tsv", "RESULT.json",
                       "transitions.bin", "samples.tsv",    "sample.pb",   "scores.tsv",
                       "hierarchy.tsv",   "conditions.tsv", "probes.tsv",  "branches.tsv",
-                      "grammar.tsv",     "grammar.json", "target.tsv", "released.tsv", "protected.tsv"};
+                      "grammar.tsv",     "grammar.json", "target.tsv", "released.tsv", "protected.tsv",
+                      "joint.tsv", "binary.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 
@@ -413,8 +445,8 @@ bool run::optimal() noexcept {
   topology_bound_report basis{};
   uint64_t witness_upper{};
   if (!topology_intake::collect_leaves(source, opts.certificate != nullptr, tips, work, err)) return false;
-  if (tips.size() < 2 || tips.size() > (opts.slack ? 127u : 63u))
-    return fail(err, errc::unsupported, tips.size(), opts.slack ? "slack chart needs 2 to 127 named tips"
+  if (tips.size() < 2 || tips.size() > (opts.slack || opts.direct ? 127u : 63u))
+    return fail(err, errc::unsupported, tips.size(), opts.slack || opts.direct ? "wide chart needs 2 to 127 named tips"
                                                                 : "optimal-topologies needs 2 to 63 named tips");
   if (!topology_intake::check_routes(source, memory, work, opts.certificate ? &witness_upper : nullptr,
                                      nullptr, err) ||
@@ -429,12 +461,15 @@ bool run::optimal() noexcept {
   dual_report evidence{memory};
   buffer<uint64_t> prices{memory, true};
   hierarchy_plan plan{memory};
-  if (opts.slack) {
-    upper = witness_upper;
+  size_t joint_clades{};
+  if (opts.slack || (opts.direct && tips.size() > 63)) {
     slack_rows rows{memory, 1ULL << 20};
-    const plan_prices price{evidence, rows, prices, opts.repack};
-    if (!reprice(input, upper, basis, evidence, prices, &rows) ||
-        !plan_hierarchy(input, upper, memory, work, plan, err, &evidence.sites, &price))
+    const plan_prices price{evidence, rows, prices, opts.repack, opts.joint};
+    if (opts.slack) {
+      upper = witness_upper;
+      if (!reprice(input, upper, basis, evidence, prices, &rows)) return false;
+    } else if (!insertion_upper(input, memory, work, upper, err)) return false;
+    if (!plan_hierarchy(input, upper, memory, work, plan, err, &evidence.sites, opts.slack ? &price : nullptr))
       return false;
     for (size_t i = 0; i + 1 < plan.regions.size(); ++i) {
       const auto& region = plan.regions[i];
@@ -449,6 +484,29 @@ bool run::optimal() noexcept {
       if (!work.take() || !required.push({mask[0], region.site, region.weight, omission, region.round,
                                           plan.words == 2 ? mask[1] : 0}, err)) return false;
     }
+    if (opts.joint) {
+      buffer<uint64_t> sites{memory, true};
+      if (!artifact("/joint.tsv", [&](byte_sink sink) noexcept {
+            return joint(input, upper, plan, price, memory, work, sink, err, &sites) && sink.flush();
+          })) return false;
+      // Only a proved perfect binary partition implies a single clade.
+      // Orient it away from the fixed reference and retain its site ID.
+      for (const auto site : sites) {
+        if (!site || site > input.sites)
+          return fail(err, errc::invalid_graph, site, "invalid joint support coordinate");
+        const auto& c = input.columns[site - 1];
+        if (!work.take(c.size)) return false;
+        __uint128_t key{};
+        for (size_t j = 0; j < c.size; ++j) {
+          const auto d = c.deviations[j];
+          if (d.mask != c.deviations[0].mask || d.leaf >= tips.size())
+            return fail(err, errc::invalid_graph, site, "invalid joint binary partition");
+          key |= __uint128_t{1} << d.leaf;
+        }
+        if (!required.push({uint64_t(key), site, 0, 0, 0, uint64_t(key >> 64)}, err)) return false;
+      }
+      joint_clades = sites.size();
+    }
   } else if (opts.certificate) {
     upper = witness_upper;
     if (!reprice(input, upper, basis, evidence, prices)) return false;
@@ -459,6 +517,7 @@ bool run::optimal() noexcept {
   } else if (!insertion_upper(input, memory, work, upper, err) ||
              !force(input, upper, memory, work, required, err))
     return false;
+  if (opts.direct) return direct_optimal(input, upper, tips, basis, required, evidence, plan, joint_clades);
   const auto initial = required.size();
   if (opts.conditional) {
     if (!family::conditional(input, upper, required, memory, work, bounds, err)) return false;

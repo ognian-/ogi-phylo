@@ -6,7 +6,7 @@ namespace {
 // other token is a leaf. Inserting a new fork before a token and a tip
 // after its subtree enumerates each possible edge, including the UA stem.
 constexpr uint8_t fork_token = 255;
-constexpr size_t max_tips = 63;
+constexpr size_t max_tips = 127;
 struct tree {
   uint8_t token[2 * max_tips - 1]{};
   size_t size{};
@@ -57,7 +57,7 @@ bool price(const tree& t, topology_bound_input input, const buffer<size_t>& vari
 bool insertion_upper(topology_bound_input input, memory_budget& memory, topology_bound_meter& work,
                      uint64_t& upper, error& err) noexcept {
   if (input.leaves < 2 || input.leaves > max_tips)
-    return fail(err, errc::unsupported, input.leaves, "optimal-topologies needs 2 to 63 named tips");
+    return fail(err, errc::unsupported, input.leaves, "insertion needs 2 to 127 named tips");
   if ((input.sites && !input.columns) || input.sites > UINT64_MAX / max_tips)
     return fail(err, errc::invalid_graph, input.sites, "invalid family insertion basis");
   const auto concrete = [](unsigned mask) noexcept { return mask && mask <= 8 && !(mask & (mask - 1)); };

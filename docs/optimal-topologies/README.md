@@ -12,6 +12,8 @@
 
 [A4 and B4](../../publication/A4-B4.md) prove 64 required d7 clades with native repacking. They verify the d7 and d8 families by scoring six unresolved hierarchies each and identify six clades forbidden by the d10 improvement hypothesis.
 
+[A5 and B5](../../publication/A5-B5.md) build optimal grammars directly in the chart. The d7 run preserves all 21,870 trees with 62% less metered work. Joint conditional bounds require 15 clades and forbid nine for a d10 improvement.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.
