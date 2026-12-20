@@ -25,11 +25,15 @@ constexpr char usage[] =
     "[--certificate DIR [--slack [--repack]]]] [--grammar [--symbolic-replay]]\n"
     "larch3 optimal-topologies --source INPUT.pb --out NEW_DIR --direct [--factor] "
     "[--certificate DIR --slack [--repack [--joint]]]\n"
+    "larch3 optimal-topologies --source TREE.pb --out NEW_DIR --certificate DIR --direct "
+    "--frontier [--factor] [--reuse PLAN_DIR]\n"
     "larch3 factor-grammar --source INPUT.pb --grammar FILE --out NEW_DIR\n"
     "larch3 optimal-topologies --source TREE.pb --out NEW_DIR --tight-covers [--multiset] [--grammar] [queries]\n"
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR [--certificate DIR [--slack [--repack]] [--probes K]]\n"
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --slack [--if-better] "
     "[--repack] [--target [--joint [--residual]]]\n"
+    "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
+    "[--if-better] [--reuse PLAN_DIR] [--multiset] [--pairs K [--partitioned]]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
     "[--protect HEX]... --samples N [--seed N]\n"
@@ -48,6 +52,10 @@ constexpr char usage[] =
     "Factor searches for disjoint local choices, preserving coupled regions.\n"
     "Joint propagates strict exclusions after repacking. Plans also need --target.\n"
     "Residual counts refinements satisfying all joint binary decisions (128 bans per junction).\n"
+    "Frontier runs slack, repacking, joint bounds and residual counts. Reuse rechecks a joint residual plan.\n"
+    "Plans profile the constrained regions. Pairs tests K balanced binary pairs. Multiset scores the plan.\n"
+    "Partitioned scores each disjoint surviving family and sums the counts at the minimum.\n"
+    "Direct frontier construction excludes forbidden clades from the chart.\n"
     "Default and conditional modes replay all remaining refinements.\n"
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
     "certificate must match the named observations of the supplied witness.\n"
@@ -100,6 +108,14 @@ bool options::parse(int argc, char** argv) noexcept {
       joint = true;
       continue;
     }
+    if (arg == "--frontier" && (plan || optimal) && !frontier) {
+      frontier = true;
+      continue;
+    }
+    if (arg == "--partitioned" && plan && !partitioned) {
+      partitioned = true;
+      continue;
+    }
     if (arg == "--residual" && plan && !residual) {
       residual = true;
       continue;
@@ -144,7 +160,7 @@ bool options::parse(int argc, char** argv) noexcept {
       tight = true;
       continue;
     }
-    if (arg == "--multiset" && optimal && !multiset) {
+    if (arg == "--multiset" && (optimal || plan) && !multiset) {
       multiset = true;
       continue;
     }
@@ -152,6 +168,8 @@ bool options::parse(int argc, char** argv) noexcept {
     const string_view value{argv[i]};
     if (arg == "--certificate" && (plan || optimal) && !certificate)
       certificate = argv[i];
+    else if (arg == "--reuse" && (plan || optimal) && !reuse)
+      reuse = argv[i];
     else if (arg == "--grammar" && read_grammar && !program)
       program = argv[i];
     else if (arg == "--protect" && symbolic)
@@ -186,6 +204,8 @@ bool options::parse(int argc, char** argv) noexcept {
         if (!numeric(8, max_limbs)) return false;
       } else if (arg == "--probes" && (symbolic || plan)) {
         if (!numeric(64, probes) || probes > 8) return false;
+      } else if (arg == "--pairs" && plan) {
+        if (!numeric(256, pairs)) return false;
       } else if (arg == "--release" && symbolic) {
         if (!numeric(128, release)) return false;
       } else if (arg == "--samples" && (query || symbolic || optimal || read_grammar)) {
@@ -196,7 +216,13 @@ bool options::parse(int argc, char** argv) noexcept {
         return false;
     }
   }
+  if (frontier) {
+    if (!certificate || (!plan && !direct) || probes || slack || repack || target || joint || residual)
+      return false;
+    slack = repack = target = joint = residual = true;
+  }
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
+         (!(reuse || pairs) || frontier) && (!partitioned || pairs) &&
          (!certificate || plan || bounded || direct) && !(bounded && conditional) &&
          (!slack || certificate) && (!plan || !probes || certificate) &&
          (!if_better || (slack && !probes)) &&
@@ -209,7 +235,7 @@ bool options::parse(int argc, char** argv) noexcept {
          (!stars || (bounded && grammar)) &&
          (!(protected_count || random_release) || release) &&
          (!release || (samples && !probes && !unions && !filters && !contains)) &&
-         !(tight && (bounded || conditional)) && (!multiset || tight) &&
+         !(tight && (bounded || conditional)) && (!multiset || tight || (plan && frontier)) &&
          !(optimal && !tight && (filters || contains || samples)) &&
          !(probes && (contains || filters || unions)) && !(contains && filters) && (!(seen & 32) || samples);
 }
@@ -233,7 +259,8 @@ run::~run() {
                       "transitions.bin", "samples.tsv",    "sample.pb",   "scores.tsv",
                       "hierarchy.tsv",   "conditions.tsv", "probes.tsv",  "branches.tsv",
                       "grammar.tsv",     "grammar.json", "target.tsv", "released.tsv", "protected.tsv",
-                      "joint.tsv", "binary.tsv"};
+                      "joint.tsv", "binary.tsv", "plan.json", "profiles.tsv", "frontier.json",
+                      "masses.tsv", "pairs.tsv", "closure.tsv", "partitions.tsv", "prices.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 
@@ -680,6 +707,7 @@ bool run::optimal() noexcept {
   });
 }
 bool run::dispatch() noexcept {
+  if (opts.frontier) return hierarchy();
   if (opts.read_grammar) return grammar_query();
   if (opts.tight) return tight_covers();
   if (opts.optimal) return optimal();

@@ -35,6 +35,24 @@ bool family_math::rewind(size_t mark) noexcept {
   return pool_.resize(mark, err_);
 }
 
+bool family_math::retain(size_t mark, natural& value) noexcept {
+  if (!valid(value)) return false;
+  if (!value.count || value.begin + value.count <= mark) return rewind(mark);
+  if (!work_.take(value.count) || !prepare(value.count)) return false;
+  const auto count = value.count;
+  for (size_t i = 0; i < count; ++i) scratch_[i] = pool_[value.begin + i];
+  return rewind(mark) && store(scratch_.data(), count, value);
+}
+
+bool family_math::import_count(family_math& from, natural value, natural& out) noexcept {
+  if (!from.valid(value)) return false;
+  if (this == &from || !value.count) {
+    out = value;
+    return true;
+  }
+  return store(from.pool_.data() + value.begin, value.count, out);
+}
+
 // Every operation initializes the whole prefix it reads. Do not copy
 // the previous operation's temporary limbs when growing this buffer.
 bool family_math::prepare(size_t count) noexcept {

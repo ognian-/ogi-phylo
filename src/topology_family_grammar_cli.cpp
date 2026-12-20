@@ -165,11 +165,12 @@ void write_factor(json_writer& j, const family_grammar& before, const family_gra
 
 bool run::direct_optimal(topology_bound_input input, uint64_t upper, const buffer<uint64_t>& tips,
                          const topology_bound_report& basis, const buffer<forced_clade>& required,
-                         const dual_report& evidence, const hierarchy_plan& plan, size_t joint_clades) noexcept {
+                         const dual_report& evidence, const hierarchy_plan& plan, size_t joint_clades,
+                         symbolic_masks forbidden) noexcept {
   direct_result result{memory};
   const auto& original = result.grammar;
   const auto start = work.used;
-  if (!direct_chart(input, upper, required, memory, work, result, err)) return false;
+  if (!direct_chart(input, upper, required, memory, work, result, err, forbidden)) return false;
   const auto chart_work = work.used - start;
   if (result.score > upper || result.score < certificate_lower)
     return fail(err, errc::invalid_graph, result.score, "direct minimum outside verified bounds");
@@ -190,6 +191,16 @@ bool run::direct_optimal(topology_bound_input input, uint64_t upper, const buffe
   direct_replay replay{};
   const auto before_replay = work.used;
   if (!verify_direct(g, input, result.score, required, opts.max_limbs, memory, work, replay, err)) return false;
+  // An implicit clade inside REFINE also counts as a violation.
+  for (size_t i = 0; i < forbidden.count; ++i) {
+    const symbolic_masks query{forbidden.data + i * g.words, 1};
+    const auto mark = math.checkpoint();
+    buffer<natural> hits{memory, true};
+    if (!grammar_count(g, query, math, memory, work, hits, err)) return false;
+    if (hits[hits.size() - 1].count)
+      return fail(err, errc::invalid_graph, i, "grammar displays a forbidden clade");
+    if (!math.rewind(mark)) return false;
+  }
   const auto replay_work = work.used - before_replay;
   hash_text ref{}, obs{};
   format_hash(basis.reference_sha256, ref);
@@ -233,6 +244,11 @@ bool run::direct_optimal(topology_bound_input input, uint64_t upper, const buffe
         .field("joins", replay.joins).end();
     if (opts.factor) write_factor(j, original, reduced, stats);
     if (opts.joint) j.field("joint_clades", joint_clades);
+    if (opts.frontier)
+      j.field("forbidden_clades", forbidden.count)
+          .field("skipped_subsets", result.skipped_subsets)
+          .field("bypassed_free", result.bypassed_free)
+          .field("reused", bool(opts.reuse));
     if (opts.certificate) write_dual(j, evidence);
     if (opts.repack && !write_repacking(j, plan)) return false;
     j.key("exclusions").array();

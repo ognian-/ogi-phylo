@@ -278,7 +278,7 @@ class Pricing:
         x, y = self.patterns[s], self.patterns[t]
         return bridge(x, y, None) if incompatible(x, y) else 0
 
-    def packed(self, row, floors, perfect):
+    def packed(self, row, floors, perfect, merged=None):
         zero = {s for q in self.fixed | perfect for s in self.groups[q]}
         scale, text = row["packed_d"], row["packing"]
 
@@ -308,6 +308,8 @@ class Pricing:
                 check(incompatible(x, y), "projected pair lacks incidence cycle")
                 body = {a: 1, b: 1}
                 rhs = max(bridge(x, y, self.patterns.get(q)) for q in perfect | {0})
+                if merged:
+                    rhs = max(rhs, bridge(x, y, merged))
                 index = (a, b)
             else:
                 index = number(key)
@@ -323,7 +325,7 @@ class Pricing:
         check(value == row["packed_n"], "wrong repacked numerator")
         return value > scale * self.target
 
-    def decision(self, row, perfect, positive):
+    def decision(self, row, perfect, positive, merged=None):
         # A contradiction may involve both failed branches of one site or
         # two different perfect partitions with a cycle in their incidence graph.
         conflicts = {(s, s) for s in perfect & positive}
@@ -339,6 +341,8 @@ class Pricing:
             lower = max(self.initial[s], int(s in positive))
             for t in perfect:
                 lower = max(lower, self.single(s, t))
+            if merged and s not in perfect and s not in self.fixed and incompatible(self.patterns[s], merged):
+                lower = max(lower, bridge(self.patterns[s], merged, None))
             if lower:
                 for site in copies:
                     floors[site] = lower
@@ -347,7 +351,7 @@ class Pricing:
         for body, rhs, price in self.selected:
             direct += price * max(0, sum(floors[s] * c for s, c in body.items()) - rhs)
         check((row["direct_n"], row["direct_d"]) == (direct, self.den), "wrong direct price")
-        exceeds = self.packed(row, floors, perfect)
+        exceeds = self.packed(row, floors, perfect, merged)
         return exceeds or direct > self.den * self.target
 
 

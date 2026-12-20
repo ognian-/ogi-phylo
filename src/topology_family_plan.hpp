@@ -2,6 +2,8 @@
 
 #include "topology_family_repack.hpp"
 
+#include <ogi/string_view.hpp>
+
 namespace matsen::family {
 
 struct slack_rows;
@@ -11,6 +13,9 @@ struct plan_prices {
   const slack_rows& rows;
   const buffer<uint64_t>& residual;
   bool repack{}, target{};
+  // Optional canonical RESULT.json. The caller pins the whole report.
+  // Only successful omission packings are reused, after exact checking.
+  ogi::string_view reuse{};
 };
 
 struct plan_round {

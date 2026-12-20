@@ -4,6 +4,8 @@
 #include "topology_family_dual.hpp"
 #include "topology_family_slack.hpp"
 
+#include <ogi/parse_decimal_u64.hpp>
+
 namespace matsen::family {
 namespace {
 
@@ -34,6 +36,68 @@ struct unit {
 struct component {
   size_t begin{}, end{};
   uint64_t lower{};
+};
+
+// Read just the canonical array emitted by write_repacking. The caller
+// checks the complete report against the regenerated one. Keep one site
+// in lookahead so a record can only be used in normal candidate order.
+struct saved_packings {
+  ogi::string_view text;
+  topology_bound_meter& work;
+  error& err;
+  size_t pos{};
+  uint64_t site{};
+
+  bool invalid() noexcept {
+    return fail(err, errc::malformed, pos, "invalid saved omission packing");
+  }
+  bool take(ogi::string_view token) noexcept {
+    if (!text.substr(pos).starts_with(token)) return false;
+    pos += token.size();
+    return true;
+  }
+  bool number(uint64_t& value) noexcept {
+    const auto start = pos;
+    while (pos < text.size() && text[pos] >= '0' && text[pos] <= '9') ++pos;
+    const auto digits = text.substr(start, pos - start);
+    return !(digits.size() > 1 && digits[0] == '0') && ogi::parse_decimal_u64(digits, value);
+  }
+  bool next(bool initial) noexcept {
+    if (take("]")) {
+      site = 0;
+      return (pos < text.size() && (text[pos] == ',' || text[pos] == '}')) || invalid();
+    }
+    return ((initial || take(",")) && take("{\"site\":") && number(site) && site) || invalid();
+  }
+  bool open() noexcept {
+    // Charge both the unique-field scan and parsing before touching bytes.
+    if (!work.take(text.size()) || !work.take(text.size())) return false;
+    constexpr ogi::string_view key{"\"repacking\":"};
+    const auto at = text.find(key);
+    if (at == text.npos || !at || (text[at - 1] != ',' && text[at - 1] != '{')) return invalid();
+    pos = at + key.size();
+    if (text.substr(pos).contains(key) || !take("[")) return invalid();
+    return next(true);
+  }
+  bool read(size_t round, size_t rows, repack_result& fit) noexcept {
+    uint64_t saved_round{};
+    // Pivots describe the original run. Check the producer's limit but
+    // never use this diagnostic in the proof or in the work ledger.
+    if (!take(",\"round\":") || !number(saved_round) || saved_round != round ||
+        !take(",\"numerator\":") || !number(fit.numerator) ||
+        !take(",\"denominator\":") || !number(fit.denominator) || !fit.denominator ||
+        !take(",\"pivots\":") || !number(fit.pivots) || fit.pivots > 4096 ||
+        !take(",\"terms\":[")) return invalid();
+    while (!take("]")) {
+      uint64_t row{}, mass{};
+      if ((!fit.terms.empty() && !take(",")) || !take("[") || !number(row) || row >= rows ||
+          !take(",") || !number(mass) || !take("]") || fit.terms.size() == rows) return invalid();
+      if (!work.take() || (fit.terms.size() == fit.terms.capacity() && !work.take(fit.terms.size())) ||
+          !fit.terms.push({size_t(row), mass}, err)) return false;
+    }
+    if (!take("}")) return invalid();
+    return next(false);
+  }
 };
 
 struct planner {
@@ -344,6 +408,9 @@ struct planner {
   // coordinates before we let it restrict the chart.
   bool repack(const plan_prices& price, plan_round& round) noexcept {
     const auto n = b.site_group.size();
+    const bool reuse = !price.reuse.empty();
+    saved_packings saved{price.reuse, work, err};
+    if (reuse && !saved.open()) return false;
     buffer<uint64_t> floors{memory, true};
     if (!work.take(n) || !floors.resize(n, err)) return false;
     for (size_t i = 0; i < p.size(); ++i) {
@@ -351,6 +418,7 @@ struct planner {
       auto& x = p[i];
       if (!x.active || x.proof.site || b.groups[i].count != 2) continue;
       ++round.attempted;
+      if (reuse && saved.site != b.groups[i].site) continue;
       if (!work.take(n)) return false;
       for (size_t s = 0; s < n; ++s) {
         const auto g = b.site_group[s];
@@ -360,8 +428,17 @@ struct planner {
       if (!checked_add(round.base, x.active, base))
         return fail(err, errc::overflow, i, "shifted hierarchy base overflows");
       repack_result fit{memory};
-      if (!repack_rows(price.rows, floors.data(), n, base, memory, work, fit, err)) return false;
-      if (fit.numerator <= __uint128_t(upper) * fit.denominator) continue;
+      if (reuse) {
+        if (!saved.read(out.rounds.size() + 1, price.rows.rows.size(), fit) ||
+            !check_repack(price.rows, floors.data(), n, base, fit.terms.data(), fit.terms.size(),
+                          fit.numerator, fit.denominator, memory, work, err)) return false;
+      } else if (!repack_rows(price.rows, floors.data(), n, base, memory, work, fit, err)) {
+        return false;
+      }
+      if (fit.numerator <= __uint128_t(upper) * fit.denominator) {
+        if (reuse) return fail(err, errc::malformed, i, "saved packing does not exclude omission");
+        continue;
+      }
       const auto cost = fit.numerator / fit.denominator + (fit.numerator % fit.denominator != 0);
       x.proof = {b.groups[i].site, x.active, cost, out.rounds.size() + 1, x.size};
       x.proof.repacked = true;
@@ -373,7 +450,7 @@ struct planner {
       ++round.repacked;
       ++round.added;
     }
-    return true;
+    return !saved.site || saved.invalid();
   }
 
   // Find the least containing region. Around that junction every forced
@@ -579,6 +656,8 @@ struct planner {
   }
 
   bool run(topology_bound_input input, const buffer<uint64_t>* seed_sites, const plan_prices* prices) noexcept {
+    if (prices && !prices->reuse.empty() && !prices->repack)
+      return fail(err, errc::invalid_graph, 0, "saved omission packings require a repack pass");
     if (!work.take(0) || !prepare(input)) return false;
     if (seed_sites) {
       for (const auto site : *seed_sites) {

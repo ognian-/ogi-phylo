@@ -8,18 +8,62 @@ namespace matsen::family {
 namespace {
 
 using larch3::family_commands::write_uint;
+using topology_bound_detail::partition;
 constexpr size_t none = SIZE_MAX;
 
 struct marker {
   bool required{}, rejected{}, pay{}, force{};
   uint64_t excess{};
-  size_t offset{};
+  size_t offset{none};
 };
 struct edge {
   size_t a, b;
 };
 struct origin {
   size_t first, second;
+};
+
+constexpr ogi::string_view joint_header =
+    "record\tround\tsite\tstates\tweight\ttarget\tbase\tdirect_n\tdirect_d\tpacked_n"
+    "\tpacked_d\trejected\ttested\tperfect\tpositive\twork\tpacking\n";
+
+// The replay meter pays for all bytes before parsing. Historical work
+// counters are checked for consistency, never used as permission to run.
+struct proof_reader {
+  ogi::string_view rest{};
+  uint64_t reported{};
+
+  bool take(ogi::string_view token) noexcept {
+    if (!rest.starts_with(token)) return false;
+    rest = rest.substr(token.size());
+    return true;
+  }
+  bool number(uint64_t& value) noexcept {
+    size_t i = 0;
+    value = 0;
+    while (i < rest.size() && rest[i] >= '0' && rest[i] <= '9') {
+      const auto digit = unsigned(rest[i] - '0');
+      if ((i && !value) || value > (UINT64_MAX - digit) / 10) return false;
+      value = value * 10 + digit;
+      ++i;
+    }
+    if (!i) return false;
+    rest = rest.substr(i);
+    return true;
+  }
+  bool expect(uint64_t value) noexcept {
+    uint64_t n{};
+    return number(n) && value == n;
+  }
+  bool field(uint64_t value) noexcept { return expect(value) && take("\t"); }
+  bool counter(bool summary) noexcept {
+    uint64_t step{};
+    if (!number(step) || !take("\t") || !step) return false;
+    if (!summary) return checked_add(reported, step, reported);
+    if (step <= reported) return false;
+    reported = step;
+    return true;
+  }
 };
 
 struct search {
@@ -41,6 +85,9 @@ struct search {
   uint64_t positive{}, round{};
   buffer<uint8_t> grid_cost{memory, true}, cache{memory, true};
   uint64_t tested{}, excluded{}, forbidden{}, start{work.used};
+  proof_reader prior{};
+  buffer<uint64_t> masks{memory, true};
+  partition merged{};
 
   bool conflict(size_t a, size_t c) const noexcept {
     return (b.conflicts[a * b.graph_words + c / 64] >> (c % 64)) & 1;
@@ -129,10 +176,9 @@ struct search {
   // change on the q step. Minimize the sum of local grid bounds over all
   // q component trees and bridge assignments. Any unobserved character
   // state can map to an observed state without increasing the score.
-  bool bridge(size_t i, size_t j, size_t q, uint64_t& rhs) noexcept {
-    const auto& x = b.groups[i];
-    const auto& y = b.groups[j];
-    const unsigned d = q == none ? 1 : b.groups[q].count;
+  bool grid_bound(const partition& x, const partition& y, const partition* q,
+                  uint64_t& rhs, bool incompatible = true) noexcept {
+    const unsigned d = q ? q->count : 1;
     unsigned cells[16]{}, grid[4]{}, count{};
     for (unsigned a = 0; a < x.count; ++a) {
       const auto* u = x.states + a * b.state_words;
@@ -141,7 +187,7 @@ struct search {
         const auto bit = 1u << (4 * a + c);
         cells[count++] = bit;
         for (unsigned k = 0; k < d; ++k) {
-          const auto* t = q == none ? u : b.groups[q].states + k * b.state_words;
+          const auto* t = q ? q->states + k * b.state_words : u;
           if (!work.take(b.state_words)) return false;
           for (size_t w = 0; w < b.state_words; ++w) {
             if (u[w] & v[w] & t[w]) {
@@ -195,8 +241,36 @@ struct search {
           }
     }
     const auto below = unsigned(x.count + y.count - 2);
-    // Only incompatible i,j reach this function.
-    rhs = best > below ? best - below : 1;
+    rhs = best > below ? best - below : unsigned(incompatible);
+    return true;
+  }
+
+  bool bridge(size_t i, size_t j, size_t q, uint64_t& rhs) noexcept {
+    return grid_bound(b.groups[i], b.groups[j], q == none ? nullptr : &b.groups[q], rhs);
+  }
+
+  // Two compatible distinct perfect binary partitions have three occupied
+  // intersection classes. They change on two distinct edges and hence the
+  // tuple itself is a perfect three-state character, including the UA.
+  bool combine(size_t a, size_t c) noexcept {
+    uint64_t size{};
+    if (!checked_mul(b.state_words, 4, size) || size > SIZE_MAX)
+      return fail(err, errc::overflow, a, "joint character size overflows");
+    if (!work.take(size) || !masks.resize(size_t(size), err)) return false;
+    unsigned n{};
+    for (size_t i = 0; i < 2; ++i)
+      for (size_t j = 0; j < 2; ++j) {
+        uint64_t bits{};
+        for (size_t w = 0; w < b.state_words; ++w) {
+          const auto word = b.groups[a].states[i * b.state_words + w] &
+                            b.groups[c].states[j * b.state_words + w];
+          masks[n * b.state_words + w] = word;
+          bits |= word;
+        }
+        n += bits != 0;
+      }
+    if (n != 3) return fail(err, errc::invalid_graph, a, "invalid joint binary intersection");
+    merged = {0, masks.data(), 0, 3};
     return true;
   }
 
@@ -277,6 +351,11 @@ struct search {
         if (!projection(i, p, none, lower)) return false;
         if (lower > g.excess) g.excess = lower;
       }
+      if (merged.states && !g.required && i != q) {
+        uint64_t lower{};
+        if (!grid_bound(b.groups[i], merged, nullptr, lower, false)) return false;
+        if (lower > g.excess) g.excess = lower;
+      }
     }
     base = b.distinct_floor;
     direct = price.base.numerator;
@@ -297,7 +376,18 @@ struct search {
   // On the zero branch remove every copy of a known perfect partition
   // from the original rows. Repack those inequalities together with new
   // projected rows, under one unit capacity per original coordinate.
-  bool condition(size_t q, size_t& impossible) noexcept {
+  bool conditional_bound(size_t q, size_t k, uint64_t& rhs) noexcept {
+    auto& conditional = cache[groups[q].offset + k];
+    if (!conditional) {
+      uint64_t lower{};
+      if (!bridge(pairs[k].a, pairs[k].b, q, lower)) return false;
+      conditional = uint8_t(lower);
+    }
+    if (conditional > rhs) rhs = conditional;
+    return true;
+  }
+
+  bool condition(size_t q, size_t& impossible, size_t second = none, size_t first_extra = none) noexcept {
     rows.reset();
     source.clear();
     rows.sites = floors.size();
@@ -330,14 +420,14 @@ struct search {
         if (!projection(i, j, q, rhs)) return false;
       } else {
         rhs = cache[k];
-        if (q != none) {
-          auto& conditional = cache[groups[q].offset + k];
-          if (!conditional) {
-            uint64_t lower{};
-            if (!bridge(i, j, q, lower)) return false;
-            conditional = uint8_t(lower);
-          }
-          if (conditional > rhs) rhs = conditional;
+        if (q != none && !conditional_bound(q, k, rhs)) return false;
+        if (second != none && !conditional_bound(second, k, rhs)) return false;
+        for (size_t h = first_extra; h < perfect.size(); ++h)
+          if (!work.take() || !conditional_bound(perfect[h], k, rhs)) return false;
+        if (merged.states) {
+          uint64_t lower{};
+          if (!grid_bound(b.groups[i], b.groups[j], &merged, lower)) return false;
+          if (lower > rhs) rhs = lower;
         }
       }
       const auto x = groups[i].excess;
@@ -397,6 +487,50 @@ struct search {
     return encode(result, impossible);
   }
 
+  // Match a strictly increasing subsequence of today's reconstructed
+  // rows. The file names a receipt row or two original sites, never the
+  // coefficients or right sides. The same integer capacity check applies
+  // to old and newly discovered packings.
+  bool replay_probe(size_t i, bool pay, edge contradiction, uint64_t base,
+                    uint64_t direct, uint64_t den, size_t impossible, bool& reject) noexcept {
+    const bool summary = i == none;
+    uint64_t numerator{}, scale{}, decision{};
+    if (!prior.take(summary ? "summary\t" : pay ? "positive\t" : "perfect\t") ||
+        !prior.field(round) || !prior.field(summary ? 0 : b.groups[i].site) ||
+        !prior.field(summary ? 0 : b.groups[i].count) || !prior.field(summary ? 0 : b.capacities[i]) ||
+        !prior.field(ceiling) || !prior.field(base) || !prior.field(direct) || !prior.field(den) ||
+        !prior.number(numerator) || !prior.take("\t") || !prior.number(scale) || !prior.take("\t") ||
+        !prior.number(decision) || !prior.take("\t") || !prior.field(tested) ||
+        !prior.field(perfect.size()) || !prior.field(positive) || !prior.counter(summary)) return false;
+    if (contradiction.a != none || impossible != none) {
+      reject = true;
+      if (decision != 1 || numerator || scale || !prior.take("!")) return false;
+      if (contradiction.a != none)
+        return prior.expect(b.groups[contradiction.a].site) && prior.take("+") &&
+               prior.expect(b.groups[contradiction.b].site) && prior.take("\n");
+      return prior.expect(impossible) && prior.take("\n");
+    }
+
+    buffer<repack_term> terms{memory, true};
+    size_t at{};
+    while (!prior.take("\n")) {
+      uint64_t first{}, second{}, mass{};
+      if ((!terms.empty() && !prior.take(",")) || !prior.number(first) ||
+          (prior.take("+") && (!prior.number(second) || !second)) ||
+          !prior.take("=") || !prior.number(mass)) return false;
+      while (at < source.size() && (source[at].first != first || source[at].second != second)) {
+        if (!work.take()) return false;
+        ++at;
+      }
+      if (at == source.size() || !work.take() || !push(terms, repack_term{at, mass})) return false;
+      ++at;
+    }
+    if (!check_repack(rows, floors.data(), floors.size(), base, terms.data(), terms.size(),
+                      numerator, scale, memory, work, err)) return false;
+    reject = direct > __uint128_t(ceiling) * den || numerator > __uint128_t(ceiling) * scale;
+    return decision == uint64_t(reject);
+  }
+
   // Every branch in a round starts from the same commitments. A positive
   // probe raises all copies by one. A perfect probe removes all copies
   // from the packing and enables conditional inequalities. A rejected
@@ -422,9 +556,11 @@ struct search {
     if (!conflict_found) {
       den = price.base.denominator;
       if (!shift(q, base, direct, pay ? i : none) || !condition(q, impossible)) return false;
-      if (impossible == none &&
+      if (!prior.rest.data() && impossible == none &&
           !repack_rows(rows, floors.data(), floors.size(), base, memory, work, result, err)) return false;
     }
+    if (prior.rest.data())
+      return replay_probe(i, pay, contradiction, base, direct, den, impossible, reject);
     reject = conflict_found || impossible != none || direct > __uint128_t(ceiling) * den ||
              result.numerator > __uint128_t(ceiling) * result.denominator;
     if (!sink.write(summary ? "summary" : pay ? "positive" : "perfect") || !field(round) ||
@@ -439,9 +575,11 @@ struct search {
     return encode(result, impossible);
   }
 
-  bool propagate(buffer<uint64_t>* perfect_sites, buffer<uint64_t>* forbidden_sites) noexcept {
-    if (!sink.write("record\tround\tsite\tstates\tweight\ttarget\tbase\tdirect_n\tdirect_d\tpacked_n"
-                    "\tpacked_d\trejected\ttested\tperfect\tpositive\twork\tpacking\n")) return false;
+  bool propagate(buffer<uint64_t>* perfect_sites, buffer<uint64_t>* forbidden_sites,
+                 joint_state* state) noexcept {
+    if (prior.rest.data()) {
+      if (!work.take(prior.rest.size()) || !prior.take(joint_header)) return false;
+    } else if (!sink.write(joint_header)) return false;
     for (round = 1;; ++round) {
       const auto settled = perfect.size() + positive;
       edge contradiction{none, none};
@@ -477,7 +615,7 @@ struct search {
       bool rejected{};
       if (!probe(none, false, contradiction, rejected)) return false;
       if (rejected)
-        return (!perfect_sites && !forbidden_sites) ||
+        return (!perfect_sites && !forbidden_sites && !state) ||
                fail(err, errc::invalid_graph, round, "joint target incompatible with witness");
       if (settled == perfect.size() + positive) break;
     }
@@ -493,6 +631,315 @@ struct search {
       for (const auto i : candidates)
         if (groups[i].rejected && b.groups[i].count == 2 &&
             !forbidden_sites->push(b.groups[i].site, err)) return false;
+    }
+    if (state) {
+      if (!work.take(candidates.size())) return false;
+      state->perfect.clear();
+      state->positive.clear();
+      state->unresolved.clear();
+      for (const auto i : candidates) {
+        const auto& g = groups[i];
+        auto& list = g.required ? state->perfect : g.rejected ? state->positive : state->unresolved;
+        if (!push(list, b.groups[i].site)) return false;
+      }
+    }
+    return true;
+  }
+
+  size_t representative(uint64_t site) const noexcept {
+    if (!site || site > b.site_group.size()) return none;
+    const auto i = b.site_group[site - 1];
+    if (i >= groups.size() || groups[i].offset == none || b.groups[i].site != site) return none;
+    return i;
+  }
+
+  // The caller validated the commitments for this hierarchy. Rebuild the
+  // shared condition cache without replaying the probe history a second time.
+  bool install(const joint_state& state) noexcept {
+    round = 1;
+    const auto mark = [&](const buffer<uint64_t>& sites, bool zero, bool paid) noexcept {
+      for (auto s : sites) {
+        if (!work.take()) return false;
+        const auto i = representative(s);
+        if (i == none || groups[i].force)
+          return fail(err, errc::invalid_graph, s, "foreign or duplicated joint commitment");
+        auto& g = groups[i];
+        g.force = true;
+        g.required = zero;
+        g.rejected = paid;
+        if (!zero) continue;
+        for (const auto p : perfect) {
+          if (!work.take()) return false;
+          if (conflict(p, i)) return fail(err, errc::invalid_graph, s, "contradictory joint commitments");
+        }
+        if (!push(perfect, i)) return false;
+      }
+      return true;
+    };
+    if (!mark(state.perfect, true, false) || !mark(state.positive, false, true) ||
+        !mark(state.unresolved, false, false) || !work.take(candidates.size())) return false;
+    for (const auto i : candidates)
+      if (!groups[i].force) return fail(err, errc::invalid_graph, i, "missing joint commitment");
+    for (size_t k = 0; k < pairs.size(); ++k) {
+      if (!work.take()) return false;
+      const auto [i, j] = pairs[k];
+      if (groups[i].required || groups[j].required) continue;
+      uint64_t rhs = cache[k];
+      for (const auto p : perfect)
+        if (!conditional_bound(p, k, rhs)) return false;
+      cache[k] = uint8_t(rhs);
+    }
+    return true;
+  }
+
+  bool pair_branch(size_t ordinal, size_t a, size_t c, unsigned branch, uint8_t& rejected) noexcept {
+    const auto before = work.used;
+    if (!work.take()) return false;
+    const auto q = (branch & 2) ? none : a;
+    const auto second = (branch & 1) ? none : c;
+    edge contradiction{none, none};
+    for (const auto p : perfect) {
+      if (!work.take()) return false;
+      if (q != none && conflict(p, q)) contradiction = {p, q};
+      if (second != none && conflict(p, second)) contradiction = {p, second};
+    }
+    if (!branch && conflict(a, c)) contradiction = {a, c};
+    const bool incompatible = contradiction.a != none;
+    uint64_t base{}, direct{}, den{};
+    repack_result result{memory};
+    size_t impossible = none;
+    if (!incompatible) {
+      // Temporarily extend the permanent commitments by the second answer.
+      // The first uses exactly the one-probe path. No outcome is carried
+      // to another branch or another pair.
+      if (second != none) {
+        if (!push(perfect, c)) return false;
+        groups[c].required = true;
+      } else {
+        groups[c].rejected = true;
+      }
+      if (!branch && !combine(a, c)) return false;
+      den = price.base.denominator;
+      if (!shift(q, base, direct, q == none ? a : none) || !condition(q, impossible, second))
+        return false;
+      if (impossible == none &&
+          !repack_rows(rows, floors.data(), floors.size(), base, memory, work, result, err)) return false;
+      merged = {};
+      if (second != none) perfect.pop();
+      groups[c].required = groups[c].rejected = false;
+    }
+    const bool closed = incompatible || impossible != none || direct > __uint128_t(ceiling) * den ||
+                        result.numerator > __uint128_t(ceiling) * result.denominator;
+    if (closed) rejected |= uint8_t(1u << branch);
+    if (!sink.write("pair") || !field(ordinal) || !field(b.groups[a].site) || !field(b.groups[c].site) ||
+        !field(branch) || !field(ceiling) || !field(base) || !field(direct) || !field(den) ||
+        !field(result.numerator) || !field(result.denominator) || !field(closed) ||
+        !field(work.used - before)) return false;
+    if (incompatible)
+      return sink.write("\t!") && write_uint(sink, b.groups[contradiction.a].site) &&
+             sink.write("+") && write_uint(sink, b.groups[contradiction.b].site) && sink.write("\n");
+    return encode(result, impossible);
+  }
+
+  bool sweep(const buffer<joint_pair>& requests, buffer<uint8_t>& rejected) noexcept {
+    if (!work.take(requests.size()) || !rejected.reserve(requests.size(), err) ||
+        !sink.write("record\tordinal\tfirst\tsecond\tbranch\ttarget\tbase\tdirect_n\tdirect_d\tpacked_n"
+                    "\tpacked_d\trejected\twork\tpacking\n")) return false;
+    rejected.clear();
+    for (const auto [left, right] : requests) {
+      const auto a = representative(left), c = representative(right);
+      if (a == none || c == none || a == c || b.groups[a].count != 2 || b.groups[c].count != 2 ||
+          groups[a].required || groups[a].rejected || groups[c].required || groups[c].rejected)
+        return fail(err, errc::invalid_graph, rejected.size(), "expected two unresolved binary supports");
+      uint8_t bits{};
+      for (unsigned branch = 0; branch < 4; ++branch)
+        if (!pair_branch(rejected.size(), a, c, branch, bits)) return false;
+      if (!rejected.push(bits, err)) return false;
+    }
+    return true;
+  }
+};
+
+// Each binary support contributes two literals, even for perfection and
+// odd for excess. Every rejected conjunction (a,b) supplies a -> !b and
+// b -> !a. Crossing supports already reject their joint perfect branch.
+struct implications {
+  search& s;
+  buffer<size_t> variables{s.memory, true}, index{s.memory, true}, ordered{s.memory, true};
+  buffer<uint64_t> graph{s.memory, true};
+  size_t words{};
+
+  bool reaches(size_t a, size_t b) const noexcept {
+    return (graph[a * words + b / 64] >> (b % 64)) & 1;
+  }
+  void set(size_t a, size_t b) noexcept {
+    graph[a * words + b / 64] |= uint64_t{1} << (b % 64);
+  }
+  void forbid(size_t a, size_t b) noexcept {
+    set(a, b ^ 1);
+    set(b, a ^ 1);
+  }
+
+  bool prepare() noexcept {
+    if (!s.work.take(s.groups.size()) || !index.resize(s.groups.size(), s.err)) return false;
+    for (auto& i : index) i = none;
+    for (const auto i : s.candidates) {
+      if (!s.work.take()) return false;
+      if (s.groups[i].required || s.groups[i].rejected || s.b.groups[i].count != 2) continue;
+      for (const auto p : s.perfect) {
+        if (!s.work.take()) return false;
+        if (s.conflict(i, p))
+          return fail(s.err, errc::invalid_graph, i, "unresolved site conflicts with established perfect site");
+      }
+      index[i] = 2 * variables.size();
+      if (!s.push(variables, i)) return false;
+    }
+    if (!s.work.take(s.b.site_group.size()) || !ordered.reserve(variables.size(), s.err)) return false;
+    for (size_t site = 0; site < s.b.site_group.size(); ++site) {
+      const auto i = s.representative(site + 1);
+      if (i != none && index[i] != none && !ordered.push(i, s.err)) return false;
+    }
+    words = (2 * variables.size() + 63) / 64;
+    return true;
+  }
+
+  bool build(const buffer<joint_pair>& requests, const buffer<uint8_t>& rejected) noexcept {
+    if (rejected.size() != requests.size())
+      return fail(s.err, errc::invalid_graph, rejected.size(), "incomplete pair decisions");
+    if (!prepare()) return false;
+    const auto literals = 2 * variables.size();
+    uint64_t cells{};
+    if (!checked_mul(literals, words, cells) || cells > SIZE_MAX)
+      return fail(s.err, errc::overflow, literals, "pair implication table overflows");
+    if (!s.work.take(cells) || !graph.resize(size_t(cells), s.err)) return false;
+    for (size_t i = 0; i < variables.size(); ++i) {
+      if (!s.work.take(i + 1)) return false;
+      set(2 * i, 2 * i);
+      set(2 * i + 1, 2 * i + 1);
+      for (size_t j = 0; j < i; ++j)
+        if (s.conflict(variables[i], variables[j])) forbid(2 * i, 2 * j);
+    }
+    for (size_t i = 0; i < requests.size(); ++i) {
+      if (!s.work.take(4)) return false;
+      const auto a = s.representative(requests[i].first), b = s.representative(requests[i].second);
+      if (a == none || b == none || a == b || index[a] == none || index[b] == none || rejected[i] > 15)
+        return fail(s.err, errc::invalid_graph, i, "invalid pair implication");
+      for (unsigned j = 0; j < 4; ++j)
+        if (rejected[i] & (1u << j)) forbid(index[a] + j / 2, index[b] + j % 2);
+    }
+    // Transitive closure includes the literal itself. Keep this table
+    // immutable across all tests, including any successful deductions.
+    for (size_t k = 0; k < literals; ++k) {
+      if (!s.work.take(literals)) return false;
+      for (size_t i = 0; i < literals; ++i) {
+        if (!reaches(i, k)) continue;
+        if (!s.work.take(words)) return false;
+        for (size_t w = 0; w < words; ++w)
+          graph[i * words + w] |= graph[k * words + w];
+      }
+    }
+    return true;
+  }
+
+  bool labels(size_t literal, unsigned paid) noexcept {
+    if (!s.work.take(ordered.size()) || !s.sink.write("\t")) return false;
+    bool first = true;
+    for (const auto i : ordered) {
+      if (!reaches(literal, index[i] + paid)) continue;
+      if ((!first && !s.sink.write(",")) || !write_uint(s.sink, s.b.groups[i].site)) return false;
+      first = false;
+    }
+    return !first || s.sink.write("-");
+  }
+
+  bool test(size_t i, unsigned paid, bool& closed) noexcept {
+    const bool leaf = i == none;
+    const auto before = leaf ? s.start : s.work.used;
+    const auto first_extra = s.perfect.size();
+    const auto literal = leaf ? 0 : index[i] + paid;
+    size_t implied{}, contradiction = none;
+    if (!s.work.take(ordered.size())) return false;
+    for (const auto j : ordered) {
+      auto& g = s.groups[j];
+      g.required = reaches(literal, index[j]);
+      g.rejected = reaches(literal, index[j] + 1);
+      implied += unsigned(g.required) + unsigned(g.rejected);
+      if (g.required && g.rejected && contradiction == none) contradiction = j;
+      if (g.required && !s.push(s.perfect, j)) return false;
+    }
+    uint64_t base{}, direct{}, den{};
+    repack_result result{s.memory};
+    size_t impossible = none;
+    if (contradiction == none && (leaf || implied > 1)) {
+      // Reprice the entire implied set, including every copy of each
+      // forced omission. The packed bound replaces prior branch prices.
+      den = s.price.base.denominator;
+      if (!s.shift(none, base, direct) || !s.condition(none, impossible, none, first_extra)) return false;
+      if (impossible == none &&
+          !repack_rows(s.rows, s.floors.data(), s.floors.size(), base, s.memory, s.work, result, s.err))
+        return false;
+    }
+    if (!s.perfect.resize(first_extra, s.err) || !s.work.take(ordered.size())) return false;
+    for (const auto j : ordered) s.groups[j].required = s.groups[j].rejected = false;
+    closed = contradiction != none || impossible != none || direct > __uint128_t(s.ceiling) * den ||
+             result.numerator > __uint128_t(s.ceiling) * result.denominator;
+    if (!s.sink.write(leaf ? "partition" : paid ? "positive" : "perfect") ||
+        (!leaf && !s.field(s.b.groups[i].site)) ||
+        !s.field(s.ceiling) || !labels(literal, 0) || !labels(literal, 1) || !s.field(base) ||
+        !s.field(direct) || !s.field(den) || !s.field(result.numerator) || !s.field(result.denominator) ||
+        !s.field(closed) || !s.field(s.work.used - before)) return false;
+    if (contradiction != none) {
+      const auto site = s.b.groups[contradiction].site;
+      return s.sink.write("\t!") && write_uint(s.sink, site) && s.sink.write("+") &&
+             write_uint(s.sink, site) && s.sink.write("\n");
+    }
+    if (!leaf && implied == 1) return s.sink.write("\t-\n");
+    return s.encode(result, impossible);
+  }
+
+  // Treat the cell as one row of fixed literals. A binary support is the
+  // side away from the UA. Its clade is impossible if it crosses any
+  // required clade, including one introduced by a different branch.
+  bool partition_row(symbolic_masks required, symbolic_masks forbidden, bool& closed) noexcept {
+    if (!prepare() || !s.work.take(words) || !graph.resize(words, s.err)) return false;
+    const auto width = (s.b.leaves - 1) / 64 + 1;
+    if ((required.count && !required.data) || (forbidden.count && !forbidden.data) ||
+        required.count > SIZE_MAX / width || forbidden.count > SIZE_MAX / width)
+      return fail(s.err, errc::invalid_graph, width, "invalid partition masks");
+    for (const auto i : variables) {
+      if (!s.work.take()) return false;
+      const auto* states = s.b.groups[i].states;
+      const auto ua = uint64_t{1} << (s.b.leaves % 64);
+      const auto* mask = states + ((states[s.b.leaves / 64] & ua) ? s.b.state_words : 0);
+      for (unsigned negative = 0; negative < 2; ++negative) {
+        const auto rows = negative ? forbidden : required;
+        for (size_t j = 0; j < rows.count; ++j) {
+          if (!s.work.take(width)) return false;
+          const auto* row = rows.data + width * j;
+          uint64_t common{}, left{}, right{};
+          for (size_t k = 0; k < width; ++k) {
+            common |= mask[k] & row[k];
+            left |= mask[k] & ~row[k];
+            right |= row[k] & ~mask[k];
+          }
+          if (!left && !right) set(0, index[i] + negative);
+          if (!negative && common && left && right) set(0, index[i] + 1);
+        }
+      }
+    }
+    return test(none, 0, closed);
+  }
+
+  bool run(buffer<uint64_t>& required, buffer<uint64_t>& forbidden) noexcept {
+    if (!s.sink.write("record\tsite\ttarget\tperfect\tpositive\tbase\tdirect_n\tdirect_d\tpacked_n"
+                      "\tpacked_d\trejected\twork\tpacking\n")) return false;
+    required.clear();
+    forbidden.clear();
+    for (const auto i : variables) {
+      bool pay{}, force{};
+      if (!test(i, 0, pay) || !test(i, 1, force)) return false;
+      if (pay && !s.push(forbidden, s.b.groups[i].site)) return false;
+      if (force && !s.push(required, s.b.groups[i].site)) return false;
     }
     return true;
   }
@@ -520,14 +967,62 @@ bool target(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& 
 bool joint(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
            const plan_prices& price, memory_budget& memory, topology_bound_meter& work,
            ogi::io::byte_sink sink, error& err, buffer<uint64_t>* perfect_sites,
-           buffer<uint64_t>* forbidden_sites) noexcept {
+           buffer<uint64_t>* forbidden_sites, joint_state* state, ogi::string_view replay) noexcept {
   if (!sink || !price.repack || !price.base.denominator || price.residual.size() != input.sites ||
       !price.rows.ready || price.rows.sites != input.sites || plan.floors.size() != input.sites ||
       plan.regions.empty() || input.leaves < 2)
     return fail(err, errc::invalid_graph, 0, "missing or incompatible joint target premises");
   search trial{ceiling, plan, price, memory, work, sink, err};
-  return trial.prepare(input, true) && trial.propagate(perfect_sites, forbidden_sites) &&
+  trial.prior.rest = replay;
+  if (!trial.prepare(input, true)) return false;
+  if (!trial.propagate(perfect_sites, forbidden_sites, state) || !trial.prior.rest.empty()) {
+    if (replay.data() && err.code == errc::none && work.stop == topology_bound_stop::none)
+      return fail(err, errc::malformed, trial.round, "invalid joint proof replay");
+    return false;
+  }
+  return work.take(0) && (!replay.data() || sink.write(replay)) && sink.flush();
+}
+
+bool probe_pairs(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                 const plan_prices& price, const joint_state& state, const buffer<joint_pair>& requests,
+                 memory_budget& memory, topology_bound_meter& work, ogi::io::byte_sink sink,
+                 buffer<uint8_t>& rejected, error& err) noexcept {
+  if (!sink || !price.repack || !price.base.denominator || price.residual.size() != input.sites ||
+      !price.rows.ready || price.rows.sites != input.sites || plan.floors.size() != input.sites ||
+      plan.regions.empty() || input.leaves < 2)
+    return fail(err, errc::invalid_graph, 0, "missing or incompatible pair probe premises");
+  search trial{ceiling, plan, price, memory, work, sink, err};
+  return trial.prepare(input, true) && trial.install(state) && trial.sweep(requests, rejected) &&
          work.take(0) && sink.flush();
+}
+
+bool probe_closure(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                   const plan_prices& price, const joint_state& state, const buffer<joint_pair>& requests,
+                   const buffer<uint8_t>& rejected, memory_budget& memory, topology_bound_meter& work,
+                   ogi::io::byte_sink sink, buffer<uint64_t>& required, buffer<uint64_t>& forbidden,
+                   error& err) noexcept {
+  if (!sink || !price.repack || !price.base.denominator || price.residual.size() != input.sites ||
+      !price.rows.ready || price.rows.sites != input.sites || plan.floors.size() != input.sites ||
+      plan.regions.empty() || input.leaves < 2)
+    return fail(err, errc::invalid_graph, 0, "missing or incompatible closure premises");
+  search trial{ceiling, plan, price, memory, work, sink, err};
+  implications graph{trial};
+  return trial.prepare(input, true) && trial.install(state) && graph.build(requests, rejected) &&
+         graph.run(required, forbidden) && work.take(0) && sink.flush();
+}
+
+bool price_partition(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                     const plan_prices& price, const joint_state& state, symbolic_masks required,
+                     symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
+                     ogi::io::byte_sink sink, bool& rejected, error& err) noexcept {
+  if (!sink || !price.repack || !price.base.denominator || price.residual.size() != input.sites ||
+      !price.rows.ready || price.rows.sites != input.sites || plan.floors.size() != input.sites ||
+      plan.regions.empty() || input.leaves < 2)
+    return fail(err, errc::invalid_graph, 0, "missing or incompatible partition premises");
+  search trial{ceiling, plan, price, memory, work, sink, err};
+  implications graph{trial};
+  return trial.prepare(input, true) && trial.install(state) && graph.partition_row(required, forbidden, rejected) &&
+         work.take(0);
 }
 
 }  // namespace matsen::family

@@ -16,6 +16,8 @@
 
 [A5 and B5](../../publication/A5-B5.md) factor supplied grammars across larger and correlated regions. The planner also counts refinements under joint required and forbidden clades on d2, d5, d6, d7, d8 and d10.
 
+[A6 and B6](../../publication/A6-B6.md) partition paired conditions into disjoint families, profile exchangeable children, and recover the exact d5, d7 and d8 optimum counts through independent constrained charts.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

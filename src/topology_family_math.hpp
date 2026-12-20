@@ -47,6 +47,9 @@ class family_math {
   // allocations, retaining capacity, spent work and the current PRNG state.
   size_t checkpoint() const noexcept { return pool_.size(); }
   bool rewind(size_t) noexcept;
+  // Roll back intermediate arithmetic while keeping one result alive.
+  bool retain(size_t mark, natural& result) noexcept;
+  bool import_count(family_math& from, natural value, natural& out) noexcept;
 };
 
 }  // namespace matsen::family

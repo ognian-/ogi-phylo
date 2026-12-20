@@ -118,11 +118,21 @@ bool run::hierarchy() noexcept {
   format_hash(basis.observations_sha256, obs);
   format_hash(basis.reference_sha256, ref);
   const topology_bound_input input{columns.data(), columns.size(), tips.size()};
+  if (opts.direct && (input.leaves < 2 || input.leaves > 127))
+    return fail(err, errc::unsupported, input.leaves, "direct frontier needs 2 to 127 named tips");
+  buffer<uint8_t> saved_plan{memory, true}, saved_joint{memory, true};
+  string_view original{}, trace{};
+  if (opts.reuse) {
+    if (!premise("/RESULT.json", saved_plan, original) || !premise("/joint.tsv", saved_joint, trace))
+      return false;
+    if (original.empty() || trace.empty())
+      return fail(err, errc::invalid_graph, 0, "empty joint proof input");
+  }
   hierarchy_plan p{memory};
   dual_report evidence{memory};
   buffer<uint64_t> prices{memory, true};
   slack_rows rows{memory, 1ULL << 20};
-  const plan_prices price{evidence, rows, prices, opts.repack, opts.target};
+  const plan_prices price{evidence, rows, prices, opts.repack, opts.target, original};
   if (opts.certificate &&
       !reprice(input, upper, basis, evidence, prices, opts.slack || opts.probes ? &rows : nullptr))
     return false;
@@ -145,18 +155,24 @@ bool run::hierarchy() noexcept {
       if (!math.literal(2 * j - 1, factor) || !math.mul(total, factor, total)) return false;
     }
   if (!math.decimal(total, digits)) return false;
-  if (opts.target && !artifact("/target.tsv", [&](byte_sink sink) noexcept {
+  // The legacy single-hypothesis comparison is independent of the
+  // fixed-point proof. Frontier consumers need only the latter.
+  if (opts.target && !opts.frontier && !artifact("/target.tsv", [&](byte_sink sink) noexcept {
         return target(input, ceiling, p, price, memory, work, sink, err) && sink.flush();
       })) return false;
   buffer<uint64_t> fixed{memory, true}, banned{memory, true};
   buffer<char> residual{memory, true};
+  joint_state state{memory};
   if (opts.joint && !artifact("/joint.tsv", [&](byte_sink sink) noexcept {
         return joint(input, ceiling, p, price, memory, work, sink, err,
-                     opts.residual ? &fixed : nullptr, opts.residual ? &banned : nullptr) && sink.flush();
+                     opts.residual ? &fixed : nullptr, opts.residual ? &banned : nullptr,
+                     opts.pairs ? &state : nullptr, trace) && sink.flush();
       })) return false;
+  buffer<uint64_t> need{memory, true}, avoid{memory, true};
+  symbolic_result tree{memory};
+  natural left{};
   if (opts.residual) {
     buffer<uint8_t> status{memory, true};
-    buffer<uint64_t> need{memory, true}, avoid{memory, true};
     if (!work.take(input.sites) || !status.resize(input.sites, err) ||
         !work.take(p.masks.size()) || !need.reserve(p.masks.size(), err)) return false;
     for (size_t j = 0; j < p.masks.size() - p.words; ++j)
@@ -171,7 +187,7 @@ bool run::hierarchy() noexcept {
       return true;
     };
     if (!flag(fixed, 1) || !flag(banned, 2)) return false;
-    if (!artifact("/binary.tsv", [&](byte_sink sink) noexcept {
+    if (!plan_file("/binary.tsv", [&](byte_sink sink) noexcept {
           for (size_t i = 0; i < input.sites; ++i) {
             if (!work.take()) return false;
             if (!status[i]) continue;
@@ -194,8 +210,6 @@ bool run::hierarchy() noexcept {
           return sink.flush();
         })) return false;
     const symbolic_masks required{need.data(), need.size() / p.words};
-    symbolic_result tree{memory};
-    natural left{};
     if (!symbolic(tips.size(), &required, 1, {}, math, memory, work, tree, err) ||
         !residual_count(tree, {avoid.data(), banned.size()}, math, memory, work, left, err) ||
         !math.decimal(left, residual)) return false;
@@ -205,7 +219,7 @@ bool run::hierarchy() noexcept {
                       sink, err, &rows) && sink.flush();
       }))
     return false;
-  if (!artifact("/hierarchy.tsv", [&](byte_sink sink) noexcept {
+  if (!plan_file("/hierarchy.tsv", [&](byte_sink sink) noexcept {
         for (size_t i = 0; i < p.regions.size(); ++i)
           if (!work.take(p.words) || !write_uint(sink, i) || !sink.write("\t") ||
               !write_mask(sink, p.masks.data() + i * p.words, p.words) || !sink.write("\n"))
@@ -213,7 +227,7 @@ bool run::hierarchy() noexcept {
         return sink.flush();
       }))
     return false;
-  return artifact("/RESULT.json", [&](byte_sink sink) noexcept {
+  if (!plan_file("/RESULT.json", [&](byte_sink sink) noexcept {
     json_writer j{sink};
     j.object()
         .field("schema", "larch3.topology-plan.v1")
@@ -282,6 +296,37 @@ bool run::hierarchy() noexcept {
     }
     j.end();
     return ranks(j, tips) && j.end().finish_line();
-  });
+  }, original)) return false;
+  if (!opts.frontier) return true;
+  const symbolic_masks forbidden{avoid.data(), banned.size()};
+  if (opts.plan)
+    return frontier(input, ceiling, p, price, state, tree, {need.data(), need.size() / p.words},
+                    forbidden, left, math);
+
+  // Unlike the historical direct joint mode, include all verified bans
+  // and use the exact same hierarchy as the symbolic counter.
+  buffer<forced_clade> required{memory};
+  for (size_t i = 0; i + 1 < p.regions.size(); ++i) {
+    const auto& region = p.regions[i];
+    auto omission = region.omission;
+    if (!region.round)
+      for (const auto& v : evidence.clades) {
+        if (!work.take()) return false;
+        if (v.site == region.site) omission = v.omission;
+      }
+    const auto* key = p.masks.data() + i * p.words;
+    if (!work.take() || !required.push({key[0], region.site, region.weight, omission, region.round,
+                                        p.words == 2 ? key[1] : 0}, err)) return false;
+  }
+  // The table is sorted by site. The chart uses discovery order for the
+  // additional clades, matching the original direct --joint command.
+  for (const auto site : fixed) {
+    const auto& c = input.columns[site - 1];
+    if (!work.take(c.size)) return false;
+    __uint128_t key{};
+    for (size_t i = 0; i < c.size; ++i) key |= __uint128_t{1} << c.deviations[i].leaf;
+    if (!required.push({uint64_t(key), site, 0, 0, 0, uint64_t(key >> 64)}, err)) return false;
+  }
+  return direct_optimal(input, upper, tips, basis, required, evidence, p, fixed.size(), forbidden);
 }
 }  // namespace matsen::larch3::family_commands

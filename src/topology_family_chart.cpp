@@ -60,6 +60,8 @@ struct engine {
   size_t active_sites{};
   buffer<size_t> pending{memory, true};
   buffer<uint64_t> invariant{memory, true};
+  symbolic_masks forbidden{};
+  buffer<uint8_t> excluded{memory, true};
 
   bool overflow(uint64_t at) noexcept {
     return fail(err, errc::overflow, at, "topology family chart extent or score overflows");
@@ -345,6 +347,56 @@ struct engine {
     return true;
   }
 
+  Mask forbidden_mask(size_t i) const noexcept {
+    if (input.leaves <= 64) return Mask(forbidden.data[i]);
+    return Mask((__uint128_t(forbidden.data[2 * i + 1]) << 64) | forbidden.data[2 * i]);
+  }
+
+  bool validate_forbidden() noexcept {
+    const size_t words = input.leaves > 64 ? 2 : 1;
+    if (!forbidden.data || forbidden.count > SIZE_MAX / sizeof(uint64_t) / words)
+      return fail(err, errc::invalid_graph, forbidden.count, "invalid forbidden clade array");
+    for (size_t i = 0; i < forbidden.count; ++i) {
+      if (!work.take(words)) return false;
+      const auto x = forbidden_mask(i);
+      if (!(x & (x - 1)) || x >= full)
+        return fail(err, errc::invalid_graph, i, "expected a proper nontrivial forbidden clade");
+    }
+    return true;
+  }
+
+  // At this junction only unions of two or more complete child blocks can
+  // appear as new clades. A ban inside a child is handled there. A ban
+  // crossing a child is already impossible under the mandatory hierarchy.
+  bool project_forbidden(Mask mask, const cell* units, size_t arity) noexcept {
+    excluded.clear();
+    for (size_t i = 0; i < forbidden.count; ++i) {
+      if (!work.take(input.leaves > 64 ? 2 : 1)) return false;
+      const auto ban = forbidden_mask(i);
+      if (ban == mask)
+        return fail(err, errc::invalid_graph, i, "required topology family clade is forbidden");
+      if (arity < 3 || (ban & ~mask)) continue;
+      if (!work.take(arity)) return false;
+      Mask set{};
+      for (size_t j = 0; j < arity; ++j) {
+        const auto block = entries[units[j].begin].mask;
+        if (!(ban & block)) continue;
+        if (block & ~ban) {
+          set = 0;
+          break;
+        }
+        set |= Mask{1} << j;
+      }
+      if (!(set & (set - 1))) continue;
+      if (arity > max_units)
+        return fail(err, errc::resource_limit, mask, "restricted topology family region exceeds 16 units");
+      const auto size = size_t{1} << arity;
+      if (excluded.empty() && (!work.take(size) || !excluded.resize(size, err))) return false;
+      excluded[size_t(set)] = 1;
+    }
+    return true;
+  }
+
   bool free_region(Mask mask, cell* units, size_t arity, bool& same, cell& out) noexcept {
     same = true;
     if (!exterior(mask)) return false;
@@ -364,6 +416,14 @@ struct engine {
         if (!uniform_site(units, arity, w, bit, outside, same)) return false;
         if (!same) return true;
       }
+    }
+
+    // REFINE admits every binary arrangement and would reintroduce
+    // excluded unions even when every arrangement has the same score.
+    if (!excluded.empty()) {
+      same = false;
+      ++direct->bypassed_free;
+      return true;
     }
 
     // Only the minimum inside costs can tie. Preserve *all* child
@@ -551,6 +611,12 @@ struct engine {
       auto& out = table[set];
       if (mode == pass::score) {
         out.begin = entries.size();
+        // The empty cell persists through mark and emit. Only scoring
+        // consults the exclusion table, which is reused between regions.
+        if (!excluded.empty() && excluded[set]) {
+          ++direct->skipped_subsets;
+          continue;
+        }
       } else if (mode != pass::outside) {
         if (!work.take(out.count)) return false;
         bool live = false;
@@ -558,12 +624,12 @@ struct engine {
         if (!live) continue;
       }
       Mask mask{};
-      if (upper != UINT64_MAX) {
+      if (upper != UINT64_MAX || !table[rest].count) {
         // An intermediate subset may have lost every profile. Its mask
         // still exists as the union of the original units.
         if (!work.take(__builtin_popcountll(set))) return false;
         for (auto k = set; k; k &= k - 1) mask |= entries[table[k & -k].begin].mask;
-        if (!lower(r.full ^ set, outer)) return false;
+        if (upper != UINT64_MAX && !lower(r.full ^ set, outer)) return false;
       } else {
         mask = entries[table[set ^ rest].begin].mask | entries[table[rest].begin].mask;
       }
@@ -624,6 +690,7 @@ struct engine {
       }
       if (arity < 2) return fail(err, errc::invalid_graph, mask, "duplicate topology family clade");
       if (arity > dag.max_arity) dag.max_arity = arity;
+      if (forbidden.count && !project_forbidden(mask, units, arity)) return false;
       if (direct && arity > 2) {
         bool same{};
         cell out{};
@@ -667,6 +734,7 @@ struct engine {
     if (required.size() > (input.leaves > 1 ? input.leaves - 2 : 0))
       return fail(err, errc::invalid_graph, required.size(), "too many required topology family clades");
     full = (Mask{1} << input.leaves) - 1;
+    if (forbidden.count && !validate_forbidden()) return false;
     if (!leaves()) return false;
     if (input.leaves == 1)
       dag.max_arity = 1;
@@ -842,11 +910,13 @@ bool wide_chart(topology_bound_input input, uint64_t upper, const buffer<forced_
 }
 
 bool direct_chart(topology_bound_input input, uint64_t upper, const buffer<forced_clade>& required,
-                  memory_budget& memory, topology_bound_meter& work, direct_result& out, error& err) noexcept {
+                  memory_budget& memory, topology_bound_meter& work, direct_result& out, error& err,
+                  symbolic_masks forbidden) noexcept {
   engine<__uint128_t> run{input, memory, work, err};
   direct_result result{memory};
   run.upper = upper;
   run.direct = &result;
+  run.forbidden = forbidden;
   if (!invariant_sites(input, required, memory, work, run.invariant, err) ||
       !run.solve(required)) return false;
   out = static_cast<direct_result&&>(result);

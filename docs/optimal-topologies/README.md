@@ -14,6 +14,8 @@
 
 [A5 and B5](../../publication/A5-B5.md) build optimal grammars directly in the chart. The d7 run preserves all 21,870 trees with 62% less metered work. Joint conditional bounds require 15 clades and forbid nine for a d10 improvement.
 
+[A6 and B6](../../publication/A6-B6.md) enforce forbidden clades in both charts and reuse verified plans. Paired probes rule out two more clades for a d10 improvement. Fourteen conditional families remain open at 628.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

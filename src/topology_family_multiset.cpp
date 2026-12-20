@@ -20,6 +20,10 @@ struct unit {
   size_t copies, stride, digit, split;
   uint64_t minimum;
 };
+struct exclusion {
+  const uint64_t* mask;
+  size_t next;  // 1-based index, zero ends the list
+};
 
 struct chart_engine {
   topology_bound_input input;
@@ -41,6 +45,8 @@ struct chart_engine {
   buffer<uint8_t> relaxed{memory, true}, cache{memory, true}, possible{memory, true};
   buffer<uint64_t> costs{memory, true};
   buffer<uint8_t> exterior{memory, true}, retire{memory, true}, outside_ref{memory, true};
+  buffer<exclusion> exclusions{memory, true};
+  buffer<size_t> heads{memory, true}, representatives{memory, true};
   uint16_t hits[16]{};
   uint64_t fixed{}, floor{};
   natural factor{};
@@ -55,6 +61,101 @@ struct chart_engine {
            values.push(v, err);
   }
   static bool concrete(uint8_t m) noexcept { return m && m < 16 && !(m & (m - 1)); }
+
+  // Each feasible new clade is a union of whole children of exactly
+  // one region, its least required ancestor. A partial overlap with
+  // a child there makes the exclusion vacuous. Descendant restrictions
+  // are already incorporated in that child's own score and count.
+  bool locate(symbolic_masks forbidden, bool& impossible) noexcept {
+    if (!forbidden.data || forbidden.count > SIZE_MAX / sizeof(uint64_t) / tree.words)
+      return fail(err, errc::invalid_graph, 0, "invalid multiset exclusions");
+    if (!work.take(tree.regions.size()) || !heads.resize(tree.regions.size(), err)) return false;
+    for (size_t i = 0; i < forbidden.count; ++i) {
+      if (!work.take(tree.words)) return false;
+      const auto* key = forbidden.data + i * tree.words;
+      size_t size{};
+      for (size_t w = 0; w < tree.words; ++w) size += __builtin_popcountll(key[w]);
+      if (size < 2 || size >= tree.tips ||
+          (tree.tips % 64 && (key[tree.words - 1] >> (tree.tips % 64))))
+        return fail(err, errc::invalid_graph, i, "expected proper forbidden clade");
+      if (impossible) continue;
+      for (size_t r = 0; r < tree.regions.size(); ++r) {
+        if (!work.take(tree.words)) return false;
+        const auto* parent = tree.masks.data() + r * tree.words;
+        uint64_t outside{}, missing{};
+        for (size_t w = 0; w < tree.words; ++w) {
+          outside |= key[w] & ~parent[w];
+          missing |= parent[w] & ~key[w];
+        }
+        if (outside) continue;
+        if (!missing) {
+          impossible = true;
+          break;
+        }
+        bool crosses = false;
+        const auto part = tree.regions[r];
+        if (!work.take(part.count)) return false;
+        for (size_t j = 0; j < part.count && !crosses; ++j) {
+          const auto id = tree.children[part.begin + j];
+          if (id < tree.tips) continue;
+          if (!work.take(tree.words)) return false;
+          const auto* child = tree.masks.data() + (id - tree.tips) * tree.words;
+          uint64_t both{}, extra{};
+          for (size_t w = 0; w < tree.words; ++w) {
+            both |= key[w] & child[w];
+            extra |= child[w] & ~key[w];
+          }
+          crosses = both && extra;
+        }
+        if (!crosses) {
+          if (!append(exclusions, {key, heads[r]})) return false;
+          heads[r] = exclusions.size();
+        }
+        break;
+      }
+    }
+    return true;
+  }
+
+  bool representative(size_t child, size_t& tip) noexcept {
+    if (child < tree.tips) {
+      tip = child;
+      return true;
+    }
+    const auto* mask = tree.masks.data() + (child - tree.tips) * tree.words;
+    for (size_t w = 0; w < tree.words; ++w) {
+      if (!work.take()) return false;
+      if (mask[w]) {
+        tip = w * 64 + size_t(__builtin_ctzll(mask[w]));
+        return true;
+      }
+    }
+    return fail(err, errc::invalid_graph, child, "empty multiset child");
+  }
+
+  static bool contains(const uint64_t* mask, size_t tip) noexcept {
+    return (mask[tip / 64] >> (tip % 64)) & 1;
+  }
+
+  // A local exclusion contains all copies of each included type. Its
+  // mixed-radix code therefore denotes just one named set. Suppress the
+  // cell itself, so no enclosing split can ever reuse it as a subtree.
+  bool exclude(size_t head) noexcept {
+    for (; head; head = exclusions[head - 1].next) {
+      if (!work.take(units.size())) return false;
+      const auto* mask = exclusions[head - 1].mask;
+      size_t code = 0;
+      for (size_t i = 0; i < units.size(); ++i)
+        if (contains(mask, representatives[i])) code += units[i].stride * units[i].copies;
+      auto& c = cells[code];
+      if (c.begin == SIZE_MAX) continue;  // Duplicate exclusion.
+      if (!code || code == cells.size() - 1 || c.count)
+        return fail(err, errc::invalid_graph, code, "invalid multiset exclusion code");
+      c.begin = SIZE_MAX;
+      if (!increase(result.pruned, 1)) return false;
+    }
+    return true;
+  }
 
   bool observations() noexcept {
     buffer<uint64_t> mask{memory, true};
@@ -163,8 +264,9 @@ struct chart_engine {
 
   bool prepare() noexcept {
     nodes = tree.tips + tree.regions.size();
-    if (nodes > SIZE_MAX / 2 / width) return overflow(nodes);
-    if (!math.one(one) || !work.take(32768) || !cache.resize(32768, err) || !work.take(nodes * 2) ||
+    if (nodes > SIZE_MAX / 2 / (width ? width : 1)) return overflow(nodes);
+    const size_t keys = width ? 32768 : 0;
+    if (!math.one(one) || !work.take(keys) || !cache.resize(keys, err) || !work.take(nodes * 2) ||
         !costs.resize(nodes * 2, err) || !work.take(nodes * 2 * width) ||
         !relaxed.resize(nodes * 2 * width, err) || !work.take(nodes) || !subtree.resize(nodes, err) ||
         !work.take(width * 4) || !candidate.resize(width, err) || !retire.resize(width, err) ||
@@ -202,30 +304,46 @@ struct chart_engine {
 
   // A one-profile block supplies a fixed score and number of realizations
   // regardless of where it is used. Factor these out once. Blocks sharing
-  // that response then differ only by their identities, retained by binomials.
+  // that response and the same membership in every local exclusion then
+  // differ only by their identities, retained by binomials.
   // Multi-profile blocks remain separate, with their own costs and counts.
   bool group(size_t v) noexcept {
     units.clear();
     fixed = 0;
     factor = one;
     const auto part = tree.regions[v - tree.tips];
+    const auto head = heads.empty() ? 0 : heads[v - tree.tips];
+    representatives.clear();
     for (size_t i = 0; i < part.count; ++i) {
       if (!work.take()) return false;
-      const auto child = subtree[tree.children[part.begin + i]];
+      const auto id = tree.children[part.begin + i];
+      const auto child = subtree[id];
+      size_t tip{};
+      if (head && !representative(id, tip)) return false;
       if (child.count == 1) {
         const auto p = rows[child.begin];
         if (!increase(fixed, p.score) || !math.mul(factor, p.ways, factor)) return false;
         bool matched = false;
-        for (auto& t : units) {
+        for (size_t j = 0; j < units.size(); ++j) {
+          auto& t = units[j];
           if (!work.take()) return false;
           if (t.source.count != 1) continue;
           if (!work.take(width)) return false;
-          if (!__builtin_memcmp(states.data() + t.source.begin * width, states.data() + child.begin * width,
-                                width)) {
-            ++t.copies;
-            matched = true;
-            break;
+          if (width && __builtin_memcmp(states.data() + t.source.begin * width,
+                                        states.data() + child.begin * width, width))
+            continue;
+          // Local exclusions never cut a child. One tip is sufficient
+          // to compare its entire membership vector with the type's.
+          size_t event = head;
+          for (; event; event = exclusions[event - 1].next) {
+            if (!work.take()) return false;
+            const auto* mask = exclusions[event - 1].mask;
+            if (contains(mask, tip) != contains(mask, representatives[j])) break;
           }
+          if (event) continue;
+          ++t.copies;
+          matched = true;
+          break;
         }
         if (matched) continue;
         if (!append(units, {{rows.size(), 1}, 1, 0, 0, 0, 0}) || !append(rows, {0, one})) return false;
@@ -233,6 +351,7 @@ struct chart_engine {
           if (!append(states, states[child.begin * width + s])) return false;
       } else if (!append(units, {child, 1, 0, 0, 0, UINT64_MAX}))
         return false;
+      if (head && !append(representatives, tip)) return false;
     }
     // Digit i selects 0..copies[i] blocks of its type. Code zero is empty,
     // extent-1 is the full region. Every strict submultiset has smaller code.
@@ -260,6 +379,7 @@ struct chart_engine {
     cells.clear();
     if (!work.take(extent) || !cells.resize(extent, err)) return false;
     for (const auto& t : units) cells[t.stride] = t.source;
+    if (head && !exclude(head)) return false;
     const auto* region = tree.masks.data() + (v - tree.tips) * tree.words;
     for (size_t s = 0; s < width; ++s) {
       const auto& col = input.columns[active[s]];
@@ -338,7 +458,7 @@ struct chart_engine {
     size_t id = dest.begin;
     for (; id < rows.size(); ++id) {
       if (!work.take(width)) return false;
-      if (!__builtin_memcmp(states.data() + id * width, candidate.data(), width)) break;
+      if (!width || !__builtin_memcmp(states.data() + id * width, candidate.data(), width)) break;
     }
     if (id < rows.size() && rows[id].score < score) return true;
     natural ways{};
@@ -357,7 +477,7 @@ struct chart_engine {
 
   bool fill(size_t v, size_t code) noexcept {
     auto& dest = cells[code];
-    if (dest.count) return true;
+    if (dest.count || dest.begin == SIZE_MAX) return true;
     dest.begin = rows.size();
     size_t pivot = units.size();
     if (!work.take(units.size())) return false;
@@ -408,11 +528,15 @@ struct chart_engine {
     return true;
   }
 
-  bool run(symbolic_masks required) noexcept {
+  bool run(symbolic_masks required, symbolic_masks forbidden) noexcept {
     if (!symbolic(tree.tips, &required, 1, {}, math, memory, work, tree, err) || !observations())
       return false;
-    if (result.constant > upper) return true;
-    if (!width) {
+    bool impossible{};
+    if (forbidden.count && !locate(forbidden, impossible)) return false;
+    if (impossible || result.constant > upper) return true;
+    // At width zero only the combinatorics remain. Local exclusions
+    // still require the same split recurrence and named multiplicities.
+    if (!width && exclusions.empty()) {
       result.score = result.constant;
       result.count = tree.total;
       return true;
@@ -445,13 +569,13 @@ struct chart_engine {
 
 bool multiset_chart(topology_bound_input input, symbolic_masks required, uint64_t upper, family_math& math,
                     memory_budget& memory, topology_bound_meter& work, multiset_result& out,
-                    error& err) noexcept {
+                    error& err, symbolic_masks forbidden) noexcept {
   if (input.leaves > SIZE_MAX || (input.sites && !input.columns))
     return fail(err, errc::invalid_graph, 0, "invalid multiset observations");
   multiset_result result{};
   chart_engine engine{input, upper, math, memory, work, result, err};
   engine.tree.tips = size_t(input.leaves);
-  if (!engine.run(required) || !work.take(0)) return false;
+  if (!engine.run(required, forbidden) || !work.take(0)) return false;
   out = result;
   return true;
 }

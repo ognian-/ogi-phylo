@@ -4,6 +4,7 @@
 #include "topology_family_slack.hpp"
 #include "topology_family_grammar.hpp"
 #include "topology_family_plan.hpp"
+#include "topology_family_target.hpp"
 #include "topology_certify_verify_internal.hpp"
 #include <ogi/io/file_path.hpp>
 #include <ogi/io/json_writer.hpp>
@@ -22,15 +23,15 @@ using hash_text = char[65];
 constexpr char hex_digits[] = "0123456789abcdef";
 
 struct options {
-  const char *source{}, *out{}, *contains{}, *certificate{}, *program{};
+  const char *source{}, *out{}, *contains{}, *certificate{}, *program{}, *reuse{};
   const char* others[7]{};
   size_t unions{}, filters{};
-  uint64_t probes{}, release{}, protected_count{};
+  uint64_t probes{}, release{}, protected_count{}, pairs{};
   int nargs{};
   char** args{};
   bool optimal{}, plan{}, symbolic{}, query{}, verify{}, node_ids{}, support{}, proof{}, conditional{},
       bounded{}, slack{}, tight{}, multiset{}, if_better{}, grammar{}, read_grammar{}, repack{}, target{},
-      random_release{}, stars{}, direct{}, factor{}, refactor{}, joint{}, residual{};
+      random_release{}, stars{}, direct{}, factor{}, refactor{}, joint{}, residual{}, frontier{}, partitioned{};
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;
 };
@@ -72,7 +73,8 @@ struct run {
   bool optimal() noexcept;
   bool direct_optimal(topology_bound_input, uint64_t, const buffer<uint64_t>&,
                       const topology_bound_report&, const buffer<forced_clade>&,
-                      const dual_report&, const hierarchy_plan&, size_t joint_clades) noexcept;
+                      const dual_report&, const hierarchy_plan&, size_t joint_clades,
+                      symbolic_masks forbidden = {}) noexcept;
   bool tight_covers() noexcept;
   bool emit_grammar(const family_grammar&, const buffer<uint64_t>&, const topology_bound_report&,
                     uint64_t score, string_view expected) noexcept;
@@ -83,10 +85,31 @@ struct run {
                buffer<uint64_t>&, slack_rows* = nullptr) noexcept;
   void write_dual(json_writer&, const dual_report&) noexcept;
   bool hierarchy() noexcept;
+  bool frontier(topology_bound_input, uint64_t ceiling, const hierarchy_plan&, const plan_prices&,
+                const joint_state&, const symbolic_result&, symbolic_masks required,
+                symbolic_masks banned, natural left, family_math&) noexcept;
   bool filters(size_t, buffer<uint64_t>&, bool protect = false) noexcept;
   bool query_dag() noexcept;
   bool refinements() noexcept;
   bool dispatch() noexcept;
+  bool premise(const char* suffix, buffer<uint8_t>& raw, string_view& text) noexcept;
+  template <class Writer>
+  bool plan_file(const char* suffix, Writer write, string_view saved = {}) noexcept {
+    const auto* name = opts.direct && string_view{suffix} == "/RESULT.json" ? "/plan.json" : suffix;
+    if (opts.reuse) {
+      buffer<uint8_t> bytes{memory, true};
+      if (saved.empty() && !premise(suffix, bytes, saved)) return false;
+      comparison cmp{saved};
+      if (!write(byte_sink{&cmp, comparison::consume, nullptr}) || !cmp.expected.empty()) {
+        if (err.code != errc::none) return false;
+        return fail(err, errc::invalid_graph, 0, "saved plan differs from verified premises");
+      }
+      return artifact(name, [&](byte_sink sink) noexcept {
+        return work.take(saved.size()) && (saved.empty() || sink.write(saved)) && sink.flush();
+      });
+    }
+    return artifact(name, write);
+  }
   template <class Writer>
   bool artifact(const char* suffix, Writer write) noexcept {
     path file{};
