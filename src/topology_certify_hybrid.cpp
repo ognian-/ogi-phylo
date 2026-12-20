@@ -240,6 +240,7 @@ bool check_hybrid(const frame& proof, topology_bound_input input, const structur
   if (prices && prices->values && prices->count == bank.sites && prices->extraction &&
       prices->extraction != &work && prices->extraction->take(bank.sites)) {
     for (size_t i = 0; i < bank.sites; ++i) prices->values[i] = packing.prices[i];
+    prices->numerator = packing.numerator;
     prices->denominator = packing.denominator;
   }
   lower = floor;

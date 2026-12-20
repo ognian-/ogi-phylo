@@ -14,6 +14,17 @@ endif()
 target_link_libraries(larch3_runtime PRIVATE ogi::natural)
 target_sources(larch3_runtime PRIVATE
   src/topology_family_cli.cpp
+  src/topology_family_math.cpp
+  src/topology_family_dual.cpp
+  src/topology_family_priority.cpp
+  src/topology_family_plan.cpp
+  src/topology_family_planner.cpp
+  src/topology_family_proof.cpp
+  src/topology_family_queries.cpp
+  src/topology_family_query.cpp
+  src/topology_family_refinements.cpp
+  src/topology_family_sample.cpp
+  src/topology_family_symbolic.cpp
   src/topology_family_upper.cpp
   src/topology_family_force.cpp
   src/topology_family_chart.cpp

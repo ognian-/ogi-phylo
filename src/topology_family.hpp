@@ -21,13 +21,17 @@ struct dag_node {
 struct family_dag {
   buffer<dag_node> nodes;
   buffer<dag_pair> choices;
-  uint64_t score{}, profiles{}, joins{}, max_arity{};
+  uint64_t score{}, profiles{}, joins{}, max_arity{}, pruned{};
   explicit family_dag(memory_budget& m) noexcept : nodes{m}, choices{m} {}
 };
 bool force(topology_bound_input, uint64_t upper, memory_budget&, topology_bound_meter&, buffer<forced_clade>&,
            error&) noexcept;
 bool chart(topology_bound_input, const buffer<forced_clade>&, memory_budget&, topology_bound_meter&,
            family_dag&, error&) noexcept;
+// Inclusive upper bound. An empty feasible family is an error. Pruned
+// counts rejected joins in the forward score pass, including repeated sets.
+bool chart(topology_bound_input, uint64_t upper, const buffer<forced_clade>&, memory_budget&,
+           topology_bound_meter&, family_dag&, error&) noexcept;
 bool admit_replay(size_t leaves, const buffer<forced_clade>&, topology_bound_meter&, error&) noexcept;
 // This proves completeness conditional on the hierarchy. Only force()
 // derives the premises for the global claim from the original observations.

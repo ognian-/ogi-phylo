@@ -10,11 +10,15 @@ enum class topology_receipt_status : uint8_t { invalid, unresolved, verified };
 // Optional caller-owned space for a completed v5 packing's unspent
 // original-site prices. A nonzero denominator is published only on a
 // verified replay. The consumer pays for the copy on its separate meter.
+// Numerator and prices share that denominator, excluding any residue
+// correction. A caller can also request the v2 disjoint pair packing.
 struct topology_site_prices {
   uint64_t* values{};
   size_t count{};
   uint64_t denominator{};
   topology_bound_meter* extraction{};
+  uint64_t numerator{};
+  bool allow_pairs{};
 };
 
 struct topology_receipt_verification {

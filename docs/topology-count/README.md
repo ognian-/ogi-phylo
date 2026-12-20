@@ -8,6 +8,8 @@
 
 **Native follow-up.** [B1 and its A1 round trip](../../publication/A1-B1.md) now reproduce both counts and every support row on all three original inputs. This page records the original evaluation.
 
+[A2 and B2](../../publication/A2-B2.md) add a portable counting proof, conditional queries, uniform sampling and exact unions of symbolic refinement families.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

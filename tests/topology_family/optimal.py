@@ -97,7 +97,7 @@ def clades(tree):
     return left | right, tuple(sorted((*a, *b, left | right)))
 
 
-def brute(reference, rows):
+def brute(reference, rows, audit=None):
     """Return all minimizers using four-state Sankoff on every original column."""
     @cache
     def message(tree):
@@ -119,6 +119,8 @@ def brute(reference, rows):
         costs[key] = sum(column[s] for column, s in zip(message(tree), fixed))
     message.cache_clear()
     check(len(costs) == prod(range(1, 2 * len(rows) - 2, 2)), "missing oracle tree")
+    if audit is not None:
+        audit.update(costs)
     best = min(costs.values())
     return best, {k for k, v in costs.items() if v == best}
 
@@ -201,6 +203,43 @@ def solve(binary, source, out, names, score, expected):
     check(rows == [f"{mask:x}\t{num}\t{num}" for mask, num in sorted(proper.items())],
           f"changed clade support in {projection}")
     return result
+
+
+def strengthened(binary, case, names, expected, costs):
+    """Check all additional claims against raw full-tree costs on each tiny case."""
+    source = case / "witness.pb"
+    plan = case / "plan"
+    invoke(binary, "plan-topologies", "--source", source, "--out", plan)
+    invoke(binary, "verify-plan", "--source", source, "--result", plan)
+    required = {int(row.split()[1], 16) for row in (plan / "hierarchy.tsv").read_text().splitlines()}
+    check(all(required.issubset(tree) for tree in expected), "unsafe planner clade")
+    meta = json.loads((plan / "RESULT.json").read_bytes())
+    possible = sum(required.issubset(key) for key in costs)
+    check(int(meta["remaining_refinements"]) == possible, "wrong planning space")
+    for mode in ("bounded-chart", "conditional"):
+        out = case / mode
+        flag = "--" + mode
+        invoke(binary, "optimal-topologies", "--source", source, flag, "--out", out)
+        invoke(binary, "verify-topologies", "--source", source, flag, "--result", out)
+        dag = json.loads((out / "dag.json").read_bytes())
+        check(expand(dag, names, len(expected)) == expected, f"wrong optimal family in {out}")
+        result = json.loads((out / "RESULT.json").read_bytes())
+        check(result["minimum_changes"] == min(costs.values()), f"wrong minimum in {out}")
+        if mode == "bounded-chart":
+            check(result["examined"] == len(expected), "missed a winner in replay")
+            continue
+        masks = {r["mask"] for r in result["exclusions"]}
+        entries = [(key, cost) for key, cost in costs.items() if masks.issubset(key)]
+        bounds = result["conditional"]["bounds"]
+        seen = set()
+        for row in bounds:
+            m = row["mask"]
+            check(m not in seen, "duplicate conditional query")
+            seen.add(m)
+            check(row["inclusion"] == min(v for key, v in entries if m in key), "wrong inclusion")
+            check(row["omission"] == min(v for key, v in entries if m not in key), "wrong omission")
+        all_masks = set().union(*(set(k) for k, _ in entries)) - masks - {(1 << len(names)) - 1}
+        check(seen == all_masks, "missing conditional query")
 
 
 def corruptions(binary, case):
@@ -294,7 +333,9 @@ def main():
         source = case / "witness.pb"
         source.write_bytes(literal(ref, tips, **options))
         names = sorted(dict(tips))
-        score, expected = brute(ref, [seq for _, seq in sorted(tips)])
+        costs = {}
+        score, expected = brute(ref, [seq for _, seq in sorted(tips)], costs)
+        strengthened(binary, case, names, expected, costs)
         solve(binary, source, case / "result", names, score, expected)
         total += 1
         ties += len(expected) > 1

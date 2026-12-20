@@ -1,4 +1,4 @@
-#include "topology_family.hpp"
+#include "topology_family_proof.hpp"
 
 namespace matsen::family {
 namespace {
@@ -14,6 +14,7 @@ struct builder {
   family_circuit& out;
   error& err;
   bool support;
+  const proof_detail::writer* trace{};
 
   template <class T>
   bool push(buffer<T>& values, const T& value) noexcept {
@@ -139,6 +140,14 @@ struct determinize : builder {
   buffer<uint64_t> owners{memory, true}, key{memory, true};
   buckets choices{memory}, left{memory}, right{memory};
 
+  bool emit(char tag, const buckets& rows) const noexcept {
+    const size_t width = key.size();
+    for (size_t i = 0; i < rows.gates.size(); ++i)
+      if (!trace->event(tag, i, rows.gates[i]) || !trace->list(rows.masks.data() + i * width, width))
+        return false;
+    return true;
+  }
+
   // A state may be reached via several targets in one slot. Union all
   // its parent incidences before counting this child topology class once.
   bool project(size_t part) noexcept {
@@ -149,6 +158,9 @@ struct determinize : builder {
     for (size_t i = 0; i < members.size(); ++i) {
       const auto& slot = graph.slots[graph.nodes[members[i]].begin + part];
       if (!work.take() || !work.take(slot.count)) return false;
+      if (trace && (!trace->event('I', members[i], slot.count) ||
+                    !trace->list(graph.children.data() + slot.begin, slot.count)))
+        return false;
       for (size_t j = 0; j < slot.count; ++j) {
         const size_t child = graph.children[slot.begin + j];
         if (!first[child]) return fail(err, errc::invalid_graph, child, "missing child topology state");
@@ -169,10 +181,11 @@ struct determinize : builder {
     for (const size_t id : active) {
       auto& child = states[id];
       const auto* mask = owners.data() + (child.projection - 1) * width;
+      if (trace && (!trace->event('O', id, child.gate) || !trace->list(mask, width))) return false;
       if (!choices.merge(*this, mask, width, child.gate)) return false;
       child.projection = 0;
     }
-    return true;
+    return !trace || emit('C', choices);
   }
 
   // Only a common parent can realize the whole prefix. Equal intersections
@@ -189,6 +202,7 @@ struct determinize : builder {
           key[w] = prefix.masks[i * width + w] & choices.masks[j * width + w];
           any |= key[w];
         }
+        if (trace && (!trace->event('T', i, j) || !trace->list(key.data(), width))) return false;
         if (!any) continue;
         size_t gate = prefix.gates[i];
         if (!accumulate(gate, choices.gates[j], true) || !next.merge(*this, key.data(), width, gate))
@@ -196,11 +210,15 @@ struct determinize : builder {
       }
     }
     if (out.max_prefix < next.gates.size()) out.max_prefix = next.gates.size();
+    if (trace && !emit('B', next)) return false;
     return !next.gates.empty() || fail(err, errc::invalid_graph, 0, "empty topology prefix");
   }
 
   bool complete(bool ua) noexcept {
     const auto& node = graph.nodes[members[0]];
+    if (trace && (!trace->event('P', node.clade, node.count, members.size()) ||
+                  !trace->list(members.data(), members.size())))
+      return false;
     if (out.max_partition_nodes < members.size()) out.max_partition_nodes = members.size();
     const size_t width = (members.size() - 1) / 64 + 1;
     if (!work.take(width) || !key.resize(width, err)) return false;
@@ -211,6 +229,7 @@ struct determinize : builder {
     buckets* current = &left;
     for (size_t part = 0; part < node.count; ++part) {
       auto* next = current == &left ? &right : &left;
+      if (trace && !trace->event('S', part, graph.slots[node.begin + part].clade)) return false;
       if (!project(part) || !extend(*current, *next)) return false;
       current = next;
     }
@@ -221,6 +240,9 @@ struct determinize : builder {
     }
     for (size_t i = 0; i < current->gates.size(); ++i) {
       const size_t gate = current->gates[i];
+      if (trace &&
+          (!trace->event('D', states.size(), gate) || !trace->list(current->masks.data() + i * width, width)))
+        return false;
       if (!mark(node, gate) || !push(states, {gate, 0}) || !work.take(width)) return false;
       for (size_t w = 0; w < width; ++w) {
         uint64_t bits = current->masks[i * width + w];
@@ -305,6 +327,25 @@ bool compile_counts(const family_graph& graph, bool distinct, bool support, memo
   builder b{graph, memory, work, result, err, support};
   if (!(distinct ? determinize{b}.run() : b.routes()) || !work.take(0)) return false;
   out = static_cast<family_circuit&&>(result);
+  return true;
+}
+
+bool prove_counts(const family_graph& graph, bool support, memory_budget& memory, topology_bound_meter& work,
+                  ogi::io::byte_sink sink, family_circuit& shapes, error& err) noexcept {
+  if (graph.nodes.size() < 2 || graph.nodes[graph.nodes.size() - 1].count != 1)
+    return fail(err, errc::invalid_graph, 0, "expected unary topology UA");
+  family_circuit result{memory};
+  const proof_detail::writer trace{work, sink};
+  builder b{graph, memory, work, result, err, support, &trace};
+  if (!trace.start() ||
+      !trace.event('H', support, graph.nodes.size(), graph.slots.size(), graph.children.size(),
+                   graph.clades) ||
+      !determinize{b}.run() ||
+      !trace.event('Z', result.root, result.states, result.products, result.gates.size(), result.max_prefix,
+                   result.max_partition_nodes) ||
+      !work.take(0))
+    return false;
+  shapes = static_cast<family_circuit&&>(result);
   return true;
 }
 

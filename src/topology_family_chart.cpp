@@ -1,4 +1,4 @@
-#include "topology_family.hpp"
+#include "topology_family_conditional.hpp"
 
 #include <ogi/fnv1a.hpp>
 
@@ -27,7 +27,7 @@ struct region {
 // First compute costs only. A reverse pass marks and counts just the
 // minimizing joins reachable from the root. Repeating them in forward
 // order writes exact-size arrays without retaining any discarded families.
-enum class pass { score, mark, emit };
+enum class pass { score, mark, emit, outside };
 
 struct engine {
   topology_bound_input input;
@@ -40,9 +40,14 @@ struct engine {
   buffer<uint64_t> retire{memory, true};
   buffer<cell> cells{memory, true};
   buffer<size_t> index{memory, true};
+  buffer<uint64_t> context{memory, true};
+  uint64_t outside_joins{};
   region regions[max_tips]{};
   size_t levels{}, width{};
   uint64_t full{}, constant{};
+  uint64_t upper{UINT64_MAX}, floor{};
+  buffer<lane> palette{memory, true}, fixed{memory, true};
+  uint64_t cheapest[max_units]{};
 
   bool overflow(uint64_t at) noexcept {
     return fail(err, errc::overflow, at, "topology family chart extent or score overflows");
@@ -128,6 +133,88 @@ struct engine {
     return true;
   }
 
+  // Collapse each immediate child to an attachment. Only charge its
+  // cheapest inside score. At each site demand a terminal state only
+  // when *every* retained profile has the same singleton Fitch set.
+  // Inductively every refinement within the bound still has a profile
+  // of no higher cost in each child, so discarded profiles are immaterial.
+  // A retired site has already paid the attachment and reports state 0,
+  // which is already present at the UA.
+  bool summarize(const cell* table, size_t units, uint64_t& outer) noexcept {
+    const auto n = size_t(__builtin_popcountll(units)) * width;  // At most leaves * width.
+    if (!work.take(n) || !fixed.resize(n, err) || !work.take(width) || !palette.resize(width, err))
+      return false;
+    outer = full;
+    for (auto k = units; k; k &= k - 1) {
+      const auto i = size_t(__builtin_ctzll(k));
+      const auto unit = table[size_t{1} << i];
+      outer ^= entries[unit.begin].mask;
+      cheapest[i] = UINT64_MAX;
+      if (!work.take(width)) return false;
+      for (size_t w = 0; w < width; ++w) fixed[i * width + w] = {};
+      for (size_t j = unit.begin; j < unit.begin + unit.count; ++j) {
+        if (!work.take(1 + width)) return false;
+        if (entries[j].score < cheapest[i]) cheapest[i] = entries[j].score;
+        for (size_t w = 0; w < width; ++w)
+          for (size_t s = 0; s < 4; ++s) fixed[i * width + w].bits[s] |= sets[j * width + w].bits[s];
+      }
+      if (!work.take(width)) return false;
+      for (size_t w = 0; w < width; ++w) {
+        auto& row = fixed[i * width + w];
+        uint64_t seen{}, ambiguous{};
+        for (auto x : row.bits) {
+          ambiguous |= x & seen;
+          seen |= x;
+        }
+        for (auto& x : row.bits) x &= ~ambiguous;
+      }
+    }
+    return true;
+  }
+
+  // Relax the exterior to an arbitrary tree connecting the UA, all
+  // observations outside this region, and the remaining attachments.
+  // After paying their inside scores, each distinct non-reference state
+  // in the resulting palette needs at least one transition.
+  bool lower(size_t remaining, uint64_t outer) noexcept {
+    floor = constant;
+    if (!work.take(width)) return false;
+    for (auto& row : palette) row = {{UINT64_MAX, 0, 0, 0}};
+    for (; outer && width; outer &= outer - 1) {
+      if (!work.take(width)) return false;
+      const auto base = size_t(__builtin_ctzll(outer)) * width;
+      for (size_t w = 0; w < width; ++w)
+        for (size_t s = 1; s < 4; ++s) palette[w].bits[s] |= sets[base + w].bits[s];
+    }
+    for (; remaining; remaining &= remaining - 1) {
+      if (!work.take(1 + width)) return false;
+      const auto i = size_t(__builtin_ctzll(remaining));
+      if (!checked_add(floor, cheapest[i], floor)) return overflow(i);
+      for (size_t w = 0; w < width; ++w)
+        for (size_t s = 1; s < 4; ++s) palette[w].bits[s] |= fixed[i * width + w].bits[s];
+    }
+    if (!work.take(width)) return false;
+    for (const auto& row : palette)
+      for (size_t s = 1; s < 4; ++s)
+        if (!checked_add(floor, __builtin_popcountll(row.bits[s]), floor)) return overflow(remaining);
+    return true;
+  }
+
+  // The merged subtree is one additional terminal, with a choice of
+  // states from its Fitch set. Disjointness forces one more transition.
+  bool within(uint64_t cost) const noexcept {
+    if (floor > upper || cost > upper - floor) return false;
+    auto slack = upper - floor - cost;
+    for (size_t w = 0; w < width; ++w) {
+      uint64_t shared{};
+      for (size_t s = 0; s < 4; ++s) shared |= candidate[w].bits[s] & palette[w].bits[s];
+      const auto extra = uint64_t(__builtin_popcountll(~shared));
+      if (extra > slack) return false;
+      slack -= extra;
+    }
+    return true;
+  }
+
   bool merge(size_t a, size_t b, uint64_t& cost, uint64_t& hash) noexcept {
     if (!checked_add(entries[a].score, entries[b].score, cost)) return overflow(a);
     hash = ogi::fnv1a_init();
@@ -196,7 +283,15 @@ struct engine {
     }
     uint64_t cost{}, hash{};
     size_t slot{};
-    if (!merge(a, b, cost, hash) || !find(hash, slot)) return false;
+    if (!merge(a, b, cost, hash)) return false;
+    if (upper != UINT64_MAX) {
+      if (!work.take(width)) return false;
+      if (!within(cost)) {
+        if (mode == pass::score) ++dag.pruned;
+        return true;
+      }
+    }
+    if (!find(hash, slot)) return false;
     if (!index[slot]) {
       if (mode != pass::score) return fail(err, errc::invalid_graph, a, "missing topology family profile");
       const auto mask = entries[a].mask | entries[b].mask;
@@ -210,6 +305,23 @@ struct engine {
     auto& p = entries[index[slot] - 1];
     if (mode == pass::score) {
       if (cost < p.score) p.score = cost;
+    } else if (mode == pass::outside) {
+      // The reaction to any exterior depends only on the joint profile.
+      // For each child, pay the parent's exterior, the join fee and the
+      // sibling's inside cost. Include even locally suboptimal joins, as
+      // they may be the cheapest way to realize a particular clade.
+      if (!work.take(2)) return false;
+      ++outside_joins;
+      if (!p.live) return fail(err, errc::invalid_graph, p.mask, "missing topology family exterior");
+      uint64_t total{};
+      if (!checked_add(context[index[slot] - 1], cost, total)) return overflow(p.mask);
+      const auto relax = [&](size_t i) noexcept {
+        const auto exterior_cost = total - entries[i].score;
+        if (!entries[i].live || exterior_cost < context[i]) context[i] = exterior_cost;
+        entries[i].live = true;
+      };
+      relax(a);
+      relax(b);
     } else if (p.live && cost == p.score) {
       if (mode == pass::mark) {
         entries[a].live = entries[b].live = true;
@@ -227,26 +339,41 @@ struct engine {
 
   bool visit(region r, pass mode) noexcept {
     auto* table = cells.data() + r.begin;
+    uint64_t outer{};
+    if (upper != UINT64_MAX && !summarize(table, r.full, outer)) return false;
     for (size_t i = 1; i <= r.full; ++i) {
       if (!work.take()) return false;
-      const auto set = mode == pass::mark ? r.full + 1 - i : i;
+      const auto set = mode == pass::mark || mode == pass::outside ? r.full + 1 - i : i;
       const auto rest = set & (set - 1);
       if (!rest) continue;  // Immediate children alias earlier profiles.
       auto& out = table[set];
       if (mode == pass::score) {
         out.begin = entries.size();
-      } else {
+      } else if (mode != pass::outside) {
         if (!work.take(out.count)) return false;
         bool live = false;
         for (size_t k = out.begin; k < out.begin + out.count; ++k) live |= entries[k].live;
         if (!live) continue;
       }
-      const auto mask = entries[table[set ^ rest].begin].mask | entries[table[rest].begin].mask;
+      uint64_t mask{};
+      if (upper != UINT64_MAX) {
+        // An intermediate subset may have lost every profile. Its mask
+        // still exists as the union of the original units.
+        if (!work.take(__builtin_popcountll(set))) return false;
+        for (auto k = set; k; k &= k - 1) mask |= entries[table[k & -k].begin].mask;
+        if (!lower(r.full ^ set, outer)) return false;
+      } else {
+        mask = entries[table[set ^ rest].begin].mask | entries[table[rest].begin].mask;
+      }
       if (!reindex(out) || !exterior(mask)) return false;
       // The least unit always stays in the first child. Each unordered
       // split is visited once, and each child topology has one profile.
       for (auto side = rest; side; side = (side - 1) & rest) {
         const auto x = table[set ^ side], y = table[side];
+        if (!x.count || !y.count) {
+          if (!work.take()) return false;
+          continue;
+        }
         for (size_t a = x.begin; a < x.begin + x.count; ++a)
           for (size_t b = y.begin; b < y.begin + y.count; ++b)
             if (!join(out, a, b, mode)) return false;
@@ -302,13 +429,15 @@ struct engine {
         return false;
       for (size_t i = 0; i < arity; ++i) cells[r.begin + (size_t{1} << i)] = units[i];
       if (!visit(r, pass::score)) return false;
+      if (!cells[r.begin + r.full].count)
+        return fail(err, errc::invalid_graph, mask, "no topology family refinement within upper bound");
       frontier[next++] = cells[r.begin + r.full];
       count = next;
     }
     return true;
   }
 
-  bool solve(const buffer<forced_clade>& required) noexcept {
+  bool inside(const buffer<forced_clade>& required) noexcept {
     if (!work.take(0)) return false;
     if (!input.leaves || (input.sites && !input.columns))
       return fail(err, errc::invalid_graph, input.leaves, "invalid topology family basis");
@@ -328,6 +457,13 @@ struct engine {
     auto& root = entries[entries.size() - 1];
     if (!checked_add(root.score, constant, dag.score)) return overflow(full);
     root.live = true;
+    return true;
+  }
+
+  bool solve(const buffer<forced_clade>& required) noexcept {
+    if (!inside(required)) return false;
+    if (dag.score > upper)
+      return fail(err, errc::invalid_graph, dag.score, "topology family minimum exceeds upper bound");
     for (size_t i = levels; i; --i)
       if (!visit(regions[i - 1], pass::mark)) return false;
     size_t pairs{};
@@ -349,15 +485,123 @@ struct engine {
     }
     return work.take(0);
   }
+
+  bool price_region(region r, uint64_t upper, conditional_report& report) noexcept {
+    if (r.full == 3) return true;  // A binary region admits no extra clade.
+    const auto arity = size_t(__builtin_popcountll(r.full));
+    const auto first = report.bounds.size();
+
+    // A refinement omits a proposed clade iff it contains a crossing
+    // clade. Both clades are unions of immediate children of this region.
+    // Index their costs by rooted triples to avoid testing every pair
+    // of subsets. A triple (a,b | c) requires some clade covering a,b
+    // but excluding c. Each argument below names its least set bit.
+    buffer<uint64_t> triples{memory, true};
+    const auto n = arity * arity * arity;  // arity <= max_units
+    if (!work.take(n) || !triples.resize(n, err) || !work.take(n)) return false;
+    for (auto& cost : triples) cost = UINT64_MAX;
+    const auto triple = [&](size_t a, size_t b, size_t c) noexcept -> uint64_t& {
+      const auto i = size_t(__builtin_ctzll(a)), j = size_t(__builtin_ctzll(b));
+      const auto pair = i < j ? i * arity + j : j * arity + i;
+      return triples[pair * arity + size_t(__builtin_ctzll(c))];
+    };
+    for (size_t set = 1; set < r.full; ++set) {
+      if (!work.take()) return false;
+      if (!(set & (set - 1))) continue;
+      const auto group = cells[r.begin + set];
+      uint64_t inclusion = UINT64_MAX;
+      for (size_t i = group.begin; i < group.begin + group.count; ++i) {
+        if (!work.take()) return false;
+        if (!entries[i].live) return fail(err, errc::invalid_graph, i, "unpriced topology family clade");
+        uint64_t score{};
+        if (!checked_add(entries[i].score, context[i], score)) return overflow(i);
+        if (score < inclusion) inclusion = score;
+      }
+      if (!append(report.bounds, {entries[group.begin].mask, inclusion, 0})) return false;
+      for (auto a = set; a; a &= a - 1)
+        for (auto b = a & (a - 1); b; b &= b - 1)
+          for (auto c = r.full ^ set; c; c &= c - 1) {
+            if (!work.take()) return false;
+            auto& best = triple(a, b, c);
+            if (inclusion < best) best = inclusion;
+          }
+    }
+
+    // Fix one member of the proposed set. A crossing clade contains
+    // some external unit and separates this member from another member
+    // of the set. Either member can be on the side of the external unit.
+    size_t cursor = first;
+    for (size_t set = 1; set < r.full; ++set) {
+      if (!work.take()) return false;
+      const auto rest = set & (set - 1);
+      if (!rest) continue;
+      auto& bound = report.bounds[cursor++];
+      bound.omission = UINT64_MAX;
+      for (auto b = rest; b; b &= b - 1)
+        for (auto c = r.full ^ set; c; c &= c - 1) {
+          if (!work.take(2)) return false;
+          const auto left = triple(set, c, b), right = triple(b, c, set);
+          if (left < bound.omission) bound.omission = left;
+          if (right < bound.omission) bound.omission = right;
+        }
+      const auto minimum = bound.omission < bound.inclusion ? bound.omission : bound.inclusion;
+      if (minimum != dag.score)
+        return fail(err, errc::invalid_graph, bound.mask, "inconsistent topology family conditional scores");
+      ++report.attempted;
+      report.tied += bound.omission == upper;
+      report.proved += bound.omission > upper;
+    }
+    return true;
+  }
+
+  bool price(uint64_t upper, const buffer<forced_clade>& initial, conditional_report& report) noexcept {
+    const auto start = work.used;
+    if (!inside(initial)) return false;
+    if (dag.score > upper)
+      return fail(err, errc::invalid_graph, dag.score,
+                  "topology family minimum exceeds the supplied witness");
+    // The UA has already been charged at retirement. Only the invariant
+    // site costs remain outside the root. Process all parent joins before
+    // visiting a child, including joins outside the optimal family.
+    if (!work.take(entries.size()) || !context.resize(entries.size(), err)) return false;
+    context[entries.size() - 1] = constant;
+    for (size_t i = levels; i; --i)
+      if (!visit(regions[i - 1], pass::outside)) return false;
+    for (size_t i = 0; i < levels; ++i)
+      if (!price_region(regions[i], upper, report)) return false;
+    report.minimum = dag.score;
+    report.profiles = dag.profiles;
+    report.joins = dag.joins;
+    report.outside_joins = outside_joins;
+    report.max_arity = dag.max_arity;
+    report.work = work.used - start;
+    return work.take(0);
+  }
 };
 
 }  // namespace
 
 bool chart(topology_bound_input input, const buffer<forced_clade>& required, memory_budget& memory,
            topology_bound_meter& work, family_dag& out, error& err) noexcept {
+  return chart(input, UINT64_MAX, required, memory, work, out, err);
+}
+
+bool chart(topology_bound_input input, uint64_t upper, const buffer<forced_clade>& required,
+           memory_budget& memory, topology_bound_meter& work, family_dag& out, error& err) noexcept {
   engine run{input, memory, work, err};
+  run.upper = upper;
   if (!run.solve(required)) return false;
   out = static_cast<family_dag&&>(run.dag);
+  return true;
+}
+
+bool conditional(topology_bound_input input, uint64_t upper, const buffer<forced_clade>& initial,
+                 memory_budget& memory, topology_bound_meter& work, conditional_report& out,
+                 error& err) noexcept {
+  engine run{input, memory, work, err};
+  conditional_report report{memory};
+  if (!run.price(upper, initial, report)) return false;
+  out = static_cast<conditional_report&&>(report);
   return true;
 }
 

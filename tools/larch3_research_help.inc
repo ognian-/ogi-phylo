@@ -2,4 +2,8 @@
   "  verify-topologies   replay and check a saved optimal family\n"
   "  count-topologies    count distinct trees and raw routes in a supplied DAG\n"
   "  verify-count        replay a saved count and optional support table\n"
+  "  plan-topologies     prove clades and measure the remaining search\n"
+  "  symbolic-topologies count and sample refinements of witness trees\n"
+  "  query-topologies    condition, sample or test membership in a DAG\n"
+  "  verify-plan, verify-symbolic, verify-query   check saved results\n"
   "  refit      reprice a checkpoint or combine two partitions\n"

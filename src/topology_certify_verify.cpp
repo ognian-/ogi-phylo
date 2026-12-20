@@ -135,7 +135,7 @@ namespace {
 using topology_bound_detail::partition;
 
 bool check_pairs(const frame& proof, topology_bound_input input, memory_budget& memory,
-                 topology_bound_meter& work, uint64_t& lower, error& err) noexcept {
+                 topology_bound_meter& work, uint64_t& lower, error& err, topology_site_prices* prices) noexcept {
   if (!proof.counts[size_t(row_kind::pair)][0]) return true;
   const auto words = size_t(input.leaves / 64 + 1);
   uint64_t slots{};
@@ -185,6 +185,15 @@ bool check_pairs(const frame& proof, topology_bound_input input, memory_budget& 
     used[left-1] = used[right-1] = 1;
     if (!checked_add(lower,1,lower))
       return fail(err, errc::overflow, item.offset, "topology pair proof floor overflows");
+  }
+  // Each disjoint incompatible pair consumes both site capacities to
+  // prove one unit above the distinct-state floor. Only unpaired sites
+  // retain a unit price. The enclosing replay controls publication.
+  if (prices && prices->allow_pairs && prices->values && prices->count == input.sites &&
+      prices->extraction && prices->extraction != &work && prices->extraction->take(input.sites)) {
+    for (size_t i = 0; i < input.sites; ++i) prices->values[i] = !used[i];
+    prices->numerator = lower;
+    prices->denominator = 1;
   }
   return true;
 }
@@ -556,7 +565,8 @@ struct verification_run {
     }
 
     uint64_t pair_floor = basis.distinct_floor;
-    const auto checked_pairs = check_pairs(proof,input,memory,work,pair_floor,err);
+    const auto checked_pairs = check_pairs(proof,input,memory,work,pair_floor,err,
+                                           expected.version == 2 ? prices : nullptr);
     if (expected.have_lower) lower(pair_floor);
     if (!checked_pairs) return error_result();
     uint64_t counted{}, cover_floor{};
@@ -802,13 +812,15 @@ bool verify_topology_receipt(const graph& source, const graph* witness, byte_vie
   err = {};
   topology_site_prices pending{};
   if (prices) {
-    prices->denominator = 0;
+    prices->numerator = prices->denominator = 0;
     pending = *prices;
   }
   verification_run run{source,witness,plan_path,memory,work,result,err,prices ? &pending : nullptr};
   const bool okay = run.verify(receipt,name);
-  if (okay && prices && result.status == topology_receipt_status::verified)
+  if (okay && prices && result.status == topology_receipt_status::verified) {
+    prices->numerator = pending.numerator;
     prices->denominator = pending.denominator;
+  }
   return okay;
 }
 
@@ -820,15 +832,17 @@ bool verify_topology_receipt_file(const graph& source, const graph* witness, con
   err = {};
   topology_site_prices pending{};
   if (prices) {
-    prices->denominator = 0;
+    prices->numerator = prices->denominator = 0;
     pending = *prices;
   }
   verification_run run{source,witness,plan_path,memory,work,result,err,prices ? &pending : nullptr};
   buffer<uint8_t> receipt{memory,true};
   if (!run.finite_limits() || !load_bytes(path,receipt,work,err)) return run.error_result();
   const bool okay = run.verify({receipt.data(),receipt.size()},name);
-  if (okay && prices && result.status == topology_receipt_status::verified)
+  if (okay && prices && result.status == topology_receipt_status::verified) {
+    prices->numerator = pending.numerator;
     prices->denominator = pending.denominator;
+  }
   return okay;
 }
 

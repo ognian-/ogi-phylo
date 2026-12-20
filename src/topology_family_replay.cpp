@@ -1,4 +1,6 @@
-#include "topology_family.hpp"
+#include "topology_family_winners.hpp"
+
+#include <ogi/fallible_sort_u64.hpp>
 
 namespace matsen::family {
 namespace {
@@ -60,7 +62,7 @@ struct hierarchy {
 };
 
 bool plan(unsigned n, uint64_t full, const buffer<forced_clade>& required, hierarchy& h,
-          topology_bound_meter& work, error& err) noexcept {
+          topology_bound_meter& work, error& err, bool count_refinements = true) noexcept {
   if (required.size() > n - 2) return fail(err, errc::invalid_graph, n, "too many compulsory family clades");
   uint64_t masks[node_limit]{};
   h.n = h.size = n;
@@ -101,6 +103,7 @@ bool plan(unsigned n, uint64_t full, const buffer<forced_clade>& required, hiera
     const unsigned arity = used - h.begin[i];
     if (covered != masks[i] || arity < 2)
       return fail(err, errc::invalid_graph, i, "invalid family refinement partition");
+    if (!count_refinements) continue;
     for (unsigned j = 1; j < arity; ++j)
       if (!checked_mul(h.count, 2 * j - 1, h.count))
         return fail(err, errc::resource_limit, i, "family replay exceeds 64-bit enumeration");
@@ -226,7 +229,12 @@ bool validate(const family_dag& dag, uint64_t full, uint64_t refinements, buffer
       state[l].incoming = state[r].incoming = true;
       uint64_t product{};
       if (!checked_mul(state[l].ways, state[r].ways, product) ||
-          !checked_add(state[i].ways, product, state[i].ways) || state[i].ways > refinements)
+          !checked_add(state[i].ways, product, state[i].ways)) {
+        if (!refinements)
+          return fail(err, errc::resource_limit, i, "winner replay exceeds 64-bit enumeration");
+        return fail(err, errc::invalid_graph, i, "excess family DAG derivations");
+      }
+      if (refinements && state[i].ways > refinements)
         return fail(err, errc::invalid_graph, i, "excess family DAG derivations");
     }
   }
@@ -268,7 +276,155 @@ bool require_member(const tree& t, unsigned n, const family_dag& dag, buffer<che
   return true;
 }
 
+// Enumerate the represented derivations independently of chart profiles.
+// Each pair owns a consecutive interval of size ways(left) * ways(right).
+// Decoding the offset in that interval gives one rank for each child.
+bool unrank(const family_dag& dag, const buffer<check_node>& state, unsigned n, uint64_t rank, tree& t,
+            topology_bound_meter& work, error& err) noexcept {
+  struct visit {
+    size_t node;
+    uint64_t rank;
+  };
+  visit queue[tip_limit - 1];
+  unsigned end = 1;
+  queue[0] = {dag.nodes.size() - 1, rank};
+  for (unsigned i = 0; i < n; ++i) t.mask[i] = uint64_t{1} << i;
+  for (unsigned i = 0; i < end; ++i) {
+    const auto& node = dag.nodes[queue[i].node];
+    auto offset = queue[i].rank;
+    size_t k = node.begin;
+    for (; k < node.begin + node.count; ++k) {
+      if (!work.take()) return false;
+      const auto [l, r] = dag.choices[k];
+      const auto width = state[l].ways * state[r].ways;  // Positive and checked by validate().
+      if (offset >= width) {
+        offset -= width;
+        continue;
+      }
+      const auto child = [&](size_t id, uint64_t subrank, unsigned& v) noexcept {
+        if (!dag.nodes[id].count) {
+          v = unsigned(__builtin_ctzll(dag.nodes[id].mask));
+          return true;
+        }
+        if (end == n - 1) return fail(err, errc::invalid_graph, id, "too many binary winner nodes");
+        v = n + end;
+        queue[end++] = {id, subrank};
+        return true;
+      };
+      t.order[i] = n + i;
+      auto& p = t.split[n + i];
+      if (!child(l, offset / state[r].ways, p.left) || !child(r, offset % state[r].ways, p.right))
+        return false;
+      break;
+    }
+    if (k == node.begin + node.count)
+      return fail(err, errc::invalid_graph, rank, "winner derivation rank is out of range");
+  }
+  if (end != n - 1) return fail(err, errc::invalid_graph, rank, "incomplete binary winner");
+  while (end) {
+    const unsigned v = n + --end;
+    const auto [l, r] = t.split[v];
+    t.mask[v] = t.mask[l] | t.mask[r];
+    if ((t.mask[l] & t.mask[r]) || t.mask[v] != dag.nodes[queue[end].node].mask)
+      return fail(err, errc::invalid_graph, rank, "winner descendant mask mismatch");
+  }
+  return true;
+}
+
+// A sorted list of internal descendant masks is a complete key for a
+// rooted binary tree on fixed leaf ranks. Keep the root even when n = 2.
+bool winner_key(const tree& t, unsigned n, const buffer<forced_clade>& required, uint64_t* key,
+                topology_bound_meter& work, error& err) noexcept {
+  for (unsigned i = 0; i < n - 1; ++i) {
+    if (!work.take(i + 1)) return false;
+    const auto mask = t.mask[n + i];
+    unsigned j = i;
+    while (j && key[j - 1] > mask) {
+      key[j] = key[j - 1];
+      --j;
+    }
+    key[j] = mask;
+  }
+  for (const auto& c : required) {
+    if (!work.take(n - 1)) return false;
+    unsigned i = 0;
+    while (i < n - 1 && key[i] < c.mask) ++i;
+    if (i == n - 1 || key[i] != c.mask)
+      return fail(err, errc::invalid_graph, c.mask, "winner omits a compulsory clade");
+  }
+  return true;
+}
+
+bool unique_winners(const buffer<uint64_t>& keys, unsigned width, buffer<uint64_t>& ranks,
+                    topology_bound_meter& work, error& err) noexcept {
+  struct comparison {
+    const uint64_t* keys;
+    unsigned width;
+    topology_bound_meter& work;
+  } ctx{keys.data(), width, work};
+  const auto compare = [](void* data, uint64_t a, uint64_t b, int& order) noexcept {
+    const auto& c = *static_cast<comparison*>(data);
+    for (unsigned i = 0; i < c.width; ++i) {
+      if (!c.work.take()) return false;
+      const auto x = c.keys[a * c.width + i], y = c.keys[b * c.width + i];
+      order = x < y ? -1 : int(x != y);
+      if (order) break;
+    }
+    return true;
+  };
+  const auto swap = [](void* meter, ogi::u64_sort_swap_kind) noexcept {
+    return static_cast<topology_bound_meter*>(meter)->take();
+  };
+  if (!ogi::controlled_fallible_sort_u64(ranks.data(), ranks.size(), compare, &ctx, {&work, swap}))
+    return false;
+  for (size_t i = 1; i < ranks.size(); ++i) {
+    int order{};
+    if (!compare(&ctx, ranks[i - 1], ranks[i], order)) return false;
+    if (!order) return fail(err, errc::invalid_graph, ranks[i], "duplicate named winner topology");
+  }
+  return true;
+}
+
 }  // namespace
+
+bool replay_winners(topology_bound_input input, const buffer<forced_clade>& required, const family_dag& dag,
+                    memory_budget& memory, topology_bound_meter& work, uint64_t& examined,
+                    error& err) noexcept {
+  examined = 0;
+  if (input.leaves < 2 || input.leaves > tip_limit)
+    return fail(err, errc::unsupported, input.leaves, "winner replay requires 2 to 63 named tips");
+  const auto n = unsigned(input.leaves);
+  const auto full = (uint64_t{1} << n) - 1;
+  hierarchy h{};
+  buffer<check_node> state{memory, true};
+  buffer<column> columns{memory, true};
+  // The number of all refinements can overflow even for a small output.
+  // Validate the hierarchy without counting the unrepresented trees.
+  if (!plan(n, full, required, h, work, err, false) || !validate(dag, full, 0, state, memory, work, err) ||
+      !compress(input, columns, work, err))
+    return false;
+  const auto count = state[state.size() - 1].ways;
+  if (count > (work.limit - work.used) / (2 * n - 1) / (columns.size() + 1))
+    return fail(err, errc::resource_limit, count, "winner replay exceeds remaining work");
+  if (count > SIZE_MAX / sizeof(uint64_t) / (n - 1))
+    return fail(err, errc::resource_limit, count, "winner replay keys exceed address space");
+  buffer<uint64_t> keys{memory, true}, ranks{memory, true};
+  const size_t cells = size_t(count) * (n - 1);
+  if (!work.take(cells) || !keys.resize(cells, err) || !work.take(count) || !ranks.resize(size_t(count), err))
+    return false;
+  tree t{};
+  for (; examined < count; ++examined) {
+    uint64_t value{};
+    if (!work.take(2 * n - 1) || !unrank(dag, state, n, examined, t, work, err) ||
+        !winner_key(t, n, required, keys.data() + examined * (n - 1), work, err) ||
+        !score(t, n, columns, value, work, err))
+      return false;
+    if (value != dag.score)
+      return fail(err, errc::invalid_graph, examined, "winner Sankoff score differs from DAG score");
+    ranks[examined] = examined;
+  }
+  return unique_winners(keys, n - 1, ranks, work, err) && work.take(0);
+}
 
 // Reject an unaffordable exhaustive check before building an exponential
 // chart. Each refinement alone costs at least one visit per tree node.

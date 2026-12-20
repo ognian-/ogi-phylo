@@ -6,6 +6,8 @@
 
 **Native follow-up.** [A1 and B1](../../publication/A1-B1.md) now reproduce this result from the original founder, replay the complete family and count its projected topologies in the research build. The public branch and release commands are unchanged. This page records the original evaluation.
 
+[A2 and B2](../../publication/A2-B2.md) recover all 162 optima on d8, prove the 17 shared clades on d9 before final enumeration and count certified subsets on d7 and d5.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.
