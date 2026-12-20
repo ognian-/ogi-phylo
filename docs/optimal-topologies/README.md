@@ -16,6 +16,8 @@
 
 [A6 and B6](../../publication/A6-B6.md) enforce forbidden clades in both charts and reuse verified plans. Paired probes rule out two more clades for a d10 improvement. Fourteen conditional families remain open at 628.
 
+[A7 and B7](../../publication/A7-B7.md) reprice each conditional hierarchy and split the largest remaining charts. Two independent bounds eliminate all three known losing families on d7 and d8. The d6 run identifies four large junctions where all available binary questions are settled.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

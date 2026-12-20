@@ -206,7 +206,7 @@ def frontier_measurements(folder, plan, groups, required, tests):
     return measure
 
 
-def audit(run, joint, frontier=None):
+def audit(run, joint, frontier=None, *, memo=None):
     search, plan = run / "search", run / "target-d10"
     names, columns, masks, upper, identity = dataset(search / "warm/original/search/source.pb", plan)
     check(upper == 629 and data(plan / "RESULT.json")["conditional_upper"] == 628, "wrong target")
@@ -226,14 +226,24 @@ def audit(run, joint, frontier=None):
     sites = sorted(i for s in tests for i in groups[s][1])
     print("A4 excluded perfect sites", sorted(a4))
     print("Additional decisions (True requires perfection)", {s: tests[s] for s in sorted(tests.keys() - a4.keys())})
-    memo, output = {}, []
+    # Comparing frontiers can reuse the fixed-tree DP for the same literal
+    # and observation basis. Always rehash the actual files in each pass.
+    if memo is None:
+        memo = {}
+
+    def measure_tree(path, pin):
+        key = (identity, pin)
+        if key not in memo:
+            memo[key] = measurements(path, ranks, identity, columns)
+        return memo[key]
+
+    output = []
     if frontier:
         measure = frontier_measurements(frontier, plan, groups, required, tests)
         path = search / "warm/original/search/source.pb"
         pin = sha256(path.read_bytes()).hexdigest()
         check(pin == data(plan / "RESULT.json")["source_sha256"], "wrong incumbent")
-        memo[pin] = measurements(path, ranks, identity, columns)
-        incumbent = memo[pin][2]
+        incumbent = measure_tree(path, pin)[2]
     with (search / "optimize.tsv").open() as stream:
         for trial in csv.DictReader(stream, delimiter="\t"):
             case, seed, mode = trial["case"], trial["seed"], trial["mode"]
@@ -242,9 +252,7 @@ def audit(run, joint, frontier=None):
                 path = folder / f"{name}.pb"
                 pin = sha256(path.read_bytes()).hexdigest()
                 check(pin == trial[f"{key}_sha256"], "archive digest mismatch")
-                if pin not in memo:
-                    memo[pin] = measurements(path, ranks, identity, columns)
-                score, ua, present, costs = memo[pin]
+                score, ua, present, costs = measure_tree(path, pin)
                 check(score == int(trial[phase]) and ua == int(trial[phase + "_ua"]), "literal score mismatch")
                 check(len(required & present) == int(trial["target_" + phase]), "compulsory clade mismatch")
                 violations, surplus = set(), 0

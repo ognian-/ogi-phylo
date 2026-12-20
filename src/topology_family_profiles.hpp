@@ -27,6 +27,11 @@ struct profile_report {
 // A single symbolic hierarchy with its original named tip ranks.
 bool profile_hierarchy(topology_bound_input, const symbolic_result&, symbolic_masks forbidden, family_math&,
                        memory_budget&, topology_bound_meter&, profile_report&, error&) noexcept;
+// For comparing candidate hierarchies. Same classes, row cells, maxima and
+// site statistics as profile_hierarchy. Omits total_cells and all residuals.
+// The box size alone does not establish feasibility under the exclusions.
+bool profile_boxes(topology_bound_input, const symbolic_result&, symbolic_masks forbidden, family_math&,
+                   memory_budget&, topology_bound_meter&, profile_report&, error&) noexcept;
 bool write_profiles(const profile_report&, family_math&, memory_budget&, topology_bound_meter&,
                     ogi::io::byte_sink, error&) noexcept;
 

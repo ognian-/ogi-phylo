@@ -18,6 +18,8 @@
 
 [A6 and B6](../../publication/A6-B6.md) partition paired conditions into disjoint families, profile exchangeable children, and recover the exact d5, d7 and d8 optimum counts through independent constrained charts.
 
+[A7 and B7](../../publication/A7-B7.md) check both complementary counts at each adaptive split, compare candidate chart sizes with exact tree counts and trace intersections between two d10 decompositions. The d2 and d6 counts cover trees satisfying necessary conditions. Complete optimum counts on those datasets remain open.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

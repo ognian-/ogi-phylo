@@ -21,6 +21,8 @@ struct edge {
 };
 struct origin {
   size_t first, second;
+  uint64_t bound{};
+  size_t third{};
 };
 
 constexpr ogi::string_view joint_header =
@@ -80,7 +82,7 @@ struct search {
   buffer<edge> pairs{memory, true};
   buffer<uint64_t> floors{memory, true};
   slack_rows rows{memory, 0};
-  buffer<origin> source{memory, true};
+  buffer<origin> source{memory, true}, cuts{memory, true};
   buffer<size_t> perfect{memory, true};
   uint64_t positive{}, round{};
   buffer<uint8_t> grid_cost{memory, true}, cache{memory, true};
@@ -88,6 +90,7 @@ struct search {
   proof_reader prior{};
   buffer<uint64_t> masks{memory, true};
   partition merged{};
+  buffer<uint64_t> hierarchy{memory, true};
 
   bool conflict(size_t a, size_t c) const noexcept {
     return (b.conflicts[a * b.graph_words + c / 64] >> (c % 64)) & 1;
@@ -339,6 +342,7 @@ struct search {
       auto& g = groups[i];
       g.excess = plan.floors[b.groups[i].site - 1];
       if (i == paid || (g.rejected && (round || q == none))) g.excess = 1;
+      if (hierarchy.size() && hierarchy[i] > g.excess) g.excess = hierarchy[i];
       if (q != none && conflict(q, i)) {
         uint64_t lower{};
         if (!projection(i, q, none, lower)) return false;
@@ -438,6 +442,18 @@ struct search {
           !push(rows.terms, slack_term{size_t(a - 1), 1}) ||
           !push(rows.terms, slack_term{size_t(c - 1), 1})) return false;
     }
+    for (const auto& cut : cuts) {
+      if (!work.take()) return false;
+      const auto i = b.site_group[cut.first - 1], j = b.site_group[cut.second - 1];
+      const auto k = cut.third ? b.site_group[cut.third - 1] : none;
+      if (groups[i].required || groups[j].required || (k != none && groups[k].required) ||
+          groups[i].excess + groups[j].excess + (k != none ? groups[k].excess : 0) >= cut.bound) continue;
+      if (!push(source, cut) ||
+          !push(rows.rows, slack_row{rows.terms.size(), cut.third ? 3u : 2u, cut.bound, 0}) ||
+          !push(rows.terms, slack_term{cut.first - 1, 1}) ||
+          !push(rows.terms, slack_term{cut.second - 1, 1}) ||
+          (cut.third && !push(rows.terms, slack_term{cut.third - 1, 1}))) return false;
+    }
     return true;
   }
 
@@ -451,8 +467,9 @@ struct search {
       if (!work.take() || (!first && !sink.write(","))) return false;
       first = false;
       const auto item = source[term.row];
-      if (!write_uint(sink, item.first) ||
+      if ((item.bound && !sink.write("h")) || !write_uint(sink, item.first) ||
           (item.second && (!sink.write("+") || !write_uint(sink, item.second))) ||
+          (item.third && (!sink.write("+") || !write_uint(sink, item.third))) ||
           !sink.write("=") || !write_uint(sink, term.mass)) return false;
     }
     return sink.write("\n");
@@ -760,6 +777,221 @@ struct search {
   }
 };
 
+// Minimum cost of a single character over the cell. The message to a
+// parent at state x includes the incoming edge. At small junctions a
+// subset chart can therefore minimize over all root splits directly,
+// skipping any union that is a forbidden clade. At a large junction let
+// P contain x and the internal states of a particular local refinement.
+// Its backbone (including its incoming edge) pays at least |P|-1, and
+// each child's incoming state belongs to P. Minimizing this relaxation
+// over palettes is safe even when the junction has forbidden unions.
+// Unobserved states can always map to an observed state at no extra cost.
+struct hierarchy_cost {
+  static constexpr size_t limit = 6;
+  static constexpr uint64_t infinity = UINT64_MAX / 4;
+  struct message {
+    uint64_t value[16];
+  };
+  search& s;
+  symbolic_result tree{s.memory};
+  buffer<uint64_t> blocked{s.memory, true};
+  buffer<message> cost{s.memory, true}, dp{s.memory, true};
+  buffer<size_t> active{s.memory, true};
+  bool small{true};
+
+  bool prepare(symbolic_masks required, symbolic_masks forbidden) noexcept {
+    family_math math{s.memory, s.work, SIZE_MAX, 0, s.err};
+    if (!symbolic(s.b.leaves, &required, 1, {}, math, s.memory, s.work, tree, s.err)) return false;
+    if ((forbidden.count && !forbidden.data) || forbidden.count > SIZE_MAX / sizeof(uint64_t) / tree.words ||
+        tree.tips >= infinity / 2)
+      return fail(s.err, errc::invalid_graph, tree.tips, "invalid hierarchy price extent");
+    if (!s.work.take(tree.tips + 2 * tree.regions.size()) ||
+        !cost.resize(tree.tips + tree.regions.size(), s.err) ||
+        !blocked.resize(tree.regions.size(), s.err) || !dp.resize(1u << limit, s.err)) return false;
+    for (size_t j = 0; j < tree.regions.size(); ++j) {
+      const auto [begin, count] = tree.regions[j];
+      blocked[j] = 0;
+      if (count > limit) { small = false; continue; }
+      for (size_t r = 0; r < forbidden.count; ++r) {
+        const auto* row = forbidden.data + r * tree.words;
+        unsigned subset{};
+        bool exact = true;
+        for (size_t w = 0; w < tree.words && exact; ++w) {
+          if (!s.work.take(1 + count)) return false;
+          uint64_t bits{};
+          for (size_t k = 0; k < count; ++k) {
+            const size_t id = tree.children[begin + k];
+            const auto part = id < tree.tips
+                ? (id / 64 == w ? uint64_t{1} << (id % 64) : 0)
+                : tree.masks[(id - tree.tips) * tree.words + w];
+            if (part & row[w]) {
+              subset |= 1u << k;
+              bits |= part;
+            }
+          }
+          exact = bits == row[w];
+        }
+        // A child straddling several words must be included in full.
+        if (!exact || !subset) continue;
+        for (size_t w = 0; w < tree.words && exact; ++w) {
+          if (!s.work.take(count)) return false;
+          for (size_t k = 0; k < count; ++k) {
+            if (!(subset & (1u << k))) continue;
+            const size_t id = tree.children[begin + k];
+            if (id >= tree.tips && (tree.masks[(id - tree.tips) * tree.words + w] & ~row[w]))
+              exact = false;
+          }
+        }
+        if (exact) blocked[j] |= uint64_t{1} << subset;
+      }
+    }
+    return true;
+  }
+
+  static void lower(uint64_t& a, uint64_t b) noexcept { if (b < a) a = b; }
+  template <bool upper = false>
+  bool local(size_t j, unsigned states, message& out, unsigned width = 1) noexcept {
+    const auto [begin, count] = tree.regions[j];
+    if (count > limit) {
+      for (unsigned x = 0; x < states; ++x) out.value[x] = infinity;
+      for (unsigned palette = 1; palette < (1u << states); ++palette) {
+        uint64_t value = unsigned(__builtin_popcount(palette)) - 1;
+        if (!s.work.take((count + 1) * states)) return false;
+        for (size_t k = 0; k < count; ++k) {
+          const auto& child = cost[tree.children[begin + k]];
+          uint64_t least = infinity;
+          for (unsigned x = 0; x < states; ++x)
+            if (palette & (1u << x)) lower(least, child.value[x]);
+          value += least;
+        }
+        for (unsigned x = 0; x < states; ++x)
+          if (palette & (1u << x)) lower(out.value[x], value);
+      }
+      return true;
+    }
+
+    const unsigned full = (1u << count) - 1;
+    for (unsigned mask = 1; mask <= full; ++mask) {
+      if (!s.work.take(3 * states)) return false;
+      auto& here = dp[mask];
+      for (unsigned x = 0; x < states; ++x) here.value[x] = upper ? 0 : infinity;
+      if (!upper && (blocked[j] & (uint64_t{1} << mask))) continue;
+      if (!(mask & (mask - 1))) {
+        here = cost[tree.children[begin + unsigned(__builtin_ctz(mask))]];
+        continue;
+      }
+      for (unsigned a = (mask - 1) & mask; a > (mask ^ a); a = (a - 1) & mask) {
+        if (!s.work.take(states)) return false;
+        for (unsigned x = 0; x < states; ++x) {
+          const auto sum = dp[a].value[x] + dp[mask ^ a].value[x];
+          if (upper ? sum > here.value[x] : sum < here.value[x]) here.value[x] = sum;
+        }
+      }
+      // Min-plus convolution with Hamming distance, one axis at a time.
+      for (unsigned column = 0; column < width; ++column) {
+        uint64_t best = infinity;
+        for (unsigned x = column; x < states; x += width) lower(best, here.value[x]);
+        for (unsigned x = column; x < states; x += width) lower(here.value[x], best + 1);
+      }
+      if (width > 1) {
+        if (!s.work.take(2 * states)) return false;
+        for (unsigned row = 0; row < states; row += width) {
+          uint64_t best = infinity;
+          for (unsigned x = row; x < row + width; ++x) lower(best, here.value[x]);
+          for (unsigned x = row; x < row + width; ++x) lower(here.value[x], best + 1);
+        }
+      }
+    }
+    out = dp[full];
+    return out.value[0] != infinity || fail(s.err, errc::invalid_graph, j, "empty local resolution");
+  }
+
+  unsigned state(const partition& p, size_t t) const noexcept {
+    for (unsigned x = 0; x < p.count; ++x)
+      if ((p.states[x * s.b.state_words + t / 64] >> (t % 64)) & 1) return x;
+    return 0;
+  }
+
+  // With bounded local arity, minimize two characters on a common tree
+  // by using ordered state pairs and Hamming edge costs. This also covers
+  // pairs whose unconstrained partitions were compatible. As an economy,
+  // skip large candidate sets and characters known to be invariant.
+  bool pairs() noexcept {
+    if (active.size() > 96) return true;
+    const auto n = active.size();
+    buffer<uint8_t> edge{s.memory, true};
+    if (!s.work.take(n * n) || !edge.resize(n * n, s.err)) return false;
+    for (auto& x : edge) x = 0;
+    for (size_t a = 0; a < active.size(); ++a) {
+      for (size_t b = 0; b < a; ++b) {
+        const auto i = active[a], j = active[b];
+        const auto& p = s.b.groups[i];
+        const auto& q = s.b.groups[j];
+        const unsigned states = unsigned(p.count) * q.count;
+        if (!s.work.take((states + 8) * (tree.tips + 1))) return false;
+        for (size_t t = 0; t < tree.tips; ++t) {
+          const unsigned u = state(p, t), v = state(q, t);
+          for (unsigned x = 0; x < p.count; ++x)
+            for (unsigned y = 0; y < q.count; ++y)
+              cost[t].value[x * q.count + y] = unsigned(x != u) + unsigned(y != v);
+        }
+        for (size_t k = 0; k < tree.regions.size(); ++k)
+          if (!local(k, states, cost[tree.tips + k], q.count)) return false;
+        const unsigned ua = state(p, tree.tips) * q.count + state(q, tree.tips);
+        const auto bound = cost[cost.size() - 1].value[ua] + 2 - p.count - q.count;
+        if (bound <= s.hierarchy[i] + s.hierarchy[j]) continue;
+        if (!s.push(s.cuts, origin{p.site, q.site, bound}) || !s.work.take(b)) return false;
+        edge[a * n + b] = 1;
+        // At most one vertex of a triangle can attain its minimum.
+        // Costs are integral, so charge at least two extra substitutions.
+        for (size_t c = 0; c < b; ++c) {
+          if (!edge[a * n + c] || !edge[b * n + c]) continue;
+          const auto k = active[c];
+          const auto rhs = 2 + s.hierarchy[i] + s.hierarchy[j] + s.hierarchy[k];
+          if (!s.push(s.cuts, origin{p.site, q.site, rhs, s.b.groups[k].site})) return false;
+        }
+      }
+    }
+    return true;
+  }
+
+  bool compute() noexcept {
+    if (!s.work.take(s.groups.size()) || !s.hierarchy.resize(s.groups.size(), s.err)) return false;
+    for (size_t i = 0; i < s.groups.size(); ++i) {
+      const auto& p = s.b.groups[i];
+      s.hierarchy[i] = 0;
+      unsigned repeated{}, ua{};
+      for (unsigned x = 0; x < p.count; ++x) {
+        const auto* mask = p.states + x * s.b.state_words;
+        if (!s.work.take(s.b.state_words)) return false;
+        size_t n{};
+        for (size_t w = 0; w < s.b.state_words; ++w) n += unsigned(__builtin_popcountll(mask[w]));
+        repeated += n > 1;
+        if ((mask[tree.tips / 64] >> (tree.tips % 64)) & 1) ua = x;
+      }
+      if (repeated < 2) continue;
+      for (unsigned x = 0; x < p.count; ++x) {
+        const auto* mask = p.states + x * s.b.state_words;
+        if (!s.work.take(tree.tips)) return false;
+        for (size_t t = 0; t < tree.tips; ++t) cost[t].value[x] = 1 - ((mask[t / 64] >> (t % 64)) & 1);
+      }
+      for (size_t j = 0; j < tree.regions.size(); ++j)
+        if (!local(j, p.count, cost[tree.tips + j])) return false;
+      const auto score = cost[cost.size() - 1].value[ua];
+      if (score + 1 < p.count) return fail(s.err, errc::invalid_graph, i, "invalid hierarchy price");
+      s.hierarchy[i] = score + 1 - p.count;
+      if (!small || s.groups[i].required) continue;
+      // Maximizing over splits *before* minimizing over the internal
+      // state upper-bounds every resolution's minimum. Equality with
+      // the lower envelope proves this site cannot improve a pair row.
+      for (size_t j = 0; j < tree.regions.size(); ++j)
+        if (!local<true>(j, p.count, cost[tree.tips + j])) return false;
+      if (cost[cost.size() - 1].value[ua] > score && !s.push(active, i)) return false;
+    }
+    return pairs();
+  }
+};
+
 // Each binary support contributes two literals, even for perfection and
 // odd for excess. Every rejected conjunction (a,b) supplies a -> !b and
 // b -> !a. Crossing supports already reject their joint perfect branch.
@@ -866,6 +1098,11 @@ struct implications {
       implied += unsigned(g.required) + unsigned(g.rejected);
       if (g.required && g.rejected && contradiction == none) contradiction = j;
       if (g.required && !s.push(s.perfect, j)) return false;
+    }
+    if (s.hierarchy.size()) {
+      if (!s.work.take(s.groups.size())) return false;
+      for (size_t j = 0; j < s.groups.size(); ++j)
+        if (s.groups[j].required && s.hierarchy[j] && contradiction == none) contradiction = j;
     }
     uint64_t base{}, direct{}, den{};
     repack_result result{s.memory};
@@ -1023,6 +1260,21 @@ bool price_partition(topology_bound_input input, uint64_t ceiling, const hierarc
   implications graph{trial};
   return trial.prepare(input, true) && trial.install(state) && graph.partition_row(required, forbidden, rejected) &&
          work.take(0);
+}
+
+bool price_hierarchy(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                     const plan_prices& price, const joint_state& state, symbolic_masks required,
+                     symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
+                     ogi::io::byte_sink sink, bool& rejected, error& err) noexcept {
+  if (!sink || !price.repack || !price.base.denominator || price.residual.size() != input.sites ||
+      !price.rows.ready || price.rows.sites != input.sites || plan.floors.size() != input.sites ||
+      plan.regions.empty() || input.leaves < 2)
+    return fail(err, errc::invalid_graph, 0, "missing or incompatible partition premises");
+  search trial{ceiling, plan, price, memory, work, sink, err};
+  implications graph{trial};
+  hierarchy_cost cell{trial};
+  return trial.prepare(input, true) && trial.install(state) && cell.prepare(required, forbidden) &&
+         cell.compute() && graph.partition_row(required, forbidden, rejected) && work.take(0);
 }
 
 }  // namespace matsen::family

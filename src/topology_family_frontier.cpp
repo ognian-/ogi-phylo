@@ -1,12 +1,11 @@
 #include "topology_family_commands.hpp"
+#include "topology_family_adaptive.hpp"
 #include "topology_family_clauses.hpp"
 #include "topology_family_multiset.hpp"
 #include "topology_family_pairs.hpp"
 #include "topology_family_profiles.hpp"
 
 namespace matsen::larch3::family_commands {
-
-namespace {
 
 bool score_block(topology_bound_input input, const profile_report& report, uint64_t ceiling,
                  symbolic_masks required, symbolic_masks banned, family_math& math, memory_budget& memory,
@@ -29,6 +28,8 @@ bool score_block(topology_bound_input input, const profile_report& report, uint6
   return true;
 }
 
+namespace {
+
 struct partitions {
   topology_bound_input input;
   uint64_t ceiling;
@@ -44,6 +45,7 @@ struct partitions {
   // The clause solver rewinds its arithmetic pool after each leaf.
   // Keep the aggregate in a separate arena with the same resource meter.
   family_math totals;
+  adaptive_inputs* adaptive{};
   natural largest{}, sum{}, remaining{};
   size_t count{}, max_arity{}, max_types{}, rejected{};
   multiset_result optimum{};
@@ -87,7 +89,9 @@ struct partitions {
     if (!price_partition(input, ceiling, plan, price, state, required, forbidden, memory,
                          work, proofs, excluded, err)) return false;
     if (excluded) ++rejected;
-    else if (!totals.add(remaining, amount, remaining)) return false;
+    else if (!totals.add(remaining, amount, remaining) ||
+             (adaptive && !adaptive->save(count + 1, tree.words, required, forbidden, amount, work, err)))
+      return false;
     if (!work.take() || !write_uint(sink, ++count) || !masks(required, tree.words) ||
         !masks(forbidden, tree.words) || !digits(mass) || !number(p.max_arity) ||
         !number(p.max_types) || !digits(p.max_cells) || !number(p.active_sites) || !number(p.constant))
@@ -169,8 +173,9 @@ bool run::frontier(topology_bound_input input, uint64_t ceiling, const hierarchy
   const auto ranked = work.used;
   clause_report paired{}, closed{};
   buffer<uint64_t> need{memory, true}, avoid{memory, true};
+  adaptive_inputs seeds{memory};
   partitions parts{input, ceiling, opts.partitioned, math, memory, work, err, plan, price, state, {}, {},
-                   family_math{memory, work, opts.max_limbs, 0, err}};
+                   family_math{memory, work, opts.max_limbs, 0, err}, opts.adaptive ? &seeds : nullptr};
   buffer<char> raw_mass{memory, true}, final_mass{memory, true}, max_extent{memory, true}, winners{memory, true};
   buffer<char> surviving{memory, true};
   if (opts.pairs) {
@@ -253,6 +258,9 @@ bool run::frontier(topology_bound_input input, uint64_t ceiling, const hierarchy
           string_view{winners.data(), winners.size()} != string_view{trees.data(), trees.size()}))
         return fail(err, errc::invalid_graph, ceiling, "partitioned and original charts disagree");
     }
+    if (opts.adaptive &&
+        !refine_partitions(*this, input, ceiling, plan, price, state, seeds, parts.totals,
+                           parts.remaining, parts.optimum)) return false;
   }
   buffer<char> largest{memory, true}, total{memory, true}, maximum{memory, true};
   if (!math.decimal(report.max_cells, largest) || !math.decimal(report.total_cells, total) ||
@@ -304,6 +312,7 @@ bool run::frontier(topology_bound_input input, uint64_t ceiling, const hierarchy
           .field("partition_max_arity", parts.max_arity)
           .field("partition_max_types", parts.max_types)
           .field("partition_max_cells", string_view{max_extent.data(), max_extent.size()});
+      if (opts.adaptive) j.field("adaptive_budget", opts.adaptive);
       if (opts.partitioned) {
         const auto& o = parts.optimum;
         j.key("partitioned").object();

@@ -3,6 +3,7 @@
 #include "../../src/topology_family_grammar_check.hpp"
 #include "../../src/topology_family_grammar_query.hpp"
 #include "../../src/topology_family_multiset.hpp"
+#include "../../src/topology_family_projection.hpp"
 
 #include <inttypes.h>
 #include <stdio.h>
@@ -112,6 +113,35 @@ struct fixture {
     puts("");
   }
 
+  // The lookahead path omits residual arithmetic and packs small factors.
+  // Check its complete partition of child units, not only the maximum.
+  void bounds(memory_budget& memory, uint64_t optimum) const {
+    error err{};
+    topology_bound_meter work{500'000'000};
+    family_math math{memory, work, 4096, 0, err};
+    symbolic_result tree{memory};
+    profile_report full{memory}, fast{memory};
+    projection_result result{memory};
+    check(symbolic(input.leaves, &needed, 1, {}, math, memory, work, tree, err) &&
+          profile_hierarchy(input, tree, forbidden, math, memory, work, full, err) &&
+          profile_boxes(input, tree, forbidden, math, memory, work, fast, err) &&
+          project_partition(input, tree, forbidden, fast, optimum, math, memory, work, result, err), err);
+    int cmp{};
+    check(full.residual.count && full.constant == fast.constant && full.active.size() == fast.active.size() &&
+          full.group.size() == fast.group.size() && full.rows.size() == fast.rows.size() &&
+          math.compare(full.max_cells, fast.max_cells, cmp) && !cmp && !result.eliminated &&
+          result.bound <= optimum && result.bound >= result.constant + result.singles, err);
+    for (size_t j = 0; j < full.group.size(); ++j) check(full.group[j] == fast.group[j], err);
+    for (size_t j = 0; j < full.active.size(); ++j) check(full.active[j] == fast.active[j], err);
+    for (size_t j = 0; j < full.rows.size(); ++j) {
+      const auto& a = full.rows[j];
+      const auto& b = fast.rows[j];
+      check(a.types == b.types && a.largest == b.largest && a.bans == b.bans &&
+            a.variable_units == b.variable_units && a.local_sites == b.local_sites &&
+            math.compare(a.cells, b.cells, cmp) && !cmp, err);
+    }
+  }
+
   void multiset(memory_budget& memory) const {
     error err{};
     topology_bound_meter work{budget};
@@ -126,6 +156,7 @@ struct fixture {
       puts("empty");
       return;
     }
+    bounds(memory, result.score);
     buffer<char> digits{memory, true};
     check(math.decimal(result.count, digits), err);
     printf("%" PRIu64 " %.*s %" PRIu64 "\n", result.score, int(digits.size()), digits.data(), result.pruned);

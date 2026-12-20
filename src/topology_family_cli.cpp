@@ -33,7 +33,7 @@ constexpr char usage[] =
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --slack [--if-better] "
     "[--repack] [--target [--joint [--residual]]]\n"
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
-    "[--if-better] [--reuse PLAN_DIR] [--multiset] [--pairs K [--partitioned]]\n"
+    "[--if-better] [--reuse PLAN_DIR] [--multiset] [--pairs K [--partitioned] [--adaptive N]]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
     "[--protect HEX]... --samples N [--seed N]\n"
@@ -55,6 +55,7 @@ constexpr char usage[] =
     "Frontier runs slack, repacking, joint bounds and residual counts. Reuse rechecks a joint residual plan.\n"
     "Plans profile the constrained regions. Pairs tests K balanced binary pairs. Multiset scores the plan.\n"
     "Partitioned scores each disjoint surviving family and sums the counts at the minimum.\n"
+    "Adaptive rechecks conditional bounds and spends up to N splits reducing the largest chart.\n"
     "Direct frontier construction excludes forbidden clades from the chart.\n"
     "Default and conditional modes replay all remaining refinements.\n"
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
@@ -206,6 +207,8 @@ bool options::parse(int argc, char** argv) noexcept {
         if (!numeric(64, probes) || probes > 8) return false;
       } else if (arg == "--pairs" && plan) {
         if (!numeric(256, pairs)) return false;
+      } else if (arg == "--adaptive" && plan) {
+        if (!numeric(512, adaptive)) return false;
       } else if (arg == "--release" && symbolic) {
         if (!numeric(128, release)) return false;
       } else if (arg == "--samples" && (query || symbolic || optimal || read_grammar)) {
@@ -222,7 +225,7 @@ bool options::parse(int argc, char** argv) noexcept {
     slack = repack = target = joint = residual = true;
   }
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
-         (!(reuse || pairs) || frontier) && (!partitioned || pairs) &&
+         (!(reuse || pairs) || frontier) && (!(partitioned || adaptive) || pairs) &&
          (!certificate || plan || bounded || direct) && !(bounded && conditional) &&
          (!slack || certificate) && (!plan || !probes || certificate) &&
          (!if_better || (slack && !probes)) &&
@@ -260,7 +263,8 @@ run::~run() {
                       "hierarchy.tsv",   "conditions.tsv", "probes.tsv",  "branches.tsv",
                       "grammar.tsv",     "grammar.json", "target.tsv", "released.tsv", "protected.tsv",
                       "joint.tsv", "binary.tsv", "plan.json", "profiles.tsv", "frontier.json",
-                      "masses.tsv", "pairs.tsv", "closure.tsv", "partitions.tsv", "prices.tsv"};
+                      "masses.tsv", "pairs.tsv", "closure.tsv", "partitions.tsv", "prices.tsv",
+                      "adaptive.tsv", "lookahead.tsv", "projections.tsv", "bounds.tsv", "adaptive.json"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 

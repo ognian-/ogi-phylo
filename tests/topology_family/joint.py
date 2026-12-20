@@ -278,6 +278,9 @@ class Pricing:
         x, y = self.patterns[s], self.patterns[t]
         return bridge(x, y, None) if incompatible(x, y) else 0
 
+    def hierarchy_row(self, sites):
+        check(False, "hierarchy packing outside an adaptive partition")
+
     def packed(self, row, floors, perfect, merged=None):
         zero = {s for q in self.fixed | perfect for s in self.groups[q]}
         scale, text = row["packed_d"], row["packing"]
@@ -300,7 +303,14 @@ class Pricing:
             key, raw = term.split("=")
             mass = number(raw)
             check(0 < mass <= scale, "invalid repacking mass")
-            if "+" in key:
+            if key.startswith("h"):
+                sites = tuple(sorted(map(number, key[1:].split("+"))))
+                check(len(sites) >= 2 and len(set(sites)) == len(sites)
+                      and zero.isdisjoint(sites), "invalid hierarchy row")
+                body = dict.fromkeys(sites, 1)
+                rhs = self.hierarchy_row(sites)
+                index = ("h", *sites)
+            elif "+" in key:
                 a, b = sorted(map(number, key.split("+")))
                 check(a != b and a in self.groups and b in self.groups and a not in zero and b not in zero,
                       "invalid projected pair")

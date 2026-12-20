@@ -26,7 +26,7 @@ struct options {
   const char *source{}, *out{}, *contains{}, *certificate{}, *program{}, *reuse{};
   const char* others[7]{};
   size_t unions{}, filters{};
-  uint64_t probes{}, release{}, protected_count{}, pairs{};
+  uint64_t probes{}, release{}, protected_count{}, pairs{}, adaptive{};
   int nargs{};
   char** args{};
   bool optimal{}, plan{}, symbolic{}, query{}, verify{}, node_ids{}, support{}, proof{}, conditional{},

@@ -62,4 +62,11 @@ bool price_partition(topology_bound_input input, uint64_t ceiling, const hierarc
                      symbolic_masks forbidden, memory_budget&, topology_bound_meter&,
                      ogi::io::byte_sink, bool& rejected, error&) noexcept;
 
+// Additionally minimize each character on the entire cell hierarchy.
+// Enforce forbidden local unions at junctions with at most six children.
+bool price_hierarchy(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                     const plan_prices& price, const joint_state& state, symbolic_masks required,
+                     symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
+                     ogi::io::byte_sink sink, bool& rejected, error& err) noexcept;
+
 }  // namespace matsen::family

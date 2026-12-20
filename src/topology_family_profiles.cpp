@@ -30,12 +30,14 @@ struct profiler {
   memory_budget& memory;
   topology_bound_meter& work;
   error& err;
+  bool boxes{};
   profile_report result{memory};
   buffer<branch> nodes{memory, true};
   buffer<uint8_t> variable{memory, true};
   buffer<size_t> classes{memory, true};
   buffer<uint64_t> scratch{memory, true}, local{memory, true};
   unsigned hits[16]{};
+  size_t generation{};
 
   template <class T>
   bool push(buffer<T>& values, const T& value) noexcept {
@@ -113,9 +115,22 @@ struct profiler {
   // Splitting in the given unit order numbers each new class by first
   // occurrence. Codes are a four-bit Fitch set or one ban membership bit.
   bool reset(junction_profile& row) noexcept {
-    const auto n = 16 * row.types;
-    if (!work.take(n) || !work.take(row.arity)) return false;
-    for (size_t i = 0; i < n; ++i) classes[i] = 0;
+    if (boxes) {
+      // Avoid clearing sixteen slots for each type on every column. Earlier
+      // type IDs and the group counts written between rows are at most the
+      // next generation offset. Keep room for one full row of fresh IDs.
+      generation += result.max_arity;
+      if (generation > SIZE_MAX - result.max_arity) {
+        if (!work.take(classes.size())) return false;
+        for (auto& id : classes) id = 0;
+        generation = 0;
+      }
+      if (!work.take(row.arity)) return false;
+    } else {
+      const auto n = 16 * row.types;
+      if (!work.take(n) || !work.take(row.arity)) return false;
+      for (size_t i = 0; i < n; ++i) classes[i] = 0;
+    }
     row.types = 0;
     return true;
   }
@@ -127,38 +142,65 @@ struct profiler {
       return;
     }
     auto& next = classes[16 * type + code];
-    if (!next) next = ++row.types;
-    type = next - 1;
+    if (next <= generation) next = generation + ++row.types;
+    type = next - generation - 1;
+  }
+
+  static message pair(const message& a, const message& b) noexcept {
+    const auto common = a.states & b.states;
+    return {a.base + b.base + !common, common ? common : a.states | b.states};
   }
 
   // The lower response lets each site choose a separate binary resolution.
   // Connecting a palette meeting every preferred child set costs at least
   // its cardinality minus one. For the upper response, copy the best star
   // assignment to all introduced vertices. Both include the incoming edge.
-  void summarize(size_t i) noexcept {
+  void summarize(size_t i, bool binary) noexcept {
     auto& node = nodes[tree.tips + i];
     node = {};
     const auto [begin, count] = tree.regions[i];
-    unsigned allowed = 0xfffe;
+    if (boxes && count == 2) {
+      const auto& a = nodes[tree.children[begin]];
+      const auto& b = nodes[tree.children[begin + 1]];
+      node.lower = pair(a.lower, b.lower);
+      node.star = pair(a.star, b.star);
+      node.seen = a.seen | b.seen;
+      node.repeated = a.seen & b.seen;
+      return;
+    }
+    unsigned allowed = 0xfffe, common = 15;
     size_t votes[4]{};
     for (size_t j = 0; j < count; ++j) {
-      const auto& child = nodes[tree.children[begin + j]];
+      const auto unit = tree.children[begin + j];
+      const auto& child = nodes[unit];
       node.repeated |= node.seen & child.seen;
       node.seen |= child.seen;
+      if (binary) common &= child.lower.states;
+      else allowed &= hits[child.lower.states];
+      if (boxes && unit < tree.tips) {
+        ++votes[__builtin_ctz(child.seen)];
+        continue;
+      }
       node.lower.base += child.lower.base;
       node.star.base += child.star.base;
-      allowed &= hits[child.lower.states];
       for (unsigned b = 0; b < 4; ++b) votes[b] += (child.star.states >> b) & 1;
     }
     unsigned best = 5;
-    for (unsigned p = 1; p <= 15; ++p) {
-      if (!(allowed & (1u << p))) continue;
-      const auto rank = unsigned(__builtin_popcount(p));
-      if (rank < best) {
-        best = rank;
-        node.lower.states = 0;
+    if (binary) {
+      // With two observed alleles, a common child minimum gives all
+      // singleton palettes. Otherwise both alleles are necessary.
+      best = common ? 1 : 2;
+      node.lower.states = common ? common : node.seen;
+    } else {
+      for (unsigned p = 1; p <= 15; ++p) {
+        if (!(allowed & (1u << p))) continue;
+        const auto rank = unsigned(__builtin_popcount(p));
+        if (rank < best) {
+          best = rank;
+          node.lower.states = 0;
+        }
+        if (rank == best) node.lower.states |= p;
       }
-      if (rank == best) node.lower.states |= p;
     }
     size_t most{};
     for (unsigned b = 0; b < 4; ++b) {
@@ -190,7 +232,12 @@ struct profiler {
       }
       if (!work.take(1 + row.arity)) return false;
       for (size_t j = row.begin; j < row.begin + row.arity; ++j) {
-        auto& child = nodes[tree.children[j]];
+        const auto unit = tree.children[j];
+        auto& child = nodes[unit];
+        if (boxes && unit < tree.tips) {
+          if (local_site) split(row, j, child.seen);
+          continue;
+        }
         child.exterior = node.exterior | node.repeated | (node.seen & ~child.seen);
         if (!local_site) continue;
         if (!child.fixed() && !variable[j]) {
@@ -234,9 +281,12 @@ struct profiler {
           const auto [tip, m] = col.deviations[j];
           nodes[tip] = {{0, m}, {0, m}, m};
         }
+        const bool binary = boxes && distinct == 2;
         for (size_t i = 0; i < tree.regions.size(); ++i) {
-          if (!work.take(16 + tree.regions[i].count)) return false;
-          summarize(i);
+          const auto count = tree.regions[i].count;
+          const auto overhead = binary || (boxes && count == 2) ? 1 : 16;
+          if (!work.take(overhead + count)) return false;
+          summarize(i, binary);
         }
         auto& root = nodes[nodes.size() - 1];
         root.exterior = ref;
@@ -280,8 +330,16 @@ struct profiler {
       bool crosses{};
       size_t units{};
       for (size_t j = 0; j < row.arity && !crosses; ++j) {
-        if (!work.take(tree.words)) return false;
         const auto child = tree.children[row.begin + j];
+        if (boxes && child < tree.tips) {
+          if (!work.take()) return false;
+          if ((key[child / 64] >> (child % 64)) & 1) {
+            scratch[j / 64] |= uint64_t{1} << (j % 64);
+            ++units;
+          }
+          continue;
+        }
+        if (!work.take(tree.words)) return false;
         uint64_t hit{}, outside{};
         for (size_t w = 0; w < tree.words; ++w) {
           const auto bits = word(child, w);
@@ -311,7 +369,7 @@ struct profiler {
         if (!push(local, scratch[w])) return false;
     }
     row.bans = local.size() / width + blocked;
-    if (blocked) return true;
+    if (blocked || boxes) return true;
     const symbolic_masks empty{};
     symbolic_result star{memory};
     if (!symbolic(row.arity, &empty, 1, {}, math, memory, work, star, err)) return false;
@@ -323,22 +381,32 @@ struct profiler {
   }
 
   bool run() noexcept {
-    if (!prepare() || !observations() || !math.one(result.residual)) return false;
+    if (!prepare() || !observations() || (!boxes && !math.one(result.residual))) return false;
     for (size_t i = 0; i < result.rows.size(); ++i) {
       auto& row = result.rows[i];
       if (!bans(i, row) || !work.take(row.types) || !work.take(row.arity)) return false;
       for (size_t j = 0; j < row.types; ++j) classes[j] = 0;
       for (size_t j = row.begin; j < row.begin + row.arity; ++j) ++classes[result.group[j]];
       if (!math.one(row.cells)) return false;
+      uint64_t packed = 1;
       for (size_t j = 0; j < row.types; ++j) {
-        natural radix{};
-        if (!math.literal(classes[j] + 1, radix) || !math.mul(row.cells, radix, row.cells)) return false;
         if (classes[j] > row.largest) row.largest = classes[j];
+        // Most types in candidate boxes are singletons. Pack several
+        // factors per immutable integer without changing the product.
+        if (boxes) {
+          packed *= classes[j] + 1;
+          if (j + 1 < row.types && packed <= UINT64_MAX / (classes[j + 1] + 1)) continue;
+        }
+        natural radix{};
+        if (!math.literal(boxes ? packed : classes[j] + 1, radix) ||
+            !math.mul(row.cells, radix, row.cells))
+          return false;
+        packed = 1;
       }
       int cmp{};
-      if (!math.compare(row.cells, result.max_cells, cmp) ||
-          !math.add(result.total_cells, row.cells, result.total_cells) ||
-          !math.mul(result.residual, row.residual, result.residual))
+      if (!math.compare(row.cells, result.max_cells, cmp)) return false;
+      if (!boxes && (!math.add(result.total_cells, row.cells, result.total_cells) ||
+                     !math.mul(result.residual, row.residual, result.residual)))
         return false;
       if (cmp > 0) result.max_cells = row.cells;
       if (row.local_sites > result.max_local) result.max_local = row.local_sites;
@@ -368,6 +436,15 @@ bool profile_hierarchy(topology_bound_input input, const symbolic_result& tree, 
                        family_math& math, memory_budget& memory, topology_bound_meter& work,
                        profile_report& out, error& err) noexcept {
   profiler run{input, tree, forbidden, math, memory, work, err};
+  if (!run.run()) return false;
+  out = static_cast<profile_report&&>(run.result);
+  return true;
+}
+
+bool profile_boxes(topology_bound_input input, const symbolic_result& tree, symbolic_masks forbidden,
+                   family_math& math, memory_budget& memory, topology_bound_meter& work,
+                   profile_report& out, error& err) noexcept {
+  profiler run{input, tree, forbidden, math, memory, work, err, true};
   if (!run.run()) return false;
   out = static_cast<profile_report&&>(run.result);
   return true;

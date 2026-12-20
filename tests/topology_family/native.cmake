@@ -228,3 +228,45 @@ run(2 optimal-topologies --source star.pb --direct --reuse direct --out invalid)
 if(EXISTS "${dir}/invalid")
   message(FATAL_ERROR "Published incomplete A6/B6 output")
 endif()
+
+# A7/B7. Three columns prefer the mutually incompatible cherries ab, ac
+# and ad. Each cherry has three completions at score five. Avoiding all
+# three leaves six trees, each costing six changes.
+string(ASCII
+  10 6 8 1 16 1 32 2
+  10 15 8 2 16 2 32 3 42 7 8 1 16 1 26 1 2
+  10 8 8 3 16 2 24 1 32 4
+  10 24 8 4 16 3 32 5 42 7 8 2 16 1 26 1 2 42 7 8 3 16 1 26 1 2
+  10 8 8 5 16 3 24 1 32 6
+  10 15 8 6 16 4 32 7 42 7 8 2 16 1 26 1 2
+  10 17 8 7 16 4 24 1 32 8 42 7 8 3 16 1 26 1 2
+  18 2 8 1 18 2 8 2 18 2 8 3 18 2 8 4
+  18 5 8 5 18 1 97 18 5 8 6 18 1 98
+  18 5 8 7 18 1 99 18 5 8 8 18 1 100
+  26 1 82 34 3 67 67 67 fixture)
+file(WRITE "${dir}/triangle.pb" "${fixture}")
+run(0 certify --source triangle.pb --out triangle)
+set(pair_args --source triangle.pb --certificate triangle --frontier --pairs 1)
+set(refined ${pair_args} --adaptive 4 --partitioned --multiset)
+run(0 plan-topologies ${refined} --out adaptive)
+run(0 verify-plan ${refined} --result adaptive)
+file(READ "${dir}/adaptive/adaptive.json" report)
+foreach(key IN ITEMS roots splits candidates nodes rejected open max_cells score trees residual)
+  string(JSON ${key} GET "${report}" "${key}")
+endforeach()
+if(NOT "${roots},${splits},${candidates},${nodes},${rejected},${open},${max_cells},${score},${trees},${residual}"
+    STREQUAL "1,3,6,7,1,3,4,5,9,9")
+  message(FATAL_ERROR "Unexpected triangle decomposition ${report}")
+endif()
+file(READ "${dir}/adaptive/bounds.tsv" bounds)
+if(NOT bounds MATCHES "h3[+]2[+]1=1")
+  message(FATAL_ERROR "Expected a joint triangle bound")
+endif()
+run(2 plan-topologies --source triangle.pb --certificate triangle --frontier --adaptive 1 --out invalid)
+run(2 plan-topologies ${pair_args} --adaptive 0 --out invalid)
+run(2 verify-plan ${pair_args} --partitioned --multiset --result adaptive)
+file(APPEND "${dir}/adaptive/lookahead.tsv" "x")
+run(2 verify-plan ${refined} --result adaptive)
+if(EXISTS "${dir}/invalid")
+  message(FATAL_ERROR "Published incomplete A7/B7 output")
+endif()
