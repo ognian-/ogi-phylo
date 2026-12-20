@@ -92,6 +92,7 @@ struct search {
   partition merged{};
   buffer<uint64_t> hierarchy{memory, true};
   wide_stats* wide{};
+  best_stats* variants{};
   bool pooled{}, triangles{};
   buffer<uint64_t> scale{memory, true};
 
@@ -568,6 +569,68 @@ struct search {
           (cut.third && !push(rows.terms, slack_term{cut.third - 1, 1}))) return false;
     }
     return !pooled || average();
+  }
+
+  // Build the full projected bank once. Filtering out grid triangles
+  // preserves both the order and the demands of the base bank. Each row
+  // is averaged independently, so the same filter works after pooling.
+  bool best_packing(uint64_t base, uint64_t direct, repack_result& result) noexcept {
+    auto& out = *variants;
+    const auto den = price.base.denominator;
+    buffer<size_t> index{memory, true};
+    slack_rows plain{memory, 0};
+    plain.sites = rows.sites;
+    plain.ready = true;
+    if (wide->triangles) {
+      if (!work.take(source.size()) || !index.reserve(source.size(), err)) return false;
+      for (size_t r = 0; r < source.size(); ++r)
+        if ((source[r].bound || !source[r].third) && !index.push(r, err)) return false;
+      if (!work.take(index.size()) || !plain.rows.resize(index.size(), err)) return false;
+    }
+
+    auto solve = [&](unsigned mode) noexcept {
+      const bool filter = wide->triangles && !(mode & 2);
+      if (filter) {
+        if (!work.take(index.size())) return false;
+        for (size_t k = 0; k < index.size(); ++k) plain.rows[k] = rows.rows[index[k]];
+        // Row extents point into one shared array. Temporarily lend the
+        // terms to the filtered solve, then return them to the full bank.
+        plain.terms = static_cast<buffer<slack_term>&&>(rows.terms);
+      }
+      repack_result candidate{memory};
+      const bool ok = repack_rows(filter ? plain : rows, floors.data(), floors.size(), base,
+                                  memory, work, candidate, err);
+      if (filter) rows.terms = static_cast<buffer<slack_term>&&>(plain.terms);
+      if (!ok || !work.take()) return false;
+      const bool packed = __uint128_t(candidate.numerator) * den > __uint128_t(direct) * candidate.denominator;
+      const auto n = out.numerator[mode] = packed ? candidate.numerator : direct;
+      const auto d = out.denominator[mode] = packed ? candidate.denominator : den;
+      const auto lhs = __uint128_t(n) * out.denominator[out.winner];
+      const auto rhs = __uint128_t(d) * out.numerator[out.winner];
+      if (!mode || lhs > rhs || (lhs == rhs && mode < out.winner)) {
+        if (filter) {
+          if (!work.take(candidate.terms.size())) return false;
+          for (auto& term : candidate.terms) term.row = index[term.row];
+        }
+        out.winner = mode;
+        result = static_cast<repack_result&&>(candidate);
+      }
+      return true;
+    };
+
+    // Solve both unpooled modes before changing the bank. Identical
+    // modes reuse their exact fraction and cannot beat the earlier tie.
+    if (!solve(0) || (wide->triangles && !solve(2)) || !average() || !work.take(scale.size())) return false;
+    bool changed{};
+    for (const auto factor : scale) changed |= factor > 1;
+    if (changed && (!solve(1) || (wide->triangles && !solve(3)))) return false;
+    for (unsigned mode = 1; mode < 4; ++mode) {
+      const auto from = mode & ((changed ? 1u : 0u) | (wide->triangles ? 2u : 0u));
+      out.numerator[mode] = out.numerator[from];
+      out.denominator[mode] = out.denominator[from];
+    }
+    pooled = out.winner & 1;
+    return true;
   }
 
   bool field(uint64_t n) noexcept { return sink.write("\t") && write_uint(sink, n); }
@@ -1229,9 +1292,12 @@ struct implications {
       // forced omission. The packed bound replaces prior branch prices.
       den = s.price.base.denominator;
       if (!s.shift(none, base, direct) || !s.condition(none, impossible, none, first_extra)) return false;
-      if (impossible == none &&
-          !repack_rows(s.rows, s.floors.data(), s.floors.size(), base, s.memory, s.work, result, s.err))
-        return false;
+      if (impossible == none) {
+        if (s.variants) {
+          if (!s.best_packing(base, direct, result)) return false;
+        } else if (!repack_rows(s.rows, s.floors.data(), s.floors.size(), base, s.memory, s.work, result, s.err))
+          return false;
+      }
     }
     if (s.wide && contradiction == none && impossible == none) {
       const bool packed = __uint128_t(result.numerator) * den > __uint128_t(direct) * result.denominator;
@@ -1414,6 +1480,26 @@ bool price_wide(topology_bound_input input, uint64_t ceiling, const hierarchy_pl
   *trial.wide = {};
   trial.pooled = pooled;
   trial.triangles = triangles;
+  implications graph{trial};
+  hierarchy_cost cell{trial};
+  return trial.prepare(input, true) && trial.install(state) && cell.prepare(required, forbidden) &&
+         cell.compute() && graph.partition_row(required, forbidden, rejected) && work.take(0);
+}
+
+bool price_best(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                const plan_prices& price, const joint_state& state, symbolic_masks required,
+                symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
+                ogi::io::byte_sink sink, bool& rejected, error& err, best_stats& stats) noexcept {
+  if (!sink || !price.repack || !price.base.denominator || price.residual.size() != input.sites ||
+      !price.rows.ready || price.rows.sites != input.sites || plan.floors.size() != input.sites ||
+      plan.regions.empty() || input.leaves < 2)
+    return fail(err, errc::invalid_graph, 0, "missing or incompatible partition premises");
+  search trial{ceiling, plan, price, memory, work, sink, err};
+  wide_stats local{};
+  trial.wide = &local;
+  stats = {};
+  trial.variants = &stats;
+  trial.triangles = true;
   implications graph{trial};
   hierarchy_cost cell{trial};
   return trial.prepare(input, true) && trial.install(state) && cell.prepare(required, forbidden) &&

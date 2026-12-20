@@ -20,6 +20,8 @@
 
 [A8 and B8](../../publication/A8-B8.md) exclude all four stalled d6 families using triangle inequalities. Pricing both sides of clade questions halves the largest d2 chart and removes 70% of the remaining d10 candidates for score 628. The d10 interval remains 628–629.
 
+[A9 and B9](../../publication/A9-B9.md) intersect forced clade decisions, recount and repeat. Conditional pairs shrink the largest d2 chart by a further factor of 7.5 across the panel. Repricing closes d10 families 160 and 289, leaving 123 open families at 628. The d10 interval remains 628–629.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

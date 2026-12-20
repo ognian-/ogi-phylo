@@ -88,16 +88,18 @@ def run(target):
     data = "".join(line + "\n" for _, _, line in cases)
     lines = subprocess.run([target], input=data, text=True, capture_output=True,
                            check=True, timeout=120).stdout.splitlines()
-    assert len(lines) == 8 * len(cases)
+    assert len(lines) == 10 * len(cases)
     triangles = selected = pooled = 0
     for k, (optimum, _, _) in enumerate(cases):
+        bounds = []
         for mode in range(4):
-            i = 8 * k + 2 * mode
+            i = 10 * k + 2 * mode
             row = lines[i].split("\t")
             edges, count, num, den = map(int, lines[i + 1].split())
             assert len(row) == 12 and int(row[1]) == optimum and row[9] == "0"
             direct, packed = Fraction(*map(int, row[5:7])), Fraction(*map(int, row[7:9]))
             assert max(direct, packed) == Fraction(num, den) <= optimum, (k, mode, optimum)
+            bounds.append(Fraction(num, den))
             uses = row[-1].count("g")
             heavy = sum(int(t.split("=")[1]) > int(row[8]) for t in row[-1].split(",") if t)
             assert uses <= count and (not count or (mode & 2 and edges >= 3))
@@ -105,6 +107,13 @@ def run(target):
             triangles += count
             selected += uses
             pooled += heavy
+        winner = bounds.index(max(bounds))
+        assert int(lines[10 * k + 9]) == winner
+        # The shared pass charges work for all modes but emits the
+        # identical integer packing of the first strongest solution.
+        one = lines[10 * k + 2 * winner].split("\t")
+        best = lines[10 * k + 8].split("\t")
+        assert one[:10] == best[:10] and one[11:] == best[11:]
     assert selected and pooled
     print(f"{len(cases)} cases, {sum(n for _, n, _ in cases)} legal trees, four pricing modes, "
           f"{triangles} triangles, {selected} selected, {pooled} masses above one site capacity")

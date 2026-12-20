@@ -293,6 +293,41 @@ if(NOT "${roots},${splits},${candidates},${proofs},${open},${score},${trees},${r
 endif()
 file(APPEND "${dir}/extended/questions.tsv" "x")
 run(2 verify-plan ${extended} --result extended)
+
+# A9/B9. The two remaining cherries cannot coincide. Avoiding both
+# loses all six trees on that side, but neither answer alone is forced.
+set(pair_pass ${extended} --propagate --pair-focus 3)
+run(0 plan-topologies ${pair_pass} --out propagated)
+run(0 verify-plan ${pair_pass} --result propagated)
+file(READ "${dir}/propagated/cross.tsv" cells)
+if(NOT cells MATCHES "2\t1\t2\t0\t3\t3\t6\t0\t7\t8\t9\t8\n$")
+  message(FATAL_ERROR "Unexpected pair counts or rejections ${cells}")
+endif()
+run(2 verify-plan ${extended} --result propagated)
+run(2 plan-topologies ${extended} --propagate --pair-focus 1 --out invalid)
+file(APPEND "${dir}/propagated/variants.tsv" "x")
+run(2 verify-plan ${pair_pass} --result propagated)
+
+# With two cherries already banned, the third becomes compulsory.
+# The second round must agree with the exact nine-tree optimum.
+set(two_steps ${pair_args} --adaptive 2 --partitioned --multiset)
+run(0 plan-topologies ${two_steps} --out two_steps)
+run(0 verify-plan ${two_steps} --result two_steps)
+file(READ "${dir}/two_steps/RESULT.json" base_plan)
+file(READ "${dir}/two_steps/adaptive.tsv" seeds)
+string(SHA256 next_pin "${base_plan}${seeds}")
+set(repeated --source triangle.pb --certificate triangle --frontier --reuse two_steps
+    --extend "${next_pin}" --focus 5 --partitioned --multiset --propagate)
+run(0 plan-topologies ${repeated} --out repeated)
+run(0 verify-plan ${repeated} --result repeated)
+file(READ "${dir}/repeated/propagation.json" report)
+foreach(key IN ITEMS rounds reductions cuts questions open score trees residual)
+  string(JSON ${key} GET "${report}" "${key}")
+endforeach()
+if(NOT "${rounds},${reductions},${cuts},${questions},${open},${score},${trees},${residual}"
+    STREQUAL "4,1,1,1,3,5,9,9")
+  message(FATAL_ERROR "Unexpected propagation ${report}")
+endif()
 file(APPEND "${dir}/one_step/adaptive.tsv" "x")
 run(2 plan-topologies ${extended} --out invalid)
 if(EXISTS "${dir}/invalid")

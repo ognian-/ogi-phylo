@@ -22,6 +22,8 @@
 
 [A8 and B8](../../publication/A8-B8.md) count both sides of 4,341 candidate splits, including unions of multistate classes. Intersecting all verified answers gives 19 new clade decisions on d2. The exact d5, d7 and d8 optimum counts are unchanged.
 
+[A9 and B9](../../publication/A9-B9.md) keep a disjoint count through repeated deductions and test all four outcomes of 3,669 pairs. D2 gains eight more common clade decisions. A separate count of the joint pair constraints reduces d2 family 50 to 23 disjoint groups without forcing another individual clade.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

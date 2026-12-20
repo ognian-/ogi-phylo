@@ -24,7 +24,7 @@ constexpr char hex_digits[] = "0123456789abcdef";
 
 struct options {
   const char *source{}, *out{}, *contains{}, *certificate{}, *program{}, *reuse{};
-  const char *extend{}, *focus{};
+  const char *extend{}, *focus{}, *pair_focus{};
   const char* others[7]{};
   size_t unions{}, filters{};
   uint64_t probes{}, release{}, protected_count{}, pairs{}, adaptive{};
@@ -32,7 +32,8 @@ struct options {
   char** args{};
   bool optimal{}, plan{}, symbolic{}, query{}, verify{}, node_ids{}, support{}, proof{}, conditional{},
       bounded{}, slack{}, tight{}, multiset{}, if_better{}, grammar{}, read_grammar{}, repack{}, target{},
-      random_release{}, stars{}, direct{}, factor{}, refactor{}, joint{}, residual{}, frontier{}, partitioned{};
+      random_release{}, stars{}, direct{}, factor{}, refactor{}, joint{}, residual{}, frontier{}, partitioned{},
+      propagate{};
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;
 };

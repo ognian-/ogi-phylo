@@ -35,7 +35,8 @@ constexpr char usage[] =
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
     "[--if-better] [--reuse PLAN_DIR] [--multiset] [--pairs K [--partitioned] [--adaptive N]]\n"
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
-    "--reuse PLAN_DIR --extend SHA256 [--focus ID,ID,...] [--if-better] [--partitioned] [--multiset]\n"
+    "--reuse PLAN_DIR --extend SHA256 [--focus ID,ID,...] [--propagate [--pair-focus ID,ID,...]] "
+    "[--if-better] [--partitioned] [--multiset]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
     "[--protect HEX]... --samples N [--seed N]\n"
@@ -60,6 +61,7 @@ constexpr char usage[] =
     "Adaptive rechecks conditional bounds and spends up to N splits reducing the largest chart.\n"
     "Extend trusts the prior verified partition pinned by SHA256(RESULT.json || adaptive.tsv).\n"
     "Focus takes increasing adaptive node IDs for two-sided pricing. Partitioned includes losing controls.\n"
+    "Propagate intersects all forced clades until stable. Pair-focus tests all pairs at a subset of focus IDs.\n"
     "Direct frontier construction excludes forbidden clades from the chart.\n"
     "Default and conditional modes replay all remaining refinements.\n"
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
@@ -121,6 +123,10 @@ bool options::parse(int argc, char** argv) noexcept {
       partitioned = true;
       continue;
     }
+    if (arg == "--propagate" && plan && !propagate) {
+      propagate = true;
+      continue;
+    }
     if (arg == "--residual" && plan && !residual) {
       residual = true;
       continue;
@@ -179,6 +185,8 @@ bool options::parse(int argc, char** argv) noexcept {
       extend = argv[i];
     else if (arg == "--focus" && plan && !focus)
       focus = argv[i];
+    else if (arg == "--pair-focus" && plan && !pair_focus)
+      pair_focus = argv[i];
     else if (arg == "--grammar" && read_grammar && !program)
       program = argv[i];
     else if (arg == "--protect" && symbolic)
@@ -235,6 +243,7 @@ bool options::parse(int argc, char** argv) noexcept {
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
          (!(reuse || pairs) || frontier) && (!partitioned || pairs || extend) && (!adaptive || pairs) &&
          (!extend || (reuse && !pairs)) && (!focus || extend) &&
+         (!propagate || extend) && (!pair_focus || (propagate && focus)) &&
          (!certificate || plan || bounded || direct) && !(bounded && conditional) &&
          (!slack || certificate) && (!plan || !probes || certificate) &&
          (!if_better || (slack && !probes)) &&
@@ -274,7 +283,9 @@ run::~run() {
                       "joint.tsv", "binary.tsv", "plan.json", "profiles.tsv", "frontier.json",
                       "masses.tsv", "pairs.tsv", "closure.tsv", "partitions.tsv", "prices.tsv",
                       "adaptive.tsv", "lookahead.tsv", "projections.tsv", "bounds.tsv", "adaptive.json",
-                      "families.tsv", "questions.tsv", "wide.tsv", "triangles.tsv", "pooled.tsv", "extension.json"};
+                      "families.tsv", "questions.tsv", "wide.tsv", "triangles.tsv", "pooled.tsv", "extension.json",
+                      "rounds.tsv", "deductions.tsv", "cross.tsv", "common.tsv", "best.tsv", "variants.tsv",
+                      "propagation.json"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 

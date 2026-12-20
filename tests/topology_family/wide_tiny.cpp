@@ -72,6 +72,7 @@ int main() {
     }
 
     const plan_prices price{dual, rows, prices, true, true};
+    wide_stats individual[4]{};
     const auto probe = [&](unsigned mode, topology_bound_meter& budget) {
       wide_stats stats{};
       bool rejected{};
@@ -79,12 +80,25 @@ int main() {
                       memory, budget, ogi::io::stdio_sink(stdout), rejected, err, &stats,
                       mode & 1, mode & 2)) return false;
       if (rejected) abort();
+      individual[mode] = stats;
       printf("%" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n",
              stats.edges, stats.triangles, stats.numerator, stats.denominator);
       return true;
     };
     for (unsigned mode = 0; mode < 4; ++mode)
       if (!probe(mode, work)) return 1;
+    best_stats combined{};
+    bool reject{};
+    if (!price_best(input, optimum, plan, price, state, {req.data(), r}, {ban.data(), f},
+                    memory, work, ogi::io::stdio_sink(stdout), reject, err, combined) || reject) return 1;
+    for (unsigned mode = 0; mode < 4; ++mode)
+      if (individual[mode].numerator != combined.numerator[mode] ||
+          individual[mode].denominator != combined.denominator[mode]) return 1;
+    printf("%u\n", combined.winner);
+    topology_bound_meter short_budget{10};
+    if (price_best(input, optimum, plan, price, state, {req.data(), r}, {ban.data(), f},
+                   memory, short_budget, ogi::io::stdio_sink(stdout), reject, err, combined) ||
+        short_budget.stop != topology_bound_stop::work_limit) return 1;
     topology_bound_meter tiny{10};
     if (probe(3, tiny) || tiny.stop != topology_bound_stop::work_limit) return 1;
   }

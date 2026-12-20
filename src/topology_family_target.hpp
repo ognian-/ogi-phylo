@@ -82,4 +82,18 @@ bool price_wide(topology_bound_input input, uint64_t ceiling, const hierarchy_pl
                 ogi::io::byte_sink sink, bool& rejected, error& err, wide_stats* stats = nullptr,
                 bool pooled = true, bool triangles = true) noexcept;
 
+struct best_stats {
+  uint64_t numerator[4]{}, denominator[4]{};
+  unsigned winner{};
+};
+
+// Price the same cell in four modes. Bit 0 enables pooling and bit 1
+// enables grid triangles. Return the stronger direct or packed bound
+// in each mode and emit only the first strongest proof. A contradiction
+// is common to every mode and represented by 0/0.
+bool price_best(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                const plan_prices& price, const joint_state& state, symbolic_masks required,
+                symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
+                ogi::io::byte_sink sink, bool& rejected, error& err, best_stats& stats) noexcept;
+
 }  // namespace matsen::family
