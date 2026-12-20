@@ -37,6 +37,9 @@ constexpr char usage[] =
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
     "--reuse PLAN_DIR --extend SHA256 [--focus ID,ID,...] [--propagate [--pair-focus ID,ID,...]] "
     "[--if-better] [--partitioned] [--multiset]\n"
+    "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
+    "--reuse PLAN_DIR --extend SHA256 --disjoint [--focus IDS] [--pair-focus IDS] [--split-focus IDS] "
+    "[--limited-focus IDS] [--probe-work N] [--if-better] [--partitioned] [--multiset]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
     "[--protect HEX]... --samples N [--seed N]\n"
@@ -62,6 +65,10 @@ constexpr char usage[] =
     "Extend trusts the prior verified partition pinned by SHA256(RESULT.json || adaptive.tsv).\n"
     "Focus takes increasing adaptive node IDs for two-sided pricing. Partitioned includes losing controls.\n"
     "Propagate intersects all forced clades until stable. Pair-focus tests all pairs at a subset of focus IDs.\n"
+    "Disjoint extends a verified propagation pinned by SHA256 of RESULT.json, propagation.json, "
+    "rounds.tsv, deductions.tsv, cross.tsv, best.tsv, variants.tsv and common.tsv in order.\n"
+    "Use separate seed lists for individual questions, pairs, one split and limited individual questions. "
+    "Probe-work stops pairs and limited questions between trials per seed.\n"
     "Direct frontier construction excludes forbidden clades from the chart.\n"
     "Default and conditional modes replay all remaining refinements.\n"
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
@@ -121,6 +128,10 @@ bool options::parse(int argc, char** argv) noexcept {
     }
     if (arg == "--partitioned" && plan && !partitioned) {
       partitioned = true;
+      continue;
+    }
+    if (arg == "--disjoint" && plan && !disjoint) {
+      disjoint = true;
       continue;
     }
     if (arg == "--propagate" && plan && !propagate) {
@@ -187,6 +198,10 @@ bool options::parse(int argc, char** argv) noexcept {
       focus = argv[i];
     else if (arg == "--pair-focus" && plan && !pair_focus)
       pair_focus = argv[i];
+    else if (arg == "--limited-focus" && plan && !limited_focus)
+      limited_focus = argv[i];
+    else if (arg == "--split-focus" && plan && !split_focus)
+      split_focus = argv[i];
     else if (arg == "--grammar" && read_grammar && !program)
       program = argv[i];
     else if (arg == "--protect" && symbolic)
@@ -223,6 +238,8 @@ bool options::parse(int argc, char** argv) noexcept {
         if (!numeric(64, probes) || probes > 8) return false;
       } else if (arg == "--pairs" && plan) {
         if (!numeric(256, pairs)) return false;
+      } else if (arg == "--probe-work" && plan) {
+        if (!numeric(1024, probe_work)) return false;
       } else if (arg == "--adaptive" && plan) {
         if (!numeric(512, adaptive)) return false;
       } else if (arg == "--release" && symbolic) {
@@ -243,7 +260,10 @@ bool options::parse(int argc, char** argv) noexcept {
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
          (!(reuse || pairs) || frontier) && (!partitioned || pairs || extend) && (!adaptive || pairs) &&
          (!extend || (reuse && !pairs)) && (!focus || extend) &&
-         (!propagate || extend) && (!pair_focus || (propagate && focus)) &&
+         (!propagate || extend) && (!pair_focus || disjoint || (propagate && focus)) &&
+         (!disjoint || (extend && !propagate)) && (!split_focus || disjoint) &&
+         (!limited_focus || (disjoint && probe_work)) &&
+         (!probe_work || (disjoint && (limited_focus || pair_focus))) &&
          (!certificate || plan || bounded || direct) && !(bounded && conditional) &&
          (!slack || certificate) && (!plan || !probes || certificate) &&
          (!if_better || (slack && !probes)) &&
@@ -285,7 +305,7 @@ run::~run() {
                       "adaptive.tsv", "lookahead.tsv", "projections.tsv", "bounds.tsv", "adaptive.json",
                       "families.tsv", "questions.tsv", "wide.tsv", "triangles.tsv", "pooled.tsv", "extension.json",
                       "rounds.tsv", "deductions.tsv", "cross.tsv", "common.tsv", "best.tsv", "variants.tsv",
-                      "propagation.json"};
+                      "propagation.json", "visits.tsv", "boxes.tsv", "trials.tsv", "disjoint.json"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 

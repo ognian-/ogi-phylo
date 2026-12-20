@@ -6,7 +6,7 @@
 
 namespace matsen::larch3::family_commands {
 
-// Shared seed selection, clade buffers and exact scoring for the two continuation policies.
+// Shared seed selection, clade buffers and exact scoring for the continuation policies.
 struct extension_base {
   run& job;
   topology_bound_input input;
@@ -74,13 +74,15 @@ struct extension_base {
   symbolic_masks need() const noexcept { return {required.data(), required.size() / width}; }
   symbolic_masks avoid() const noexcept { return {forbidden.data(), forbidden.size() / width}; }
 
-  bool load(adaptive_inputs::root seed) noexcept {
+  bool load(adaptive_inputs::root seed) noexcept { return load(seeds, seed); }
+
+  bool load(const adaptive_inputs& source, adaptive_inputs::root seed) noexcept {
     auto offset = seed.begin;
     const auto copy = [&](buffer<uint64_t>& out, size_t count) noexcept {
       const auto n = width * count;
       out.clear();
       if (!work.take(n) || !out.resize(n, err)) return false;
-      for (size_t i = 0; i < n; ++i) out[i] = seeds.masks[offset++];
+      for (size_t i = 0; i < n; ++i) out[i] = source.masks[offset++];
       return true;
     };
     return copy(required, seed.required) && copy(forbidden, seed.forbidden);
@@ -100,7 +102,8 @@ struct extension_base {
     return append(out, mask) && visit() && out.resize(mark, err);
   }
 
-  bool control(size_t seed, const profile_report& p, family_math& math, bool exclude) noexcept {
+  bool control(size_t seed, const profile_report& p, family_math& math, bool exclude,
+               multiset_result* individual = nullptr) noexcept {
     const auto start = work.used;
     multiset_result local{};
     if (!score_block(input, p, ceiling, need(), avoid(), math, memory, work, local, err)) return false;
@@ -109,7 +112,10 @@ struct extension_base {
     if (local.count.count) {
       if (exclude) return invalid(seed, "wide bound rejected a feasible family");
       if (!totals.import_count(math, local.count, count)) return false;
-      if (local.score < scored.score) {
+      if (individual) {
+        individual->count = count;
+        individual->score = local.score;
+      } else if (local.score < scored.score) {
         scored.score = local.score;
         scored.count = count;
       } else if (local.score == scored.score && !totals.add(scored.count, count, scored.count))

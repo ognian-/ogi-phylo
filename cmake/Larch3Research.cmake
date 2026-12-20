@@ -32,6 +32,9 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_extension.cpp
   src/topology_family_consensus.cpp
   src/topology_family_propagation.cpp
+  src/topology_family_inherit.cpp
+  src/topology_family_boxes.cpp
+  src/topology_family_disjoint.cpp
   src/topology_family_stars.cpp
   src/topology_family_grammar_query.cpp
   src/topology_family_project.cpp

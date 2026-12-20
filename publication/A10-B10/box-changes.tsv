@@ -1,0 +1,7 @@
+case	site	states	binary	tips	original	a7	a8_joint	a9	inherited	repriced	trials	a10	witness_present	mask	first_decided	a9_opposite_seeds	inherited_opposite_boxes	repriced_opposite_boxes
+d2	16	2	1	9	variable	variable	variable	variable	variable	variable	required	required	1	0x440000000000200100000020003420	trials	50,538	23,59	59
+d2	136	4	1	8	variable	variable	variable	variable	variable	variable	required	required	1	0x1a810000000000000000000000000000e0000000000000000	trials	50,538	21,59	59
+d2	253	8	1	2	variable	variable	variable	variable	variable	variable	required	required	1	0x40800000000000000000	trials	50,538	19,59	59
+d2	328	1	1	6	variable	variable	variable	variable	variable	variable	required	required	1	0x200000000000000000000007020040	trials	50,538	22,59	59
+d2	412	2	1	2	variable	variable	variable	variable	variable	variable	required	required	1	0x20000100000000000000000000000	trials	50,538	24,59	59
+d2	922	4	1	5	variable	variable	variable	variable	variable	variable	required	required	1	0xa81000000000000000000000000000080000000000000000	trials	50,538	20,21,59	59

@@ -22,6 +22,8 @@
 
 [A9 and B9](../../publication/A9-B9.md) intersect forced clade decisions, recount and repeat. Conditional pairs shrink the largest d2 chart by a further factor of 7.5 across the panel. Repricing closes d10 families 160 and 289, leaving 123 open families at 628. The d10 interval remains 628–629.
 
+[A10 and B10](../../publication/A10-B10.md) carry the joint exclusions into a native disjoint partition. This yields six more required d2 clades and a 36-fold smaller maximum chart. Testing both answers at one site excludes d10 families 154 and 158. The interval stays at 628–629.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

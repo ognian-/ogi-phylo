@@ -305,8 +305,32 @@ if(NOT cells MATCHES "2\t1\t2\t0\t3\t3\t6\t0\t7\t8\t9\t8\n$")
 endif()
 run(2 verify-plan ${extended} --result propagated)
 run(2 plan-topologies ${extended} --propagate --pair-focus 1 --out invalid)
+
+# A10/B10. Enforcing the excluded joint absence recovers three disjoint
+# groups of three optima without any further clade questions.
+set(evidence "")
+foreach(file IN ITEMS RESULT.json propagation.json rounds.tsv deductions.tsv cross.tsv best.tsv variants.tsv common.tsv)
+  file(READ "${dir}/propagated/${file}" part)
+  string(APPEND evidence "${part}")
+endforeach()
+string(SHA256 inherited_pin "${evidence}")
+set(disjoint --source triangle.pb --certificate triangle --frontier --reuse propagated
+    --extend "${inherited_pin}" --disjoint --partitioned --multiset)
+run(0 plan-topologies ${disjoint} --out boxes)
+run(0 verify-plan ${disjoint} --result boxes)
+file(READ "${dir}/boxes/disjoint.json" report)
+foreach(key IN ITEMS roots clauses boxes tests open initial inherited residual score trees)
+  string(JSON ${key} GET "${report}" "${key}")
+endforeach()
+if(NOT "${roots},${clauses},${boxes},${tests},${open},${initial},${inherited},${residual},${score},${trees}"
+    STREQUAL "2,1,3,0,3,15,9,9,5,9")
+  message(FATAL_ERROR "Unexpected disjoint pair count ${report}")
+endif()
+file(APPEND "${dir}/boxes/boxes.tsv" "x")
+run(2 verify-plan ${disjoint} --result boxes)
 file(APPEND "${dir}/propagated/variants.tsv" "x")
 run(2 verify-plan ${pair_pass} --result propagated)
+run(2 plan-topologies ${disjoint} --out invalid)
 
 # With two cherries already banned, the third becomes compulsory.
 # The second round must agree with the exact nine-tree optimum.

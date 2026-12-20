@@ -32,6 +32,11 @@ bool extend_partitions(run&, topology_bound_input, uint64_t ceiling, const hiera
                        const plan_prices&, const joint_state&, family_math& totals,
                        const multiset_result& optimum) noexcept;
 
+bool disjoint_partitions(run&, topology_bound_input, uint64_t ceiling, const hierarchy_plan&,
+                         const plan_prices&, const joint_state&, family_math& totals,
+                         const multiset_result& optimum, symbolic_masks required,
+                         symbolic_masks forbidden, natural base) noexcept;
+
 bool propagate_partitions(run&, topology_bound_input, uint64_t ceiling, const hierarchy_plan&,
                           const plan_prices&, const joint_state&, family_math& totals,
                           const multiset_result& optimum, symbolic_masks required,
