@@ -1,0 +1,5 @@
+case	policy	changed_starts	wins	ties	losses	sum_delta	best_free	best_locked
+warm	random	7	3	4	1	-6	629	629
+warm	tournament	4	1	7	0	-1	629	629
+cold	random	5	1	4	3	1	632	632
+cold	tournament	5	1	5	2	2	631	631

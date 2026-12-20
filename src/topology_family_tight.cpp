@@ -39,6 +39,89 @@ struct partition {
     return {b.size ? masks.data() + b.start : nullptr, b.size};
   }
 
+  template <class T>
+  bool append(buffer<T>& values, const T& value) noexcept {
+    return work.take() && (values.size() < values.capacity() || work.take(values.size())) &&
+           values.push(value, err);
+  }
+
+  // symbolic() orders siblings by least named tip. Once children are
+  // interned, identical child vectors identify precisely the same product,
+  // even when the covers disagree elsewhere in the hierarchy.
+  bool intern(family_grammar& g, const uint64_t* mask, const size_t* children, size_t count,
+              size_t& id) noexcept {
+    for (size_t i = g.tips; i < g.nodes.size(); ++i) {
+      if (!work.take()) return false;
+      const auto& node = g.nodes[i];
+      if (node.count != count) continue;
+      size_t j{};
+      while (j < count && g.children[node.begin + j] == children[j]) {
+        if (!work.take()) return false;
+        ++j;
+      }
+      if (j == count) {
+        id = i;
+        return true;
+      }
+    }
+    id = g.nodes.size();
+    const auto op = count == 2 ? grammar_op::join : grammar_op::refine;
+    if (!append(g.nodes, {op, g.children.size(), count})) return false;
+    for (size_t i = 0; i < count; ++i)
+      if (!append(g.children, children[i])) return false;
+    for (size_t w = 0; w < g.words; ++w)
+      if (!append(g.masks, mask[w])) return false;
+    return true;
+  }
+
+  bool compile(family_grammar& g) noexcept {
+    if (!resolved)
+      return fail(err, errc::unsupported, 0, "grammar requires fully resolved cover hierarchies");
+    g.tips = input.leaves;
+    g.words = proof.words;
+    for (size_t i = 0; i < g.tips; ++i) {
+      if (!append(g.nodes, {grammar_op::leaf, 0, 0})) return false;
+      for (size_t w = 0; w < g.words; ++w)
+        if (!append(g.masks, w == i / 64 ? uint64_t{1} << (i % 64) : 0)) return false;
+    }
+    buffer<size_t> roots{memory, true}, ids{memory, true};
+    for (const auto& b : blocks) {
+      if (!work.take()) return false;
+      if (!b.trees.count) continue;
+      const auto mark = math.checkpoint();
+      const auto member = view(b);
+      symbolic_result family{memory};
+      int cmp{};
+      if (!symbolic(g.tips, &member, 1, {}, math, memory, work, family, err) ||
+          !math.compare(family.total, b.trees, cmp) || !math.rewind(mark))
+        return false;
+      if (cmp || family.regions.empty() || family.words != g.words)
+        return fail(err, errc::invalid_graph, b.start, "inconsistent resolved cover count");
+      ids.clear();
+      if (!work.take(family.regions.size()) || !ids.resize(family.regions.size(), err)) return false;
+      for (size_t i = 0; i < family.regions.size(); ++i) {
+        const auto [begin, count] = family.regions[i];
+        auto* children = family.children.data() + begin;
+        if (!work.take(count)) return false;
+        for (size_t j = 0; j < count; ++j)
+          if (children[j] >= g.tips) children[j] = ids[children[j] - g.tips];
+        if (!intern(g, family.masks.data() + i * g.words, children, count, ids[i])) return false;
+      }
+      if (!append(roots, ids[ids.size() - 1])) return false;
+    }
+    if (roots.empty()) return fail(err, errc::invalid_graph, upper, "empty cover grammar");
+    if (roots.size() == 1) return work.take(0);
+    // Every nonempty branch realizes its own distinct paid pattern.
+    if (!append(g.nodes, {grammar_op::choice, g.children.size(), roots.size()})) return false;
+    for (auto root : roots)
+      if (!append(g.children, root)) return false;
+    for (size_t w = 0; w < g.words; ++w) {
+      const auto word = g.mask(roots[0])[w];
+      if (!append(g.masks, word)) return false;
+    }
+    return work.take(0);
+  }
+
   bool check_dp(symbolic_masks hierarchy, multiset_result& result) noexcept {
     if (!multiset_chart(input, hierarchy, upper, math, memory, work, result, err)) return false;
     return (result.count.count ? result.score == upper : result.score == UINT64_MAX) ||
@@ -203,7 +286,15 @@ bool run::tight_covers() noexcept {
   const topology_bound_input input{columns.data(), columns.size(), tips.size()};
   family_math math{memory, work, opts.max_limbs, opts.seed, err};
   partition result{input, upper, math, memory, work, err};
-  if (!result.classify(opts.multiset) || !filters(tips.size(), filters_in)) return false;
+  if (!result.classify(opts.multiset)) return false;
+  if (opts.grammar) {
+    family_grammar g{memory};
+    buffer<char> digits{memory, true};
+    if (!result.compile(g) || !math.decimal(result.total, digits) ||
+        !emit_grammar(g, tips, basis, upper, {digits.data(), digits.size()}))
+      return false;
+  }
+  if (!filters(tips.size(), filters_in)) return false;
   const auto& proof = result.proof;
   const symbolic_masks query{filters_in.data(), filters_in.size() / proof.words};
   const bool filtered = opts.filters || opts.contains;

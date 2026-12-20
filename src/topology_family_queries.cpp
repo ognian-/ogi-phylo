@@ -107,7 +107,7 @@ bool run::verify_totals(const family_circuit& circuit, size_t clades, family_tot
   return true;
 }
 
-bool run::filters(size_t tips, buffer<uint64_t>& out) noexcept {
+bool run::filters(size_t tips, buffer<uint64_t>& out, bool protect) noexcept {
   const size_t words = (tips + 63) / 64;
   auto add = [&](string_view hex) noexcept {
     const auto first = out.size();
@@ -133,7 +133,7 @@ bool run::filters(size_t tips, buffer<uint64_t>& out) noexcept {
     }
     return true;
   };
-  if (opts.contains) {
+  if (opts.contains && !protect) {
     struct stat st{};
     if (::stat(opts.contains, &st) || !S_ISREG(st.st_mode))
       return fail(err, errc::io, 0, "missing membership clade list");
@@ -150,15 +150,16 @@ bool run::filters(size_t tips, buffer<uint64_t>& out) noexcept {
         !add({reinterpret_cast<const char*>(data.data() + start), data.size() - start}))
       return false;
   } else {
-    // The tight-cover switches have no value. Skip other flags with
+    // Skip switches without a value. Skip other flags with
     // their value so a path named "--require" cannot become a query.
     for (int i = 2; i < opts.nargs;) {
       const string_view flag{opts.args[i++]};
-      if (flag == "--tight-covers" || flag == "--multiset") continue;
-      if (i == opts.nargs || (flag == "--require" && !add(opts.args[i]))) return false;
+      if (flag == "--tight-covers" || flag == "--multiset" || flag == "--random-release" ||
+          (flag == "--grammar" && opts.optimal)) continue;
+      if (i == opts.nargs || (flag == (protect ? "--protect" : "--require") && !add(opts.args[i]))) return false;
       ++i;
     }
-    if (out.size() / words != opts.filters)
+    if (out.size() / words != (protect ? opts.protected_count : opts.filters))
       return fail(err, errc::invalid_graph, out.size(), "incomplete clade query");
   }
   return true;

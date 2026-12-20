@@ -1,6 +1,6 @@
 #pragma once
 
-#include <larch3/topology_bound.hpp>
+#include "topology_family_repack.hpp"
 
 namespace matsen::family {
 
@@ -10,11 +10,12 @@ struct plan_prices {
   const dual_report& base;
   const slack_rows& rows;
   const buffer<uint64_t>& residual;
+  bool repack{}, target{};
 };
 
 struct plan_round {
   uint64_t base{}, cover{}, active{}, exact_components{}, packed_components{}, added{}, max_arity{};
-  uint64_t credit{}, priced{};
+  uint64_t credit{}, priced{}, repacked{}, attempted{};
 };
 struct plan_region {
   // Root has site == 0. External seeds have site != 0 and round == 0.
@@ -23,7 +24,11 @@ struct plan_region {
   // ranks, with rank leaves denoting the UA.
   uint64_t site{}, weight{}, omission{}, round{}, tips{}, arity{}, local{}, boundary{};
   uint64_t loss{}, inside_anchor{}, outside_anchor{};
-  bool slack{};
+  bool slack{}, repacked{};
+};
+struct repack_proof {
+  uint64_t site, round, numerator, denominator, pivots;
+  size_t begin, count;
 };
 struct hierarchy_plan {
   // Non-tip regions in child-before-parent order. Last region is the root.
@@ -31,9 +36,13 @@ struct hierarchy_plan {
   buffer<plan_round> rounds;
   buffer<plan_region> regions;
   buffer<uint64_t> masks;
+  buffer<repack_proof> proofs;
+  buffer<repack_term> terms;
+  buffer<uint64_t> floors;  // Final excesses by original coordinate for target tests.
   size_t words{};
   uint64_t constant{}, patterns{}, binary{}, max_arity{}, max_local{}, max_boundary{};
-  explicit hierarchy_plan(memory_budget& m) noexcept : rounds{m}, regions{m}, masks{m} {}
+  explicit hierarchy_plan(memory_budget& m) noexcept
+      : rounds{m}, regions{m}, masks{m}, proofs{m}, terms{m}, floors{m} {}
 };
 
 // upper must bound the optimum on these observations. When the bound

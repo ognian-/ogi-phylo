@@ -1,6 +1,7 @@
 #include "topology_family_commands.hpp"
 #include "topology_family_plan.hpp"
 #include "topology_family_branch.hpp"
+#include "topology_family_target.hpp"
 #include "larch3_certificate_cli.hpp"
 #include "topology_family_math.hpp"
 #include "topology_certify_intake.hpp"
@@ -80,6 +81,27 @@ void run::write_dual(json_writer& j, const dual_report& evidence) noexcept {
   j.end().end();
 }
 
+bool run::write_repacking(json_writer& j, const hierarchy_plan& plan) noexcept {
+  j.key("repacking").array();
+  for (auto v : plan.proofs) {
+    if (!work.take(v.count + 1)) return false;
+    j.object()
+        .field("site", v.site)
+        .field("round", v.round)
+        .field("numerator", v.numerator)
+        .field("denominator", v.denominator)
+        .field("pivots", v.pivots)
+        .key("terms").array();
+    for (size_t i = 0; i < v.count; ++i) {
+      const auto term = plan.terms[v.begin + i];
+      j.array().number(term.row).number(term.mass).end();
+    }
+    j.end().end();
+  }
+  j.end();
+  return true;
+}
+
 bool run::hierarchy() noexcept {
   buffer<uint64_t> tips{memory, true};
   buffer<topology_bound_column> columns{memory, true};
@@ -99,7 +121,7 @@ bool run::hierarchy() noexcept {
   dual_report evidence{memory};
   buffer<uint64_t> prices{memory, true};
   slack_rows rows{memory, 1ULL << 20};
-  const plan_prices price{evidence, rows, prices};
+  const plan_prices price{evidence, rows, prices, opts.repack, opts.target};
   if (opts.certificate &&
       !reprice(input, upper, basis, evidence, prices, opts.slack || opts.probes ? &rows : nullptr))
     return false;
@@ -122,6 +144,9 @@ bool run::hierarchy() noexcept {
       if (!math.literal(2 * j - 1, factor) || !math.mul(total, factor, total)) return false;
     }
   if (!math.decimal(total, digits)) return false;
+  if (opts.target && !artifact("/target.tsv", [&](byte_sink sink) noexcept {
+        return target(input, ceiling, p, price, memory, work, sink, err) && sink.flush();
+      })) return false;
   if (opts.probes && !artifact("/branches.tsv", [&](byte_sink sink) noexcept {
         return branch(input, upper, certificate_lower, evidence, prices, opts.probes, math, memory, work,
                       sink, err, &rows) && sink.flush();
@@ -159,6 +184,8 @@ bool run::hierarchy() noexcept {
     if (opts.if_better) j.field("conditional_upper", ceiling);
     if (opts.certificate) write_dual(j, evidence);
     if (opts.slack) j.field("slack_rows", rows.rows.size());
+    if (opts.repack && !write_repacking(j, p)) return false;
+    if (opts.target) j.field("target", true);
     if (opts.probes) j.field("probes", opts.probes);
     j.key("rounds").array();
     for (auto v : p.rounds) {
@@ -171,6 +198,7 @@ bool run::hierarchy() noexcept {
           .field("max_arity", v.max_arity)
           .field("added", v.added);
       if (opts.slack) j.field("credit", v.credit).field("priced", v.priced);
+      if (opts.repack) j.field("repacked", v.repacked).field("attempted", v.attempted);
       j.end();
     }
     j.end().key("regions").array();
@@ -178,6 +206,7 @@ bool run::hierarchy() noexcept {
       j.object()
           .field("method", !v.site      ? "root"
                            : !v.round   ? "certificate"
+                           : v.repacked ? "repack"
                            : v.slack    ? "slack"
                            : v.omission ? "omission"
                                         : "exchange")

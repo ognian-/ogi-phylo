@@ -339,6 +339,43 @@ struct planner {
     return true;
   }
 
+  // Freeze the hierarchy for the whole pass. Each candidate gets a
+  // separate packing over the residual row demands, checked in original
+  // coordinates before we let it restrict the chart.
+  bool repack(const plan_prices& price, plan_round& round) noexcept {
+    const auto n = b.site_group.size();
+    buffer<uint64_t> floors{memory, true};
+    if (!work.take(n) || !floors.resize(n, err)) return false;
+    for (size_t i = 0; i < p.size(); ++i) {
+      if (!work.take()) return false;
+      auto& x = p[i];
+      if (!x.active || x.proof.site || b.groups[i].count != 2) continue;
+      ++round.attempted;
+      if (!work.take(n)) return false;
+      for (size_t s = 0; s < n; ++s) {
+        const auto g = b.site_group[s];
+        floors[s] = g >= p.size() ? 0 : g == i ? 1 : p[g].excess;
+      }
+      uint64_t base{};
+      if (!checked_add(round.base, x.active, base))
+        return fail(err, errc::overflow, i, "shifted hierarchy base overflows");
+      repack_result fit{memory};
+      if (!repack_rows(price.rows, floors.data(), n, base, memory, work, fit, err)) return false;
+      if (fit.numerator <= __uint128_t(upper) * fit.denominator) continue;
+      const auto cost = fit.numerator / fit.denominator + (fit.numerator % fit.denominator != 0);
+      x.proof = {b.groups[i].site, x.active, cost, out.rounds.size() + 1, x.size};
+      x.proof.repacked = true;
+      if (!work.take(fit.terms.size()) ||
+          !out.proofs.push({x.proof.site, x.proof.round, fit.numerator, fit.denominator, fit.pivots,
+                            out.terms.size(), fit.terms.size()}, err)) return false;
+      for (auto v : fit.terms)
+        if (!out.terms.push(v, err)) return false;
+      ++round.repacked;
+      ++round.added;
+    }
+    return true;
+  }
+
   // Find the least containing region. Around that junction every forced
   // child, direct tip and (except at the root) the exterior is one unit.
   bool split_units(size_t i, size_t& inside) noexcept {
@@ -556,6 +593,7 @@ struct planner {
       }
     }
 
+    bool attempted = false;
     for (;;) {
       plan_round round{};
       if (!hierarchy(round) || !bound(round) || !omit(round)) return false;
@@ -566,8 +604,19 @@ struct planner {
           if (p[i].active && b.groups[i].count == 2 && !exchange(i, round)) return false;
         }
       }
+      if (!round.added && prices && prices->repack && !attempted) {
+        if (!repack(*prices, round)) return false;
+        attempted = true;
+      }
       if (!work.take(out.rounds.size()) || !out.rounds.push(round, err)) return false;
-      if (!round.added) return finish();
+      if (!round.added) {
+        if (prices && prices->target) {
+          if (!work.take(b.site_group.size()) || !out.floors.reserve(b.site_group.size(), err)) return false;
+          for (auto g : b.site_group)
+            if (!out.floors.push(g < p.size() ? p[g].excess : 0, err)) return false;
+        }
+        return finish();
+      }
     }
   }
 };

@@ -1,6 +1,7 @@
 #include "topology_family_commands.hpp"
 #include "topology_family_conditional.hpp"
 #include "topology_family_winners.hpp"
+#include "topology_family_stars.hpp"
 #include "topology_family_proof.hpp"
 #include "topology_family_plan.hpp"
 #include "topology_family_slack.hpp"
@@ -20,14 +21,17 @@
 namespace matsen::larch3::family_commands {
 constexpr char usage[] =
     "larch3 optimal-topologies --source INPUT.pb --out NEW_DIR [--conditional | --bounded-chart "
-    "[--certificate DIR [--slack]]]\n"
-    "larch3 optimal-topologies --source TREE.pb --out NEW_DIR --tight-covers [--multiset] [queries]\n"
-    "larch3 plan-topologies --source TREE.pb --out NEW_DIR [--certificate DIR [--slack] [--probes K]]\n"
-    "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --slack --if-better\n"
+    "[--certificate DIR [--slack [--repack]]]] [--grammar [--symbolic-replay]]\n"
+    "larch3 optimal-topologies --source TREE.pb --out NEW_DIR --tight-covers [--multiset] [--grammar] [queries]\n"
+    "larch3 plan-topologies --source TREE.pb --out NEW_DIR [--certificate DIR [--slack [--repack]] [--probes K]]\n"
+    "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --slack [--if-better] [--repack] [--target]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
+    "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
+    "[--protect HEX]... --samples N [--seed N]\n"
     "larch3 count-topologies --source DAG.pb --out NEW_DIR [--support] [--proof] [identity]\n"
     "larch3 query-topologies --source DAG.pb --out NEW_DIR [queries] [identity]\n"
-    "Replay with verify-topologies, verify-plan, verify-symbolic, verify-count or verify-query\n"
+    "larch3 query-grammar --source INPUT.pb --grammar FILE --out NEW_DIR [queries]\n"
+    "Replay with verify-topologies, verify-plan, verify-symbolic, verify-count, verify-grammar or verify-query\n"
     "and --result DIR in place of --out NEW_DIR. Repeat the other flags.\n"
     "Queries: [--require HEX]... or --contains FILE (one proper clade mask per line)\n"
     "         [--samples N --seed N]  Exact set membership uses --contains.\n"
@@ -39,6 +43,10 @@ constexpr char usage[] =
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
     "certificate must match the named observations of the supplied witness.\n"
     "Slack uses per-site minima and verified packing rows to prove more necessary clades.\n"
+    "Repack solves the residual packing for each remaining binary omission after the slack rounds.\n"
+    "Grammar output records the full family. Queries on it check structure and count distinct displays.\n"
+    "With a bounded chart, --symbolic-replay checks every unresolved grammar derivation.\n"
+    "A higher-scoring multifurcation fails this check. Omit the option for full binary replay.\n"
     "Tight covers count all optima when the conflict cover certifies the score. Fully\n"
     "resolved symbolic families support queries. Multiset checks their counts by a second DP.\n"
     "Plan reports compulsory clades and the space of remaining refinements.\n"
@@ -52,8 +60,9 @@ bool options::parse(int argc, char** argv) noexcept {
   plan = cmd == "plan-topologies" || cmd == "verify-plan";
   symbolic = cmd == "symbolic-topologies" || cmd == "verify-symbolic";
   query = cmd == "query-topologies" || cmd == "verify-query";
+  read_grammar = cmd == "query-grammar" || cmd == "verify-grammar";
   const bool count = cmd == "count-topologies" || cmd == "verify-count";
-  if (!(optimal || plan || symbolic || query || count)) return false;
+  if (!(optimal || plan || symbolic || query || count || read_grammar)) return false;
   verify = cmd.substr(0, 7) == "verify-";
   args = argv;
   nargs = argc;
@@ -63,6 +72,26 @@ bool options::parse(int argc, char** argv) noexcept {
     string_view arg{argv[i]};
     if (arg == "--support" && count && !support) {
       support = true;
+      continue;
+    }
+    if (arg == "--grammar" && optimal && !grammar) {
+      grammar = true;
+      continue;
+    }
+    if (arg == "--symbolic-replay" && optimal && !stars) {
+      stars = true;
+      continue;
+    }
+    if (arg == "--repack" && (plan || optimal) && !repack) {
+      repack = true;
+      continue;
+    }
+    if (arg == "--target" && plan && !target) {
+      target = true;
+      continue;
+    }
+    if (arg == "--random-release" && symbolic && !random_release) {
+      random_release = true;
       continue;
     }
     if (arg == "--proof" && count && !proof) {
@@ -97,9 +126,13 @@ bool options::parse(int argc, char** argv) noexcept {
     const string_view value{argv[i]};
     if (arg == "--certificate" && (plan || optimal) && !certificate)
       certificate = argv[i];
-    else if (arg == "--require" && (query || symbolic || optimal))
+    else if (arg == "--grammar" && read_grammar && !program)
+      program = argv[i];
+    else if (arg == "--protect" && symbolic)
+      ++protected_count;
+    else if (arg == "--require" && (query || symbolic || optimal || read_grammar))
       ++filters;
-    else if (arg == "--contains" && (query || symbolic || optimal) && !contains)
+    else if (arg == "--contains" && (query || symbolic || optimal || read_grammar) && !contains)
       contains = argv[i];
     else if (arg == "--union" && symbolic && unions < 7)
       others[unions++] = argv[i];
@@ -127,9 +160,11 @@ bool options::parse(int argc, char** argv) noexcept {
         if (!numeric(8, max_limbs)) return false;
       } else if (arg == "--probes" && (symbolic || plan)) {
         if (!numeric(64, probes) || probes > 8) return false;
-      } else if (arg == "--samples" && (query || symbolic || optimal)) {
+      } else if (arg == "--release" && symbolic) {
+        if (!numeric(128, release)) return false;
+      } else if (arg == "--samples" && (query || symbolic || optimal || read_grammar)) {
         if (!numeric(16, samples)) return false;
-      } else if (arg == "--seed" && (query || symbolic || optimal)) {
+      } else if (arg == "--seed" && (query || symbolic || optimal || read_grammar)) {
         if (!numeric(32, seed)) return false;
       } else
         return false;
@@ -139,6 +174,10 @@ bool options::parse(int argc, char** argv) noexcept {
          (!certificate || plan || bounded) && !(bounded && conditional) &&
          (!slack || certificate) && (!plan || !probes || certificate) &&
          (!if_better || (slack && !probes)) &&
+         (!(target || repack) || slack) && (!read_grammar || program) &&
+         (!stars || (bounded && grammar)) &&
+         (!(protected_count || random_release) || release) &&
+         (!release || (samples && !probes && !unions && !filters && !contains)) &&
          !(tight && (bounded || conditional)) && (!multiset || tight) &&
          !(optimal && !tight && (filters || contains || samples)) &&
          !(probes && (contains || filters || unions)) && !(contains && filters) && (!(seen & 32) || samples);
@@ -161,7 +200,8 @@ run::~run() {
   if (published || temp.descriptor() < 0) return;
   const char* names[]{"dag.json",        "topologies.pb",  "support.tsv", "RESULT.json",
                       "transitions.bin", "samples.tsv",    "sample.pb",   "scores.tsv",
-                      "hierarchy.tsv",   "conditions.tsv", "probes.tsv",  "branches.tsv"};
+                      "hierarchy.tsv",   "conditions.tsv", "probes.tsv",  "branches.tsv",
+                      "grammar.tsv",     "grammar.json", "target.tsv", "released.tsv", "protected.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 
@@ -199,7 +239,7 @@ bool run::load(const char* filename, graph& g, hash_text& digest_text) noexcept 
     return false;
   if (g.metrics.native_clade_groups_repaired || g.metrics.native_clade_edges_reassigned)
     return fail(err, errc::invalid_graph, 0, "source would require a change to its raw child slots");
-  if ((opts.optimal || opts.symbolic || opts.plan) &&
+  if ((opts.optimal || opts.symbolic || opts.plan || opts.read_grammar) &&
       (!finalize_graph(g, loader, err) || !validate_semantics(g, loader, err)))
     return false;
   return work.take(0);
@@ -388,11 +428,11 @@ bool run::optimal() noexcept {
   conditional_report bounds{memory};
   dual_report evidence{memory};
   buffer<uint64_t> prices{memory, true};
+  hierarchy_plan plan{memory};
   if (opts.slack) {
     upper = witness_upper;
     slack_rows rows{memory, 1ULL << 20};
-    hierarchy_plan plan{memory};
-    const plan_prices price{evidence, rows, prices};
+    const plan_prices price{evidence, rows, prices, opts.repack};
     if (!reprice(input, upper, basis, evidence, prices, &rows) ||
         !plan_hierarchy(input, upper, memory, work, plan, err, &evidence.sites, &price))
       return false;
@@ -430,18 +470,21 @@ bool run::optimal() noexcept {
       return fail(err, errc::invalid_graph, 0, "conditional proof count mismatch");
   }
   if (opts.bounded) {
-    // The exact chart establishes coverage. A second scoring pass checks
-    // every represented topology and the absence of duplicate derivations.
+    // Coverage comes from the exact chart. Prove unique derivations
+    // before using support sums to compile a factored grammar.
     if (!(opts.slack ? wide_chart(input, upper, required, memory, work, dag, err)
-                     : chart(input, upper, required, memory, work, dag, err)) ||
-        !replay_winners(input, required, dag, memory, work, examined, err))
-      return false;
-    winners = examined;
+                     : chart(input, upper, required, memory, work, dag, err))) return false;
+    if (opts.stars) {
+      if (!check_chart_grammar(dag, tips.size(), memory, work, err)) return false;
+    } else {
+      if (!replay_winners(input, required, dag, memory, work, examined, err)) return false;
+      winners = examined;
+    }
   } else if (!admit_replay(tips.size(), required, work, err) ||
              !chart(input, required, memory, work, dag, err) ||
              !family::replay(input, required, dag, memory, work, examined, winners, err))
     return false;
-  // The independently scored winners witness feasibility, including when
+  // The chart score must lie within the verified bounds, including when
   // the initial insertion bound was loose.
   if (dag.score < certificate_lower || dag.score > upper ||
       (opts.conditional && bounds.minimum != dag.score) || dag.nodes.size() <= tips.size())
@@ -467,8 +510,17 @@ bool run::optimal() noexcept {
   if (!evaluate(c, 0, opts.max_limbs, memory, work, totals, err)) return false;
   const auto count = decimal(totals, totals.root);
   uint64_t checked{};
-  if (!ogi::parse_decimal_u64(count, checked) || checked != winners)
+  if (!opts.stars && (!ogi::parse_decimal_u64(count, checked) || checked != winners))
     return fail(err, errc::invalid_graph, 0, "exact topology count disagrees with exhaustive verification");
+  if (opts.grammar) {
+    family_grammar g{memory};
+    if (!compile_grammar(dag, tips.size(), memory, work, g, err) ||
+        !emit_grammar(g, tips, basis, dag.score, count)) return false;
+    // A hard star scoring at the global lower bound witnesses every
+    // binary refinement by assigning all new vertices its state.
+    if (opts.stars && !replay_stars(g, input, dag.score, required, memory, work, examined, err))
+      return false;
+  }
   hash_text reference{}, observations{};
   format_hash(basis.reference_sha256, reference);
   format_hash(basis.observations_sha256, observations);
@@ -527,7 +579,8 @@ bool run::optimal() noexcept {
         .field("nodes", dag.nodes.size())
         .field("child_pairs", dag.choices.size())
         .field("examined", examined)
-        .field("replay", opts.bounded ? "all_winners_sankoff" : "all_refinements_sankoff")
+        .field("replay", opts.stars ? "all_grammar_stars_sankoff"
+                         : opts.bounded ? "all_winners_sankoff" : "all_refinements_sankoff")
         .key("exclusions")
         .array();
     for (size_t i = 0; i < initial; ++i) {
@@ -544,6 +597,7 @@ bool run::optimal() noexcept {
     j.end();
     if (opts.bounded) j.field("coverage", "upper_bounded_joint_chart").field("pruned", dag.pruned);
     if (opts.certificate) write_dual(j, evidence);
+    if (opts.repack && !write_repacking(j, plan)) return false;
     if (opts.conditional) {
       j.key("conditional")
           .object()
@@ -567,6 +621,7 @@ bool run::optimal() noexcept {
   });
 }
 bool run::dispatch() noexcept {
+  if (opts.read_grammar) return grammar_query();
   if (opts.tight) return tight_covers();
   if (opts.optimal) return optimal();
   if (opts.plan) return hierarchy();

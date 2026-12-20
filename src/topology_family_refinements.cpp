@@ -2,6 +2,7 @@
 #include "topology_family_sample.hpp"
 #include "topology_family_steer.hpp"
 #include "topology_family_priority.hpp"
+#include "topology_family_project.hpp"
 #include "topology_certify_intake.hpp"
 
 namespace matsen::larch3::family_commands {
@@ -20,6 +21,20 @@ bool run::refinements() noexcept {
   const auto words = (tips.size() + 63) / 64;
   if (!filters(tips.size(), conditions)) return false;
   const auto n = opts.unions + 1;
+  family_math math{memory, work, opts.max_limbs, opts.seed, err};
+  buffer<uint64_t> locks{memory, true}, nodes{memory, true};
+  release_report released{memory};
+  uint64_t assignment_bound{};
+  if (opts.release) {
+    if (n != 1 || opts.contains || !conditions.empty() || !opts.samples)
+      return fail(err, errc::invalid_graph, 0, "edge release requires one unfiltered tree and samples");
+    if (!filters(tips.size(), locks, true)) return false;
+    // Dropping a changing edge can invalidate the original assignment.
+    // Setting every internal state to the UA gives at most one change per
+    // leaf and column, on every released topology. Fitch still scores each draw.
+    if (!checked_mul(tips.size(), source.reference_sequence.size, assignment_bound))
+      return fail(err, errc::overflow, 0, "refinement assignment bound overflows");
+  }
   hash_text pins[8]{};
   uint64_t upper[8]{};
   size_t offsets[9]{};
@@ -32,7 +47,10 @@ bool run::refinements() noexcept {
       return false;
     const auto& g = i ? extra : source;
     if (!topology_intake::check_routes(g, memory, work, &upper[i], nullptr, err) ||
-        !contract(g, i ? names : tips, words, masks, memory, work, err))
+        !contract(g, i ? names : tips, words, masks, memory, work, err, opts.release ? &nodes : nullptr))
+      return false;
+    if (opts.release && !release_clades(g, nodes, words, masks, locks, opts.release, opts.random_release,
+                                        math, memory, work, released, err))
       return false;
     offsets[i + 1] = masks.size();
   }
@@ -49,7 +67,6 @@ bool run::refinements() noexcept {
   hash_text obs{}, ref{};
   format_hash(basis.observations_sha256, obs);
   format_hash(basis.reference_sha256, ref);
-  family_math math{memory, work, opts.max_limbs, opts.seed, err};
   symbolic_result result{memory};
   const symbolic_masks requested{conditions.data(), conditions.size() / words};
   if (!opts.contains || requested.count == tips.size() - 2) {
@@ -74,6 +91,23 @@ bool run::refinements() noexcept {
       }))
     return false;
 
+  if (opts.release) {
+    if (!artifact("/released.tsv", [&](byte_sink sink) noexcept {
+          for (size_t i = 0; i < released.costs.size(); ++i) {
+            const auto row = released.costs[i];
+            if (!work.take(words) || !write_mask(sink, released.masks.data() + i * words, words) || !sink.write("\t") ||
+                !write_uint(sink, row.mutations) || !sink.write("\t") ||
+                !write_uint(sink, row.recurrent) || !sink.write("\n")) return false;
+          }
+          return sink.flush();
+        }) ||
+        !artifact("/protected.tsv", [&](byte_sink sink) noexcept {
+          for (size_t i = 0; i < locks.size(); i += words)
+            if (!work.take(words) || !write_mask(sink, locks.data() + i, words) || !sink.write("\n")) return false;
+          return sink.flush();
+        }))
+      return false;
+  }
   priority_result priority{};
   if (opts.probes) {
     if (!prioritize(result, opts.probes, math, memory, work, priority, err)) return false;
@@ -115,7 +149,8 @@ bool run::refinements() noexcept {
                   [&](byte_sink sink) noexcept {
                     for (uint64_t i = 0; result.total.count && i < opts.samples; ++i) {
                       sampled_tree t{memory};
-                      if (!sample_union(input, result, upper, math, memory, work, t, err) ||
+                      if (!sample_union(input, result, opts.release ? &assignment_bound : upper,
+                                        math, memory, work, t, err) ||
                           !math.rewind(start))
                         return false;
                       if (!i && !artifact("/sample.pb", [&](byte_sink pb) noexcept {
@@ -156,7 +191,8 @@ bool run::refinements() noexcept {
     j.object()
         .field("schema", "larch3.symbolic-refinements.v1")
         .field("complete", true)
-        .field("scope", "binary_refinements_of_contracted_witnesses")
+        .field("scope", opts.release ? "binary_refinements_after_edge_release" :
+                                      "binary_refinements_of_contracted_witnesses")
         .field("global_coverage", false)
         .field("source_sha256", pin)
         .field("observations_sha256", obs)
@@ -167,8 +203,16 @@ bool run::refinements() noexcept {
         .field("samples_requested", opts.samples)
         .field("samples", scores.size())
         .field("seed", opts.seed)
-        .field("proposals", proposals)
-        .key("distinct_topologies");
+        .field("proposals", proposals);
+    if (opts.release)
+      j.field("released_clades", opts.release)
+          .field("protected_clades", locks.size() / words)
+          .field("protection_scope", "sampled_starts_only")
+          .field("release_policy", opts.random_release ? "shuffle" : "mutation_tournament")
+          .field("witness_bound_guaranteed", false)
+          .field("assignment_bound", assignment_bound)
+          .field("assignment_bound_basis", "all_internal_states_equal_reference");
+    j.key("distinct_topologies");
     if (!count(result.total)) return false;
     j.key("sum_with_multiplicity");
     if (!count(result.sum)) return false;

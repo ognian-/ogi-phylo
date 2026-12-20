@@ -1,0 +1,5 @@
+case	ceiling	initial_clades	attempts	repacked	clades	width	tested	excluded	forbidden_clades	excess_units	joint_numerator	joint_denominator
+d5	392	61	4	0	61	61	8	0	0	0	392	1
+d7	4247	51	54	13	64	7	75	1	1	1	203811	48
+d8	2217	34	9	0	34	5	35	0	0	0	2216	1
+d10	628	14	102	0	14	278	147	10	6	11	62700004171	100000000

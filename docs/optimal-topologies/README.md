@@ -10,6 +10,8 @@
 
 [A3 and B3](../../publication/A3-B3.md) complete d7 with a 21,870-tree DAG and d5 with two symbolic hierarchies. They also identify necessary clades for any improvement on d10.
 
+[A4 and B4](../../publication/A4-B4.md) prove 64 required d7 clades with native repacking. They verify the d7 and d8 families by scoring six unresolved hierarchies each and identify six clades forbidden by the d10 improvement hypothesis.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

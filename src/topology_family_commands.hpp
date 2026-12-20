@@ -2,6 +2,8 @@
 #include "topology_family.hpp"
 #include "topology_family_dual.hpp"
 #include "topology_family_slack.hpp"
+#include "topology_family_grammar.hpp"
+#include "topology_family_plan.hpp"
 #include "topology_certify_verify_internal.hpp"
 #include <ogi/io/file_path.hpp>
 #include <ogi/io/json_writer.hpp>
@@ -20,14 +22,15 @@ using hash_text = char[65];
 constexpr char hex_digits[] = "0123456789abcdef";
 
 struct options {
-  const char *source{}, *out{}, *contains{}, *certificate{};
+  const char *source{}, *out{}, *contains{}, *certificate{}, *program{};
   const char* others[7]{};
   size_t unions{}, filters{};
-  uint64_t probes{};
+  uint64_t probes{}, release{}, protected_count{};
   int nargs{};
   char** args{};
   bool optimal{}, plan{}, symbolic{}, query{}, verify{}, node_ids{}, support{}, proof{}, conditional{},
-      bounded{}, slack{}, tight{}, multiset{}, if_better{};
+      bounded{}, slack{}, tight{}, multiset{}, if_better{}, grammar{}, read_grammar{}, repack{}, target{},
+      random_release{}, stars{};
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;
 };
@@ -68,12 +71,16 @@ struct run {
   bool verify_totals(const family_circuit&, size_t clades, family_totals&) noexcept;
   bool optimal() noexcept;
   bool tight_covers() noexcept;
+  bool emit_grammar(const family_grammar&, const buffer<uint64_t>&, const topology_bound_report&,
+                    uint64_t score, string_view expected) noexcept;
+  bool grammar_query() noexcept;
+  bool write_repacking(json_writer&, const hierarchy_plan&) noexcept;
   bool projection(byte_sink, const family_dag&, const buffer<uint64_t>&) noexcept;
   bool reprice(topology_bound_input, uint64_t, const topology_bound_report&, dual_report&,
                buffer<uint64_t>&, slack_rows* = nullptr) noexcept;
   void write_dual(json_writer&, const dual_report&) noexcept;
   bool hierarchy() noexcept;
-  bool filters(size_t, buffer<uint64_t>&) noexcept;
+  bool filters(size_t, buffer<uint64_t>&, bool protect = false) noexcept;
   bool query_dag() noexcept;
   bool refinements() noexcept;
   bool dispatch() noexcept;

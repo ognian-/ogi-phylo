@@ -1,0 +1,1 @@
+{"leaves": 105, "sites": 15585, "required": 64, "minimum_changes": 4247, "optimal_trees": 21870, "clade_sets_sha256": "4307b3eeb548f67b72d488238e309a1a4f470ad678a2ab4be022d8e3884717f1", "profiles_excluding_leaves": 4386, "joins": 54290, "all_sites_in_chart": true, "sankoff_verified": 21870, "dag_compared": true, "strict_dominance": true}

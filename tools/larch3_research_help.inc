@@ -5,5 +5,7 @@
   "  plan-topologies     prove clades and measure the remaining search\n"
   "  symbolic-topologies count and sample refinements of witness trees\n"
   "  query-topologies    condition, sample or test membership in a DAG\n"
+  "  query-grammar       count, condition and sample a mixed topology grammar\n"
+  "  verify-grammar      replay a query on a saved grammar\n"
   "  verify-plan, verify-symbolic, verify-query   check saved results\n"
   "  refit      reprice a checkpoint or combine two partitions\n"
