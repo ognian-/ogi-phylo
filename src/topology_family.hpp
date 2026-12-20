@@ -10,6 +10,7 @@ namespace matsen::family {
 // above the inclusive feasible upper score can enter this hierarchy.
 struct forced_clade {
   uint64_t mask, site, weight, omission, round;
+  uint64_t high{};
 };
 struct dag_pair {
   size_t left, right;
@@ -17,6 +18,7 @@ struct dag_pair {
 struct dag_node {
   uint64_t mask;
   size_t begin, count;
+  uint64_t high{};
 };
 struct family_dag {
   buffer<dag_node> nodes;
@@ -32,6 +34,9 @@ bool chart(topology_bound_input, const buffer<forced_clade>&, memory_budget&, to
 // counts rejected joins in the forward score pass, including repeated sets.
 bool chart(topology_bound_input, uint64_t upper, const buffer<forced_clade>&, memory_budget&,
            topology_bound_meter&, family_dag&, error&) noexcept;
+// Includes ranks 64 through 126 in the high words of both masks.
+bool wide_chart(topology_bound_input, uint64_t upper, const buffer<forced_clade>&, memory_budget&,
+                topology_bound_meter&, family_dag&, error&) noexcept;
 bool admit_replay(size_t leaves, const buffer<forced_clade>&, topology_bound_meter&, error&) noexcept;
 // This proves completeness conditional on the hierarchy. Only force()
 // derives the premises for the global claim from the original observations.

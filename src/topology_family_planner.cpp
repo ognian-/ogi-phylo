@@ -1,5 +1,6 @@
 #include "topology_family_commands.hpp"
 #include "topology_family_plan.hpp"
+#include "topology_family_branch.hpp"
 #include "larch3_certificate_cli.hpp"
 #include "topology_family_math.hpp"
 #include "topology_certify_intake.hpp"
@@ -8,28 +9,34 @@ namespace matsen::larch3::family_commands {
 // Reuse only coordinates from a replayed certificate on the identical
 // reference and named observations. The upper endpoint is recounted locally.
 bool run::reprice(topology_bound_input input, uint64_t upper, const topology_bound_report& basis,
-                  dual_report& evidence, buffer<uint64_t>& prices) noexcept {
+                  dual_report& evidence, buffer<uint64_t>& prices, slack_rows* rows) noexcept {
   if (!work.take(input.sites) || !prices.resize(input.sites, err)) return false;
-  topology_bound_meter copy{input.sites};
+  uint64_t allowance{};
+  if (!checked_add(input.sites, rows ? 1'000'000 : 0, allowance))
+    return fail(err, errc::overflow, input.sites, "certificate copy allowance overflows");
+  topology_bound_meter copy{allowance};
   copy.cancellation = work.cancellation;
   copy.deadline_ns = work.deadline_ns;
   topology_site_prices raw{prices.data(), prices.size(), 0, &copy};
   raw.allow_pairs = true;
+  raw.rows = rows;
   certificate_options q{};
   q.out = opts.certificate;
   q.prices = &raw;
   q.memory_mib = (memory.limit() - memory.current()) >> 20;
   const auto left = work.limit - work.used;
   const auto now = clock_ns();
-  if (!q.memory_mib || left <= input.sites || !now || now >= work.deadline_ns ||
+  const auto reserve = rows ? (rows->bytes_limit + (1ULL << 20) - 1) >> 20 : 0;
+  if (q.memory_mib <= reserve || left <= allowance || !now || now >= work.deadline_ns ||
       work.deadline_ns - now < 1'000'000'000ULL)
     return fail(err, errc::resource_limit, 0, "insufficient resources for certificate replay");
-  q.verify_work = left - input.sites;
+  q.memory_mib -= reserve;
+  q.verify_work = left - allowance;
   q.seconds = (work.deadline_ns - now) / 1'000'000'000ULL;
   certificate_result r{};
   const bool verified = verify_certificate(q, r, err);
   raw.extraction = nullptr;
-  if (r.verify_work > q.verify_work || copy.used > input.sites)
+  if (r.verify_work > q.verify_work || copy.used > allowance)
     return fail(err, errc::overflow, 0, "certificate work exceeded allowance");
   work.used += r.verify_work + copy.used;
   receipt_peak = memory.current() + r.peak_bytes;
@@ -43,7 +50,8 @@ bool run::reprice(topology_bound_input input, uint64_t upper, const topology_bou
       string_view{ref} != string_view{r.reference_sha256})
     return fail(err, errc::invalid_graph, 0,
                 "certificate does not match the witness observations and reference");
-  if (!raw.denominator || copy.used != input.sites || (v.proof_version != 5 && v.proof_version != 2))
+  if (!raw.denominator || copy.used < input.sites || (rows && !rows->ready) ||
+      (v.proof_version != 5 && v.proof_version != 2))
     return fail(err, errc::unsupported, v.proof_version, "certificate has no reusable verified prices");
   certificate_lower = v.lower_bound;
   for (size_t i = 0; i < 65; ++i) proof_pin[i] = r.proof_sha256[i];
@@ -90,8 +98,19 @@ bool run::hierarchy() noexcept {
   hierarchy_plan p{memory};
   dual_report evidence{memory};
   buffer<uint64_t> prices{memory, true};
-  if (opts.certificate && !reprice(input, upper, basis, evidence, prices)) return false;
-  if (!plan_hierarchy(input, upper, memory, work, p, err, &evidence.sites)) return false;
+  slack_rows rows{memory, 1ULL << 20};
+  const plan_prices price{evidence, rows, prices};
+  if (opts.certificate &&
+      !reprice(input, upper, basis, evidence, prices, opts.slack || opts.probes ? &rows : nullptr))
+    return false;
+  // Keep the witness and verified seed prices unchanged. Only the
+  // conditional planner assumes that a strictly cheaper tree exists.
+  // An unsuccessful plan never certifies infeasibility.
+  if (opts.if_better && certificate_lower >= upper)
+    return fail(err, errc::unsupported, upper, "the certificate already proves optimality");
+  const auto ceiling = opts.if_better ? upper - 1 : upper;
+  if (!plan_hierarchy(input, ceiling, memory, work, p, err, &evidence.sites, opts.slack ? &price : nullptr))
+    return false;
   if (!p.regions.size()) return fail(err, errc::invalid_graph, 0, "empty inclusion hierarchy");
   family_math math{memory, work, opts.max_limbs, 0, err};
   natural total{};
@@ -103,6 +122,11 @@ bool run::hierarchy() noexcept {
       if (!math.literal(2 * j - 1, factor) || !math.mul(total, factor, total)) return false;
     }
   if (!math.decimal(total, digits)) return false;
+  if (opts.probes && !artifact("/branches.tsv", [&](byte_sink sink) noexcept {
+        return branch(input, upper, certificate_lower, evidence, prices, opts.probes, math, memory, work,
+                      sink, err, &rows) && sink.flush();
+      }))
+    return false;
   if (!artifact("/hierarchy.tsv", [&](byte_sink sink) noexcept {
         for (size_t i = 0; i < p.regions.size(); ++i)
           if (!work.take(p.words) || !write_uint(sink, i) || !sink.write("\t") ||
@@ -116,7 +140,8 @@ bool run::hierarchy() noexcept {
     j.object()
         .field("schema", "larch3.topology-plan.v1")
         .field("complete", true)
-        .field("scope", "necessary_clades_of_global_minimizers")
+        .field("scope", opts.if_better ? "necessary_clades_if_strict_improvement_exists"
+                                       : "necessary_clades_of_global_minimizers")
         .field("source_sha256", pin)
         .field("observations_sha256", obs)
         .field("reference_sha256", ref)
@@ -131,9 +156,12 @@ bool run::hierarchy() noexcept {
         .field("max_local", p.max_local)
         .field("max_boundary", p.max_boundary)
         .field("remaining_refinements", string_view{digits.data(), digits.size()});
+    if (opts.if_better) j.field("conditional_upper", ceiling);
     if (opts.certificate) write_dual(j, evidence);
+    if (opts.slack) j.field("slack_rows", rows.rows.size());
+    if (opts.probes) j.field("probes", opts.probes);
     j.key("rounds").array();
-    for (auto v : p.rounds)
+    for (auto v : p.rounds) {
       j.object()
           .field("base", v.base)
           .field("cover", v.cover)
@@ -141,13 +169,16 @@ bool run::hierarchy() noexcept {
           .field("exact_components", v.exact_components)
           .field("packed_components", v.packed_components)
           .field("max_arity", v.max_arity)
-          .field("added", v.added)
-          .end();
+          .field("added", v.added);
+      if (opts.slack) j.field("credit", v.credit).field("priced", v.priced);
+      j.end();
+    }
     j.end().key("regions").array();
     for (auto v : p.regions) {
       j.object()
           .field("method", !v.site      ? "root"
                            : !v.round   ? "certificate"
+                           : v.slack    ? "slack"
                            : v.omission ? "omission"
                                         : "exchange")
           .field("tips", v.tips)

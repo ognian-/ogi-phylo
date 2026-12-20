@@ -15,6 +15,7 @@ struct experiment {
   topology_bound_meter& work;
   priority_result& result;
   error& err;
+  const buffer<uint8_t>* admitted{};
   buffer<size_t> first{memory, true};
   buffer<natural> ways{memory, true};
   buffer<distribution> current{memory, true};
@@ -48,6 +49,14 @@ struct experiment {
       if (left > (SIZE_MAX - result.candidates) / right)
         return fail(err, errc::overflow, i, "probe candidate count overflow");
       result.candidates += left * right;
+    }
+
+    if (admitted) {
+      if (admitted->size() != result.candidates)
+        return fail(err, errc::invalid_graph, admitted->size(), "incorrect pair shortlist extent");
+      if (!work.take(admitted->size())) return false;
+      result.candidates = 0;
+      for (auto keep : *admitted) result.candidates += keep != 0;
     }
 
     // F(b) = (2b-3)!! is the number of resolutions on b immediate blocks.
@@ -117,6 +126,7 @@ struct experiment {
     const auto mark = math.checkpoint();
     bool found{};
     distribution best_local{};
+    size_t cursor{};
     for (size_t region = 0; region < group.regions.size(); ++region) {
       if (!work.take()) return false;
       const auto [begin, b] = group.regions[region];
@@ -127,6 +137,7 @@ struct experiment {
       for (size_t i = 0; i < b; ++i) {
         for (size_t j = i + 1; j < b; ++j) {
           if (!work.take(1 + depth)) return false;
+          if (admitted && !(*admitted)[cursor++]) continue;
           const priority_probe trial{region, group.children[begin + i], group.children[begin + j]};
           bool selected{};
           unsigned clashes{};
@@ -191,14 +202,13 @@ struct experiment {
   }
 };
 
-}  // namespace
-
-bool prioritize(const symbolic_result& group, size_t requested, family_math& math, memory_budget& memory,
-                topology_bound_meter& work, priority_result& out, error& err) noexcept {
+bool rank_probes(const symbolic_result& group, size_t requested, family_math& math, memory_budget& memory,
+                 topology_bound_meter& work, priority_result& out, error& err,
+                 const buffer<uint8_t>* admitted) noexcept {
   if (!requested || requested > 8)
     return fail(err, errc::unsupported, requested, "probe count must be between 1 and 8");
   priority_result result{};
-  experiment trial{group, math, memory, work, result, err};
+  experiment trial{group, math, memory, work, result, err, admitted};
   if (!trial.prepare()) return false;
   result.probes = requested < result.candidates ? requested : result.candidates;
   if (result.probes)
@@ -206,6 +216,19 @@ bool prioritize(const symbolic_result& group, size_t requested, family_math& mat
       if (!trial.run(i)) return false;
   out = result;
   return true;
+}
+
+}  // namespace
+
+bool prioritize(const symbolic_result& group, size_t requested, family_math& math, memory_budget& memory,
+                topology_bound_meter& work, priority_result& out, error& err) noexcept {
+  return rank_probes(group, requested, math, memory, work, out, err, nullptr);
+}
+
+bool prioritize_screened(const symbolic_result& group, size_t requested, const buffer<uint8_t>& admitted,
+                         family_math& math, memory_budget& memory, topology_bound_meter& work,
+                         priority_result& out, error& err) noexcept {
+  return rank_probes(group, requested, math, memory, work, out, err, &admitted);
 }
 
 }  // namespace matsen::family

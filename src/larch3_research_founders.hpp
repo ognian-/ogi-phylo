@@ -1,6 +1,7 @@
 #pragma once
 
 #include <larch3/larch3_plateau.hpp>
+#include "topology_family_steer.hpp"
 
 namespace matsen::larch3 {
 enum class founder_arm { standard, single, diverse, all, live, guarded, horizon, split };
@@ -22,6 +23,8 @@ struct founder_options {
   uint64_t leader_seconds{}, leader_pulses{}, scout_waves{2};
   // Warm horizon intervention. Rank is one based, zero leaves it disabled.
   uint64_t replace_rule{};
+  // Warm single-founder repair ordering on each checked parent tree.
+  matsen::family::probe_policy probe_guide{};
 };
 
 } // namespace matsen::larch3

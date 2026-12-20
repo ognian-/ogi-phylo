@@ -150,9 +150,16 @@ bool run::filters(size_t tips, buffer<uint64_t>& out) noexcept {
         !add({reinterpret_cast<const char*>(data.data() + start), data.size() - start}))
       return false;
   } else {
-    // All arguments of the two query commands are flag/value pairs.
-    for (int i = 2; i < opts.nargs; i += 2)
-      if (string_view{opts.args[i]} == "--require" && !add(opts.args[i + 1])) return false;
+    // The tight-cover switches have no value. Skip other flags with
+    // their value so a path named "--require" cannot become a query.
+    for (int i = 2; i < opts.nargs;) {
+      const string_view flag{opts.args[i++]};
+      if (flag == "--tight-covers" || flag == "--multiset") continue;
+      if (i == opts.nargs || (flag == "--require" && !add(opts.args[i]))) return false;
+      ++i;
+    }
+    if (out.size() / words != opts.filters)
+      return fail(err, errc::invalid_graph, out.size(), "incomplete clade query");
   }
   return true;
 }

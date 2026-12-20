@@ -389,8 +389,20 @@ struct optimizer {
       .genome_access=fitch_genome_access::stream_bulk, .emission=fitch_emission::transition_journal,
       .max_journal_entries=10'000'000};
     const load_options loader{.memory=&output, .max_nodes=120000, .max_edges=240000};
+#ifdef LARCH3_RESEARCH_CONTROLS
+    auto active = policy;
+    buffer<uint32_t> ranks{scratch, true};
+    if (opts.probe_guide != probe_policy::off && policy.replacement &&
+        !prepare_guide(basis, scratch, ranks, active, cancel)) {
+      capped = true;
+      result.stop = "probe_limit";
+      return limited(result.stop);
+    }
+#else
+    const auto& active = policy;
+#endif
     const bool success=plateau_detail::produce_pairs(basis, candidate, loader, scratch, staging, algorithm,
-                                                     policy, result, err, cancel);
+                                                     active, result, err, cancel);
     if (!success) {
       if (capped_job) *capped_job=true;
       return limited("repair_limit");

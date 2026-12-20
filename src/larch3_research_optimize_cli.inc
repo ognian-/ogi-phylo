@@ -13,6 +13,9 @@ struct founder_arguments {
     "  --founder-rounds N  controlled repair rounds (1 to 6, default 6)\n"
     "  --ablation-work N  extra first-exchange omission work for live or protected\n"
     "  --literal-start   keep input order on a checked tie (single, split or horizon --refine)\n"
+    "  --probe-guide lexical|marginal|conditional|shadow  rank recurrent sites by\n"
+    "                    eight clade probes (--refine --literal-start --founder-arm single)\n"
+    "                    shadow pays for the conditional ranking and sets all priorities to zero\n"
     "  split runs two independent repair orders and exchanges distinct descendants\n"
     "  under one work limit, with up to N rounds per side and one per exchange\n"
     "  --family-work N   extra screening and paired repairs for horizon (12000000000)\n"
@@ -32,6 +35,17 @@ struct founder_arguments {
 
   bool consume(string_view key, int argc, char** argv, int& i, bool& handled) noexcept {
     handled = true;
+    if (key == "--probe-guide") {
+      using policy = matsen::family::probe_policy;
+      if (opts.probe_guide != policy::off || ++i == argc) return false;
+      const string_view value{argv[i]};
+      if (value == "lexical") opts.probe_guide = policy::lexical;
+      else if (value == "marginal") opts.probe_guide = policy::marginal;
+      else if (value == "conditional") opts.probe_guide = policy::conditional;
+      else if (value == "shadow") opts.probe_guide = policy::shadow;
+      else return false;
+      return true;
+    }
     if (key == "--literal-start" || key == "--founders") {
       auto& flag = key == "--literal-start" ? opts.literal_start : opts.founders;
       if (flag) return false;

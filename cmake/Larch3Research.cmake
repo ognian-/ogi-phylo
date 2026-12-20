@@ -14,6 +14,13 @@ endif()
 target_link_libraries(larch3_runtime PRIVATE ogi::natural)
 target_sources(larch3_runtime PRIVATE
   src/topology_family_cli.cpp
+  src/topology_family_covers.cpp
+  src/topology_family_multiset.cpp
+  src/topology_family_tight.cpp
+  src/topology_family_branch.cpp
+  src/topology_family_quota.cpp
+  src/topology_family_slack.cpp
+  src/topology_family_steer.cpp
   src/topology_family_math.cpp
   src/topology_family_dual.cpp
   src/topology_family_priority.cpp

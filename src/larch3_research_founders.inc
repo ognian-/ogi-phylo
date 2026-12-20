@@ -10,10 +10,17 @@
   // One plateau owner, an assignment, its checked SPR literals and a first exchange, then
   // at most two full menus (direct and frozen) and a join per round.
   static constexpr unsigned event_limit=4+plateau::spr_donor_capacity+founders_rounds*(2*menu_size+1);
+  using probe_policy = matsen::family::probe_policy;
+  struct probe_stats {
+    matsen::family::probe_report nominations{};
+    uint64_t work{}, paths{}, seeds{}, first_path_site{};
+  };
+  probe_stats last_guide{};
   struct family {
     unsigned ids[family_size]{}, count{};
   };
   struct founder_event {
+    probe_stats guide{};
     const char* kind{};
     const char* stop{"checked"};
     family parents{}, pruned{};
@@ -105,6 +112,10 @@
 
   bool validate_experiment() noexcept {
     const auto& p = opts.base;
+    if (opts.probe_guide != probe_policy::off &&
+        (!opts.refine || !opts.literal_start || opts.arm != founder_arm::single || p.guide.active()))
+      return fail(err, errc::invalid_graph, 0,
+                  "probe guidance requires single --refine --literal-start without another guide");
     if (opts.replace_rule && (!horizon() || !opts.refine || p.donor_count!=1))
       return fail(err, errc::invalid_graph, 0, "rule replacement requires warm horizon and one donor");
     if ((opts.leader_seconds || opts.leader_pulses || opts.scout_waves!=2) &&
@@ -162,8 +173,27 @@
     }
   }
 
+  bool prepare_guide(const graph& basis, memory_budget& memory, buffer<uint32_t>& ranks,
+                     plateau_detail::pair_policy& policy, ogi::stop_token cancel) noexcept {
+    // Both ranking and repair spend the existing founder allowance. Recompute
+    // the repair and publication shares only after paying for the probes.
+    topology_bound_meter meter{.limit=remaining_work(), .cancellation=cancel, .deadline_ns=finish_search};
+    const bool ready = matsen::family::steer(basis, opts.probe_guide, ranks, last_guide.nominations,
+                                             memory, meter, err);
+    last_guide.work = meter.used;
+    if (!charge(meter.used) || !ready) return false;
+    const auto left = indexed_policy(remaining_work());
+    if (!left.search_work || !left.publication_work) return false;
+    policy.search_work = left.search_work;
+    policy.publication_work = left.publication_work;
+    if (policy.paths) policy.repair_limit = left.repair_limit;
+    policy.guide = {ranks.data(), ranks.size()};
+    return true;
+  }
+
   bool repair_founder(const char* from, const char* improved, producer kind,
                       plateau_detail::pair_report& result, ogi::stop_token cancel) noexcept {
+    last_guide = {};
     auto policy = indexed_policy(controlled() ? remaining_work() : UINT64_MAX);
     if (!policy.search_work || !policy.publication_work) { capped=true; return limited("founder_work"); }
     if (kind!=producer::indexed) {
@@ -174,6 +204,9 @@
       policy.paths=false;
     }
     const bool ok=repair_literal(from, improved, policy, result, cancel, controlled() ? &capped : nullptr);
+    last_guide.paths = result.guided_paths;
+    last_guide.seeds = result.guided_seeds;
+    last_guide.first_path_site = result.first_path_site;
     return charge(result.work) && charge(result.publication_work) && ok;
   }
 
@@ -317,6 +350,8 @@
         !repair_founder(from, improved, kind, result, cancel)) return false;
     e.elapsed = clock_ns()-start;
     e.work = result.work;
+    e.guide = last_guide;
+    e.selection_work = e.guide.work;
     e.publication = result.publication_work;
     e.quotes = result.repair_quotes;
     for (size_t i=0; i<result.depth_count; ++i) e.quotes += result.depths[i].pair_quotes;
@@ -1061,6 +1096,12 @@
         .field("process_cpu_ns", cpu_ns()-cpu_start).field("drift_eligible", !opts.refine)
         .field("leader_drift", handoff.leader_drift).field("audited", audited);
       if (opts.literal_start) j.field("literal_start", true);
+      if (opts.probe_guide != probe_policy::off) {
+        const auto mode = opts.probe_guide;
+        j.field("probe_guide", mode == probe_policy::lexical ? "lexical" :
+                              mode == probe_policy::marginal ? "marginal" :
+                              mode == probe_policy::shadow ? "shadow" : "conditional");
+      }
       if (audited) j.field("novel_clades", novel).field("productive_clades", productive)
                     .field("retained_clades", retained);
       if ((live() || horizon() || split()) && audited) j.field("novel_partitions", novel_partitions)
@@ -1176,6 +1217,13 @@
           if (e.verified && e.total<cheapest) cheapest=e.total;
           j.field("selection_work", e.selection_work).field("considered", e.considered)
             .field("marginal_clades", e.marginal).field("work_at", cumulative).field("best_at", cheapest);
+          if (opts.probe_guide != probe_policy::off && e.guide.work) {
+            const auto& n = e.guide.nominations;
+            j.field("probe_candidates", n.candidates).field("probes", n.probes)
+              .field("probe_sites", n.sites).field("probe_fingerprint", n.fingerprint)
+              .field("guided_paths", e.guide.paths).field("guided_seeds", e.guide.seeds)
+              .field("first_path_site", e.guide.first_path_site);
+          }
           if (audited && e.verified) j.field("introduced_clades", e.introduced)
                                      .field("surviving_clades", e.survived);
           if (live() || horizon() || split()) {

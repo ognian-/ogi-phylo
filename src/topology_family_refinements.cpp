@@ -1,39 +1,11 @@
 #include "topology_family_commands.hpp"
 #include "topology_family_sample.hpp"
+#include "topology_family_steer.hpp"
 #include "topology_family_priority.hpp"
 #include "topology_certify_intake.hpp"
 
 namespace matsen::larch3::family_commands {
 namespace {
-
-// Keep the descendant set on each internal edge carrying a change. Every
-// remaining binary refinement can copy the common state within each region.
-// Retaining an edge with a redundant mutation is conservative.
-bool contract(const graph& g, const buffer<uint64_t>& tips, size_t words, buffer<uint64_t>& masks,
-              memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
-  buffer<uint64_t> rows{memory, true};
-  uint64_t extent{};
-  if (!checked_mul(g.nodes.size(), words, extent))
-    return fail(err, errc::overflow, 0, "contracted masks overflow");
-  if (!work.take(extent) || !rows.resize(extent, err)) return false;
-  for (size_t i = 0; i < tips.size(); ++i) rows[tips[i] * words + i / 64] = uint64_t{1} << (i % 64);
-  for (size_t i = g.topological.size(); i > 1; --i) {
-    const auto v = g.topological[i - 1];
-    const auto& node = g.nodes[v];
-    if (node.incoming_count != 1 || node.outgoing_count == 1)
-      return fail(err, errc::invalid_graph, v,
-                  "symbolic input needs a rooted tree without internal unary nodes");
-    const auto& edge = g.edges[g.incoming[node.incoming_begin]];
-    if (!work.take(words)) return false;
-    const bool retain = node.outgoing_count && edge.parent != g.root && edge.mutation_count;
-    for (size_t w = 0; w < words; ++w) {
-      auto part = rows[v * words + w];
-      rows[edge.parent * words + w] |= part;
-      if (retain && !masks.push(part, err)) return false;
-    }
-  }
-  return true;
-}
 
 struct draw_record {
   uint64_t source, score, proposals;

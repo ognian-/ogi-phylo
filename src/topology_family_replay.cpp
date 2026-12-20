@@ -5,10 +5,30 @@
 namespace matsen::family {
 namespace {
 
-constexpr unsigned tip_limit = 63;
+constexpr unsigned exhaustive_limit = 63;
+constexpr unsigned tip_limit = 127;
+using tip_mask = __uint128_t;
 constexpr unsigned node_limit = 2 * tip_limit - 1;
 
-bool singleton(uint64_t x) noexcept { return x && !(x & (x - 1)); }
+tip_mask descendants(const auto& row) noexcept { return (tip_mask{row.high} << 64) | row.mask; }
+
+bool singleton(tip_mask x) noexcept { return x && !(x & (x - 1)); }
+
+bool validate_column(topology_bound_input input, size_t s, topology_bound_meter& work, error& err) noexcept {
+  if (!work.take()) return false;
+  const auto& c = input.columns[s];
+  if (!singleton(c.reference_mask) || c.reference_mask > 8 || c.size > input.leaves ||
+      (c.size && !c.deviations))
+    return fail(err, errc::invalid_graph, s + 1, "invalid family replay column");
+  for (size_t j = 0; j < c.size; ++j) {
+    if (!work.take()) return false;
+    const auto [tip, mask] = c.deviations[j];
+    if (tip >= input.leaves || (j && tip <= c.deviations[j - 1].leaf) || !singleton(mask) || mask > 8 ||
+        mask == c.reference_mask)
+      return fail(err, errc::invalid_graph, s + 1, "invalid family replay observation");
+  }
+  return true;
+}
 
 // Two literal state bits per observation, including the UA at rank n.
 // Retain all original sites. Only identical columns share a calculation.
@@ -22,19 +42,12 @@ bool compress(topology_bound_input input, buffer<column>& columns, topology_boun
   if (input.sites && !input.columns)
     return fail(err, errc::invalid_graph, 0, "missing family replay observations");
   for (size_t s = 0; s < input.sites; ++s) {
-    if (!work.take()) return false;
+    if (!validate_column(input, s, work, err)) return false;
     const auto& c = input.columns[s];
-    if (!singleton(c.reference_mask) || c.reference_mask > 8 || c.size > input.leaves ||
-        (c.size && !c.deviations))
-      return fail(err, errc::invalid_graph, s + 1, "invalid family replay column");
     const unsigned ref = __builtin_ctz(unsigned(c.reference_mask));
     column key{(ref & 1) ? __UINT64_MAX__ : 0, (ref & 2) ? __UINT64_MAX__ : 0, 1};
     for (size_t j = 0; j < c.size; ++j) {
-      if (!work.take()) return false;
       const auto [tip, mask] = c.deviations[j];
-      if (tip >= input.leaves || (j && tip <= c.deviations[j - 1].leaf) || !singleton(mask) || mask > 8 ||
-          mask == c.reference_mask)
-        return fail(err, errc::invalid_graph, s + 1, "invalid family replay observation");
       const unsigned changed = ref ^ __builtin_ctz(unsigned(mask));
       if (changed & 1) key.low ^= uint64_t{1} << tip;
       if (changed & 2) key.high ^= uint64_t{1} << tip;
@@ -61,24 +74,25 @@ struct hierarchy {
   uint64_t count;
 };
 
-bool plan(unsigned n, uint64_t full, const buffer<forced_clade>& required, hierarchy& h,
+bool plan(unsigned n, tip_mask full, const buffer<forced_clade>& required, hierarchy& h,
           topology_bound_meter& work, error& err, bool count_refinements = true) noexcept {
   if (required.size() > n - 2) return fail(err, errc::invalid_graph, n, "too many compulsory family clades");
-  uint64_t masks[node_limit]{};
+  tip_mask masks[node_limit]{};
   h.n = h.size = n;
-  for (unsigned i = 0; i < n; ++i) masks[i] = uint64_t{1} << i;
+  for (unsigned i = 0; i < n; ++i) masks[i] = tip_mask{1} << i;
   for (const auto& r : required) {
     if (!work.take(h.size)) return false;
-    if (!r.mask || singleton(r.mask) || r.mask >= full)
+    const auto mask = descendants(r);
+    if (!mask || singleton(mask) || mask >= full)
       return fail(err, errc::invalid_graph, r.mask, "invalid compulsory family clade");
     unsigned j = h.size++;
-    while (j > n && masks[j - 1] > r.mask) {
+    while (j > n && masks[j - 1] > mask) {
       masks[j] = masks[j - 1];
       --j;
     }
-    if (j > n && masks[j - 1] == r.mask)
+    if (j > n && masks[j - 1] == mask)
       return fail(err, errc::invalid_graph, r.mask, "repeated compulsory family clade");
-    masks[j] = r.mask;
+    masks[j] = mask;
   }
   masks[h.size++] = full;
   unsigned parent[node_limit]{};
@@ -93,7 +107,7 @@ bool plan(unsigned n, uint64_t full, const buffer<forced_clade>& required, hiera
   for (unsigned i = n; i < h.size; ++i) {
     if (!work.take(i)) return false;
     h.begin[i] = used;
-    uint64_t covered = 0;
+    tip_mask covered = 0;
     for (unsigned j = 0; j < i; ++j) {
       if (parent[j] != i) continue;
       if (covered & masks[j]) return fail(err, errc::invalid_graph, i, "crossing compulsory family clades");
@@ -118,7 +132,7 @@ struct tree {
   };
   branch split[node_limit];
   unsigned order[node_limit];
-  uint64_t mask[node_limit];
+  tip_mask mask[node_limit];
 };
 
 // With j units in a region there are 2j-1 insertion edges, including the
@@ -129,7 +143,7 @@ void refine(const hierarchy& h, uint64_t rank, tree& t) noexcept {
   unsigned root[node_limit], edges[node_limit];
   for (unsigned i = 0; i < h.n; ++i) {
     root[i] = i;
-    t.mask[i] = uint64_t{1} << i;
+    t.mask[i] = tip_mask{1} << i;
   }
   unsigned next = h.n;
   for (unsigned i = h.n; i < h.size; ++i) {
@@ -192,24 +206,95 @@ bool score(const tree& t, unsigned n, const buffer<column>& columns, uint64_t& t
   return true;
 }
 
+// Winner replay uses 64 literal sites per word. Each state stores its
+// incoming-edge Sankoff penalty above the minimum, always 0 or 1. At a
+// leaf this is just inequality with its observation. Row n holds the UA.
+// Columns without deviations and unused bits contribute zero on any tree.
+struct penalties {
+  uint64_t bits[4];
+};
+
+bool pack(topology_bound_input input, buffer<penalties>& blocks, topology_bound_meter& work,
+          error& err) noexcept {
+  if (input.sites && !input.columns)
+    return fail(err, errc::invalid_graph, 0, "missing family replay observations");
+  size_t active = 0;
+  for (size_t s = 0; s < input.sites; ++s) {
+    if (!validate_column(input, s, work, err)) return false;
+    active += input.columns[s].size != 0;
+  }
+  const size_t width = input.leaves + 1, groups = active / 64 + (active % 64 != 0);
+  if (groups > SIZE_MAX / width / sizeof(penalties))
+    return fail(err, errc::resource_limit, groups, "winner observations exceed address space");
+  if (!work.take(groups * width) || !blocks.resize(groups * width, err)) return false;
+  size_t index = 0;
+  for (size_t s = 0; s < input.sites; ++s) {
+    if (!work.take()) return false;
+    const auto& c = input.columns[s];
+    if (!c.size) continue;
+    if (!work.take(width)) return false;
+    auto* row = blocks.data() + (index / 64) * width;
+    const auto bit = uint64_t{1} << (index % 64);
+    ++index;
+    for (size_t i = 0, j = 0; i < width; ++i) {
+      const auto obs = j < c.size && c.deviations[j].leaf == i ? c.deviations[j++].mask : c.reference_mask;
+      for (unsigned x = 0; x < 4; ++x)
+        if (obs != (1u << x)) row[i].bits[x] |= bit;
+    }
+  }
+  return true;
+}
+
+bool score_winner(const tree& t, unsigned n, const buffer<penalties>& blocks, uint64_t& total,
+                  topology_bound_meter& work, error& err) noexcept {
+  penalties cost[node_limit];
+  total = 0;
+  for (size_t base = 0; base < blocks.size(); base += n + 1) {
+    if (!work.take(2 * n)) return false;
+    for (unsigned i = 0; i < n; ++i) cost[i] = blocks[base + i];
+    unsigned changes = 0;
+    for (unsigned k = n - 1; k; --k) {
+      const unsigned v = t.order[k - 1];
+      const auto [l, r] = t.split[v];
+      // The minimum child sum is 1 iff every state costs at least 1.
+      // Charge that minimum here. After the incoming edge, the residual
+      // penalty is 1 iff the sum strictly exceeds that minimum.
+      uint64_t minimum = UINT64_MAX;
+      for (unsigned x = 0; x < 4; ++x) minimum &= cost[l].bits[x] | cost[r].bits[x];
+      changes += __builtin_popcountll(minimum);
+      for (unsigned x = 0; x < 4; ++x) {
+        const auto a = cost[l].bits[x], b = cost[r].bits[x];
+        cost[v].bits[x] = (a & b) | ((a | b) & ~minimum);
+      }
+    }
+    const auto& root = cost[t.order[0]];
+    const auto& ua = blocks[base + n];
+    for (unsigned x = 0; x < 4; ++x) changes += __builtin_popcountll(root.bits[x] & ~ua.bits[x]);
+    if (!checked_add(total, changes, total))
+      return fail(err, errc::overflow, 0, "family replay score overflows");
+  }
+  return true;
+}
+
 struct check_node {
   uint64_t ways;
   bool incoming, matches;
 };
 
-bool validate(const family_dag& dag, uint64_t full, uint64_t refinements, buffer<check_node>& state,
+bool validate(const family_dag& dag, tip_mask full, uint64_t refinements, buffer<check_node>& state,
               memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
-  if (dag.nodes.empty() || dag.nodes[dag.nodes.size() - 1].mask != full)
+  if (dag.nodes.empty() || descendants(dag.nodes[dag.nodes.size() - 1]) != full)
     return fail(err, errc::invalid_graph, 0, "missing family DAG root");
   buffer<uint8_t> used{memory, true};
   if (!work.take(dag.nodes.size()) || !state.resize(dag.nodes.size(), err) ||
       !work.take(dag.choices.size()) || !used.resize(dag.choices.size(), err))
     return false;
-  uint64_t tips = 0;
+  tip_mask tips = 0;
   size_t seen = 0;
   for (size_t i = 0; i < dag.nodes.size(); ++i) {
     if (!work.take()) return false;
-    const auto [mask, begin, count] = dag.nodes[i];
+    const auto mask = descendants(dag.nodes[i]);
+    const auto begin = dag.nodes[i].begin, count = dag.nodes[i].count;
     if (!mask || (mask & ~full) || singleton(mask) != (count == 0) || begin > used.size() ||
         count > used.size() - begin)
       return fail(err, errc::invalid_graph, i, "invalid family DAG node");
@@ -221,8 +306,8 @@ bool validate(const family_dag& dag, uint64_t full, uint64_t refinements, buffer
     for (size_t k = begin; k < begin + count; ++k) {
       if (!work.take()) return false;
       const auto [l, r] = dag.choices[k];
-      if (used[k] || l >= i || r >= i || (dag.nodes[l].mask & dag.nodes[r].mask) ||
-          (dag.nodes[l].mask | dag.nodes[r].mask) != mask)
+      if (used[k] || l >= i || r >= i || (descendants(dag.nodes[l]) & descendants(dag.nodes[r])) ||
+          (descendants(dag.nodes[l]) | descendants(dag.nodes[r])) != mask)
         return fail(err, errc::invalid_graph, k, "invalid family DAG split");
       used[k] = 1;
       ++seen;
@@ -252,7 +337,8 @@ bool require_member(const tree& t, unsigned n, const family_dag& dag, buffer<che
                     topology_bound_meter& work, error& err) noexcept {
   for (size_t i = 0; i < dag.nodes.size(); ++i) {
     if (!work.take()) return false;
-    const auto [mask, begin, count] = dag.nodes[i];
+    const auto mask = descendants(dag.nodes[i]);
+    const auto begin = dag.nodes[i].begin, count = dag.nodes[i].count;
     state[i].matches = !count;
     if (!count) continue;
     if (!work.take(n - 1)) return false;
@@ -265,7 +351,7 @@ bool require_member(const tree& t, unsigned n, const family_dag& dag, buffer<che
       const auto [l, r] = dag.choices[k];
       // The validated pair partitions mask, so either orientation suffices.
       if (state[l].matches && state[r].matches &&
-          (dag.nodes[l].mask == t.mask[a] || dag.nodes[l].mask == t.mask[b])) {
+          (descendants(dag.nodes[l]) == t.mask[a] || descendants(dag.nodes[l]) == t.mask[b])) {
         state[i].matches = true;
         break;
       }
@@ -288,7 +374,7 @@ bool unrank(const family_dag& dag, const buffer<check_node>& state, unsigned n, 
   visit queue[tip_limit - 1];
   unsigned end = 1;
   queue[0] = {dag.nodes.size() - 1, rank};
-  for (unsigned i = 0; i < n; ++i) t.mask[i] = uint64_t{1} << i;
+  for (unsigned i = 0; i < n; ++i) t.mask[i] = tip_mask{1} << i;
   for (unsigned i = 0; i < end; ++i) {
     const auto& node = dag.nodes[queue[i].node];
     auto offset = queue[i].rank;
@@ -303,7 +389,7 @@ bool unrank(const family_dag& dag, const buffer<check_node>& state, unsigned n, 
       }
       const auto child = [&](size_t id, uint64_t subrank, unsigned& v) noexcept {
         if (!dag.nodes[id].count) {
-          v = unsigned(__builtin_ctzll(dag.nodes[id].mask));
+          v = unsigned(__builtin_ctzg(descendants(dag.nodes[id])));
           return true;
         }
         if (end == n - 1) return fail(err, errc::invalid_graph, id, "too many binary winner nodes");
@@ -325,7 +411,7 @@ bool unrank(const family_dag& dag, const buffer<check_node>& state, unsigned n, 
     const unsigned v = n + --end;
     const auto [l, r] = t.split[v];
     t.mask[v] = t.mask[l] | t.mask[r];
-    if ((t.mask[l] & t.mask[r]) || t.mask[v] != dag.nodes[queue[end].node].mask)
+    if ((t.mask[l] & t.mask[r]) || t.mask[v] != descendants(dag.nodes[queue[end].node]))
       return fail(err, errc::invalid_graph, rank, "winner descendant mask mismatch");
   }
   return true;
@@ -333,7 +419,7 @@ bool unrank(const family_dag& dag, const buffer<check_node>& state, unsigned n, 
 
 // A sorted list of internal descendant masks is a complete key for a
 // rooted binary tree on fixed leaf ranks. Keep the root even when n = 2.
-bool winner_key(const tree& t, unsigned n, const buffer<forced_clade>& required, uint64_t* key,
+bool winner_key(const tree& t, unsigned n, const buffer<forced_clade>& required, tip_mask* key,
                 topology_bound_meter& work, error& err) noexcept {
   for (unsigned i = 0; i < n - 1; ++i) {
     if (!work.take(i + 1)) return false;
@@ -347,18 +433,19 @@ bool winner_key(const tree& t, unsigned n, const buffer<forced_clade>& required,
   }
   for (const auto& c : required) {
     if (!work.take(n - 1)) return false;
+    const auto mask = descendants(c);
     unsigned i = 0;
-    while (i < n - 1 && key[i] < c.mask) ++i;
-    if (i == n - 1 || key[i] != c.mask)
+    while (i < n - 1 && key[i] < mask) ++i;
+    if (i == n - 1 || key[i] != mask)
       return fail(err, errc::invalid_graph, c.mask, "winner omits a compulsory clade");
   }
   return true;
 }
 
-bool unique_winners(const buffer<uint64_t>& keys, unsigned width, buffer<uint64_t>& ranks,
+bool unique_winners(const buffer<tip_mask>& keys, unsigned width, buffer<uint64_t>& ranks,
                     topology_bound_meter& work, error& err) noexcept {
   struct comparison {
-    const uint64_t* keys;
+    const tip_mask* keys;
     unsigned width;
     topology_bound_meter& work;
   } ctx{keys.data(), width, work};
@@ -392,23 +479,24 @@ bool replay_winners(topology_bound_input input, const buffer<forced_clade>& requ
                     error& err) noexcept {
   examined = 0;
   if (input.leaves < 2 || input.leaves > tip_limit)
-    return fail(err, errc::unsupported, input.leaves, "winner replay requires 2 to 63 named tips");
+    return fail(err, errc::unsupported, input.leaves, "winner replay requires 2 to 127 named tips");
   const auto n = unsigned(input.leaves);
-  const auto full = (uint64_t{1} << n) - 1;
+  const auto full = (tip_mask{1} << n) - 1;
   hierarchy h{};
   buffer<check_node> state{memory, true};
-  buffer<column> columns{memory, true};
+  buffer<penalties> blocks{memory, true};
   // The number of all refinements can overflow even for a small output.
   // Validate the hierarchy without counting the unrepresented trees.
   if (!plan(n, full, required, h, work, err, false) || !validate(dag, full, 0, state, memory, work, err) ||
-      !compress(input, columns, work, err))
+      !pack(input, blocks, work, err))
     return false;
   const auto count = state[state.size() - 1].ways;
-  if (count > (work.limit - work.used) / (2 * n - 1) / (columns.size() + 1))
+  if (count > (work.limit - work.used) / (2 * n - 1) / (blocks.size() / (n + 1) + 1))
     return fail(err, errc::resource_limit, count, "winner replay exceeds remaining work");
-  if (count > SIZE_MAX / sizeof(uint64_t) / (n - 1))
+  if (count > SIZE_MAX / sizeof(tip_mask) / (n - 1))
     return fail(err, errc::resource_limit, count, "winner replay keys exceed address space");
-  buffer<uint64_t> keys{memory, true}, ranks{memory, true};
+  buffer<tip_mask> keys{memory, true};
+  buffer<uint64_t> ranks{memory, true};
   const size_t cells = size_t(count) * (n - 1);
   if (!work.take(cells) || !keys.resize(cells, err) || !work.take(count) || !ranks.resize(size_t(count), err))
     return false;
@@ -417,7 +505,7 @@ bool replay_winners(topology_bound_input input, const buffer<forced_clade>& requ
     uint64_t value{};
     if (!work.take(2 * n - 1) || !unrank(dag, state, n, examined, t, work, err) ||
         !winner_key(t, n, required, keys.data() + examined * (n - 1), work, err) ||
-        !score(t, n, columns, value, work, err))
+        !score_winner(t, n, blocks, value, work, err))
       return false;
     if (value != dag.score)
       return fail(err, errc::invalid_graph, examined, "winner Sankoff score differs from DAG score");
@@ -430,7 +518,7 @@ bool replay_winners(topology_bound_input input, const buffer<forced_clade>& requ
 // chart. Each refinement alone costs at least one visit per tree node.
 bool admit_replay(size_t leaves, const buffer<forced_clade>& required, topology_bound_meter& work,
                   error& err) noexcept {
-  if (leaves < 2 || leaves > tip_limit)
+  if (leaves < 2 || leaves > exhaustive_limit)
     return fail(err, errc::unsupported, leaves, "family replay requires 2 to 63 named tips");
   hierarchy h{};
   if (!plan(unsigned(leaves), (uint64_t{1} << leaves) - 1, required, h, work, err)) return false;
@@ -442,7 +530,7 @@ bool replay(topology_bound_input input, const buffer<forced_clade>& required, co
             memory_budget& memory, topology_bound_meter& work, uint64_t& examined, uint64_t& winners,
             error& err) noexcept {
   examined = winners = 0;
-  if (input.leaves < 2 || input.leaves > tip_limit)
+  if (input.leaves < 2 || input.leaves > exhaustive_limit)
     return fail(err, errc::unsupported, input.leaves, "family replay requires 2 to 63 named tips");
   const auto full = (uint64_t{1} << input.leaves) - 1;
   hierarchy h{};

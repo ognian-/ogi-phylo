@@ -58,7 +58,7 @@ def hierarchy(n, masks):
     return nodes
 
 
-def solve(n, columns, masks, upper, *, all_sites=False):
+def solve(n, columns, masks, upper, *, all_sites=False, dominance=False):
     children = hierarchy(n, masks)
     whole = masks[-1]
     # Keep one nibble per live original coordinate. Even duplicate columns
@@ -109,6 +109,25 @@ def solve(n, columns, masks, upper, *, all_sites=False):
                 break
             total += need.bit_count()
         return total, allowed
+
+    def discard_dominated(target):
+        # Replacing a profile P by Q costs at most one extra change per
+        # site where P contains an allele missing from Q. This covers
+        # every possible outside assignment. Demand a strict improvement
+        # so an optimal tie is never lost. Limiting the comparison set
+        # can only miss a pruning opportunity.
+        cheaper = []
+        for cost, profile in sorted((record[0], row) for row, record in target.items()):
+            for trial_cost, trial in cheaper:
+                if trial_cost == cost:
+                    break
+                missing = profile & ~trial
+                penalty = (high & (missing | ((missing & low) + low))).bit_count()
+                if trial_cost + penalty < cost:
+                    del target[profile]
+                    break
+            if len(cheaper) < 40 and profile in target:
+                cheaper.append((cost, profile))
 
     # Whole-branch exterior messages deliberately optimize each site
     # separately and can ignore topology coupling. They remain lower bounds.
@@ -175,6 +194,8 @@ def solve(n, columns, masks, upper, *, all_sites=False):
                             if record[0] == cost:
                                 record[1].append((spans[a], lrec, spans[b], rrec))
                 a = (a - 1) & subset
+            if dominance and len(target) > 1:
+                discard_dominated(target)
             entries += len(target)
         roots[mask] = table[end]
         check(roots[mask], "no viable refinement at supplied upper")
@@ -202,34 +223,65 @@ def solve(n, columns, masks, upper, *, all_sites=False):
 
 def sankoff(n, columns, masks, winners, minimum):
     """Reconstruct each winning topology and score all original coordinates."""
-    # Share computations only across identical physical columns or identical
-    # named subtrees. Each message includes the edge to a given parent base.
+    # A lane is the full conditional Sankoff cost for one literal column
+    # (including the incoming edge). Each cost is at most the number of
+    # descendant tips. A spare high bit prevents carries and borrows.
     literals = Counter(bytes(col) for col in columns)
-    unary = [(col[0].bit_length() - 1, weight) for col, weight in literals.items()]
-    states = (1, 2, 4, 8)
-    messages = [[tuple(int(s != col[j + 1]) for s in states) for col in literals] for j in range(n)]
-    seen = {}
+    bits = (n + 1).bit_length()
+    stride = bits + 1
+    mask = (1 << bits) - 1
+    ones = ((1 << (stride * len(literals))) - 1) // ((1 << stride) - 1)
+    guard = ones << bits
+
+    def lane_min(a, b):
+        # The spare bit survives subtraction precisely where a >= b.
+        use_b = ((((a | guard) - b) & guard) >> bits) * mask
+        return (a & ~use_b) | (b & use_b)
+
+    messages, ids = [], {}
+
+    def intern(record):
+        if record not in ids:
+            ids[record] = len(messages)
+            messages.append(record)
+        return ids[record]
+
+    tips = {}
+    for j in range(n):
+        state = tuple(sum(int(s != col[j + 1]) << (stride * i) for i, col in enumerate(literals))
+                      for s in (1, 2, 4, 8))
+        tips[1 << j] = (1 << j, intern(state))
+
+    seen, costs = {}, {}
     required = set(masks)
     for key in winners:
         check(required.issubset(key), "winner omits a required clade")
-        frontier = {1 << j: j for j in range(n)}
-        for mask in key:
-            parts = [x for x in frontier if x & mask]
-            check(len(parts) == 2 and sum(parts) == mask, "invalid binary clade set")
-            children = tuple(sorted(frontier.pop(x) for x in parts))
+        # Each frontier clade is indexed by its least set bit. At a join
+        # the remaining bits after removing the first child must match
+        # exactly one other frontier clade.
+        frontier = tips.copy()
+        for span in key:
+            first = span & -span
+            check(first in frontier, "missing first child")
+            left, a = frontier.pop(first)
+            rest = span ^ left
+            second = rest & -rest
+            check(left & span == left and second in frontier, "missing second child")
+            right, b = frontier.pop(second)
+            check(right == rest, "invalid binary clade set")
+            children = a, b
             if children not in seen:
-                a, b = children
-                result = []
-                for left, right in zip(messages[a], messages[b]):
-                    raw = [x + y for x, y in zip(left, right)]
-                    via_edge = min(raw) + 1
-                    result.append(tuple(min(x, via_edge) for x in raw))
-                seen[children] = len(messages)
-                messages.append(result)
-            frontier[mask] = seen[children]
-        root = frontier[(1 << n) - 1]
-        value = sum(row[ua] * weight for row, (ua, weight) in zip(messages[root], unary))
-        check(value == minimum, "winner fails direct four-state Sankoff")
+                raw = [x + y for x, y in zip(messages[a], messages[b])]
+                best = lane_min(lane_min(raw[0], raw[1]), lane_min(raw[2], raw[3]))
+                seen[children] = intern(tuple(lane_min(x, best + ones) for x in raw))
+            frontier[first] = span, seen[children]
+        check(len(frontier) == 1 and frontier[1][0] == (1 << n) - 1, "incomplete named tree")
+        root = frontier[1][1]
+        if root not in costs:
+            row = messages[root]
+            costs[root] = sum(((row[col[0].bit_length() - 1] >> (stride * i)) & mask) * weight
+                              for i, (col, weight) in enumerate(literals.items()))
+        check(costs[root] == minimum, "winner fails direct four-state Sankoff")
 
 
 def main():
@@ -238,9 +290,11 @@ def main():
     parser.add_argument("plan", type=Path)
     parser.add_argument("dag", type=Path, nargs="?")
     parser.add_argument("--all-sites", action="store_true", help="keep even invariant sites in the subset table")
+    parser.add_argument("--dominance", action="store_true", help="reject strictly dominated profiles")
     args = parser.parse_args()
     names, columns, masks, upper, identity = dataset(args.witness, args.plan)
-    best, winners, entries, joins = solve(len(names), columns, masks, upper, all_sites=args.all_sites)
+    best, winners, entries, joins = solve(len(names), columns, masks, upper,
+                                          all_sites=args.all_sites, dominance=args.dominance)
     sankoff(len(names), columns, masks, winners, best)
     if args.dag:
         data = json.loads(args.dag.read_text())
@@ -254,6 +308,7 @@ def main():
         minimum_changes=best, optimal_trees=len(winners), clade_sets_sha256=hashlib.sha256(key).hexdigest(),
         profiles_excluding_leaves=entries, joins=joins, all_sites_in_chart=args.all_sites,
         sankoff_verified=len(winners), dag_compared=bool(args.dag),
+        **({"strict_dominance": True} if args.dominance else {}),
     )))
 
 

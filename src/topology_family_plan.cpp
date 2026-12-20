@@ -1,6 +1,8 @@
 #include "topology_family_plan.hpp"
 
 #include "topology_certify_conflict.hpp"
+#include "topology_family_dual.hpp"
+#include "topology_family_slack.hpp"
 
 namespace matsen::family {
 namespace {
@@ -13,7 +15,7 @@ uint64_t smaller(uint64_t a, uint64_t b) noexcept { return a < b ? a : b; }
 
 struct pattern {
   size_t ref{}, component{};
-  uint64_t size{}, active{};
+  uint64_t size{}, active{}, excess{};
   bool informative{};
   plan_region proof{};
 };
@@ -226,6 +228,7 @@ struct planner {
       // A cycle in two partitions' state-incidence graph rules out
       // simultaneous distinct-state minima, including multistate sites.
       x.active = minimum == uint64_t(b.groups[i].count - 1) && !x.proof.site ? b.capacities[i] : 0;
+      x.excess = minimum - (b.groups[i].count - 1);
       if (x.active) ++round.active;
       x.component = none;
     }
@@ -281,6 +284,56 @@ struct planner {
         return fail(err, errc::overflow, i, "conditional omission floor overflows");
       if (cost <= upper) continue;
       x.proof = {b.groups[i].site, x.active, cost, out.rounds.size() + 1, x.size};
+      ++round.added;
+    }
+    return true;
+  }
+
+  // The checked packing leaves slack both on the sites and on its rows.
+  // For excess vector x >= L, each nonnegative row a*x >= b contributes
+  // at least mass * max(0, a*L-b) in addition to the base objective.
+  // A candidate omission raises L on every copy of its binary pattern.
+  // Use one hierarchy for the entire round, and never add a conflict
+  // cover or a separately rounded residue to this packing.
+  bool reprice(const plan_prices& proof, plan_round& round) noexcept {
+    const auto& base = proof.base;
+    const auto n = b.site_group.size();
+    if (!base.denominator || proof.residual.size() != n)
+      return fail(err, errc::invalid_graph, n, "missing hierarchy site prices");
+    buffer<uint64_t> floors{memory, true};
+    if (!work.take(n) || !floors.resize(n, err)) return false;
+    const auto price = [&](size_t omit, uint64_t& credit) noexcept {
+      if (!work.take(n)) return false;
+      __uint128_t residual{};
+      for (size_t s = 0; s < n; ++s) {
+        const auto g = b.site_group[s];
+        const auto f = g >= p.size() ? 0 : g == omit ? 1 : p[g].excess;
+        floors[s] = f;
+        residual += __uint128_t(f) * proof.residual[s];
+        if (residual > UINT64_MAX) return fail(err, errc::overflow, s, "hierarchy residual overflows");
+      }
+      uint64_t rows{};
+      if (!slack_bound(proof.rows, floors.data(), n, work, rows, err)) return false;
+      return checked_add(uint64_t(residual), rows, credit) ||
+             fail(err, errc::overflow, omit, "hierarchy credit overflows");
+    };
+    if (!price(none, round.credit)) return false;
+    const auto ceiling = __uint128_t(upper) * base.denominator;
+    if (__uint128_t(base.numerator) + round.credit > ceiling)
+      return fail(err, errc::invalid_graph, 0, "combined hierarchy price exceeds witness");
+    for (size_t i = 0; i < p.size(); ++i) {
+      if (!work.take()) return false;
+      auto& x = p[i];
+      if (!x.active || x.proof.site || b.groups[i].count != 2) continue;
+      ++round.priced;
+      uint64_t credit{};
+      if (!price(i, credit)) return false;
+      const auto total = __uint128_t(base.numerator) + credit;
+      if (total <= ceiling) continue;
+      const auto cost = (total + base.denominator - 1) / base.denominator;
+      if (cost > UINT64_MAX) return fail(err, errc::overflow, i, "hierarchy omission overflows");
+      x.proof = {b.groups[i].site, x.active, uint64_t(cost), out.rounds.size() + 1, x.size};
+      x.proof.slack = true;
       ++round.added;
     }
     return true;
@@ -488,7 +541,7 @@ struct planner {
     return work.take(0);
   }
 
-  bool run(topology_bound_input input, const buffer<uint64_t>* seed_sites) noexcept {
+  bool run(topology_bound_input input, const buffer<uint64_t>* seed_sites, const plan_prices* prices) noexcept {
     if (!work.take(0) || !prepare(input)) return false;
     if (seed_sites) {
       for (const auto site : *seed_sites) {
@@ -506,6 +559,7 @@ struct planner {
     for (;;) {
       plan_round round{};
       if (!hierarchy(round) || !bound(round) || !omit(round)) return false;
+      if (prices && !reprice(*prices, round)) return false;
       if (!round.added) {
         for (size_t i = 0; i < p.size(); ++i) {
           if (!work.take()) return false;
@@ -521,10 +575,10 @@ struct planner {
 
 bool plan_hierarchy(topology_bound_input input, uint64_t upper, memory_budget& memory,
                     topology_bound_meter& work, hierarchy_plan& out, error& err,
-                    const buffer<uint64_t>* seed_sites) noexcept {
+                    const buffer<uint64_t>* seed_sites, const plan_prices* prices) noexcept {
   hierarchy_plan result{memory};
   planner solve{memory, work, err, result, upper};
-  if (!solve.run(input, seed_sites)) return false;
+  if (!solve.run(input, seed_sites, prices)) return false;
   out = static_cast<hierarchy_plan&&>(result);
   return true;
 }

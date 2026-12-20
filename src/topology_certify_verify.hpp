@@ -3,6 +3,10 @@
 #include <larch3/topology_certify.hpp>
 #include <ogi/string_view.hpp>
 
+#ifdef LARCH3_RESEARCH_CONTROLS
+namespace matsen::family { struct slack_rows; }
+#endif
+
 namespace matsen::larch3 {
 
 enum class topology_receipt_status : uint8_t { invalid, unresolved, verified };
@@ -19,6 +23,11 @@ struct topology_site_prices {
   topology_bound_meter* extraction{};
   uint64_t numerator{};
   bool allow_pairs{};
+#ifdef LARCH3_RESEARCH_CONTROLS
+  // Optional. The same extraction meter pays for selected v5 row copies.
+  // A v2 pair packing publishes its site prices with an empty row list.
+  family::slack_rows* rows{};
+#endif
 };
 
 struct topology_receipt_verification {

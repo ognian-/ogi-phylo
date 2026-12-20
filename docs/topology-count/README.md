@@ -10,6 +10,8 @@
 
 [A2 and B2](../../publication/A2-B2.md) add a portable counting proof, conditional queries, uniform sampling and exact unions of symbolic refinement families.
 
+[A3 and B3](../../publication/A3-B3.md) count all d5 optima by conflict covers and by a multiset chart, and test clade queries inside optimization and certification.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

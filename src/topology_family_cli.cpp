@@ -2,6 +2,8 @@
 #include "topology_family_conditional.hpp"
 #include "topology_family_winners.hpp"
 #include "topology_family_proof.hpp"
+#include "topology_family_plan.hpp"
+#include "topology_family_slack.hpp"
 #include "topology_family_cli.hpp"
 #include "topology_certify_intake.hpp"
 #include "larch3_certificate_cli.hpp"
@@ -18,8 +20,10 @@
 namespace matsen::larch3::family_commands {
 constexpr char usage[] =
     "larch3 optimal-topologies --source INPUT.pb --out NEW_DIR [--conditional | --bounded-chart "
-    "[--certificate DIR]]\n"
-    "larch3 plan-topologies --source TREE.pb --out NEW_DIR [--certificate DIR]\n"
+    "[--certificate DIR [--slack]]]\n"
+    "larch3 optimal-topologies --source TREE.pb --out NEW_DIR --tight-covers [--multiset] [queries]\n"
+    "larch3 plan-topologies --source TREE.pb --out NEW_DIR [--certificate DIR [--slack] [--probes K]]\n"
+    "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --slack --if-better\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 count-topologies --source DAG.pb --out NEW_DIR [--support] [--proof] [identity]\n"
     "larch3 query-topologies --source DAG.pb --out NEW_DIR [queries] [identity]\n"
@@ -27,14 +31,18 @@ constexpr char usage[] =
     "and --result DIR in place of --out NEW_DIR. Repeat the other flags.\n"
     "Queries: [--require HEX]... or --contains FILE (one proper clade mask per line)\n"
     "         [--samples N --seed N]  Exact set membership uses --contains.\n"
-    "Probes: --probes 1..8 compares split policies for a single unfiltered witness.\n"
+    "Probes: --probes 1..8 compares split policies on a witness or a certified plan.\n"
     "Identity: --leaf-identity name|node-id  (node IDs require unnamed tips).\n"
     "Limits: --memory-mib 1024 --work 12000000000 --seconds 120 --max-limbs 65536\n"
-    "Optimal uses 2..63 named tips and a fixed unary reference, up to 16 children per\n"
-    "region. Default and conditional modes replay all remaining refinements.\n"
+    "The joint chart uses 2..63 tips (127 with --slack), up to 16 children per region.\n"
+    "Default and conditional modes replay all remaining refinements.\n"
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
     "certificate must match the named observations of the supplied witness.\n"
+    "Slack uses per-site minima and verified packing rows to prove more necessary clades.\n"
+    "Tight covers count all optima when the conflict cover certifies the score. Fully\n"
+    "resolved symbolic families support queries. Multiset checks their counts by a second DP.\n"
     "Plan reports compulsory clades and the space of remaining refinements.\n"
+    "With --if-better the plan only applies if the witness can be improved.\n"
     "Symbolic counts binary refinements of up to eight contracted witnesses.\n"
     "Count and query preserve displayed arities. Support columns are mask, tree and route numerators.\n";
 
@@ -69,13 +77,29 @@ bool options::parse(int argc, char** argv) noexcept {
       bounded = true;
       continue;
     }
+    if (arg == "--slack" && (plan || optimal) && !slack) {
+      slack = true;
+      continue;
+    }
+    if (arg == "--if-better" && plan && !if_better) {
+      if_better = true;
+      continue;
+    }
+    if (arg == "--tight-covers" && optimal && !tight) {
+      tight = true;
+      continue;
+    }
+    if (arg == "--multiset" && optimal && !multiset) {
+      multiset = true;
+      continue;
+    }
     if (++i == argc || !*argv[i]) return false;
     const string_view value{argv[i]};
     if (arg == "--certificate" && (plan || optimal) && !certificate)
       certificate = argv[i];
-    else if (arg == "--require" && (query || symbolic))
+    else if (arg == "--require" && (query || symbolic || optimal))
       ++filters;
-    else if (arg == "--contains" && (query || symbolic) && !contains)
+    else if (arg == "--contains" && (query || symbolic || optimal) && !contains)
       contains = argv[i];
     else if (arg == "--union" && symbolic && unions < 7)
       others[unions++] = argv[i];
@@ -101,11 +125,11 @@ bool options::parse(int argc, char** argv) noexcept {
         if (!numeric(4, seconds)) return false;
       } else if (arg == "--max-limbs") {
         if (!numeric(8, max_limbs)) return false;
-      } else if (arg == "--probes" && symbolic) {
+      } else if (arg == "--probes" && (symbolic || plan)) {
         if (!numeric(64, probes) || probes > 8) return false;
-      } else if (arg == "--samples" && (query || symbolic)) {
+      } else if (arg == "--samples" && (query || symbolic || optimal)) {
         if (!numeric(16, samples)) return false;
-      } else if (arg == "--seed" && (query || symbolic)) {
+      } else if (arg == "--seed" && (query || symbolic || optimal)) {
         if (!numeric(32, seed)) return false;
       } else
         return false;
@@ -113,6 +137,10 @@ bool options::parse(int argc, char** argv) noexcept {
   }
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
          (!certificate || plan || bounded) && !(bounded && conditional) &&
+         (!slack || certificate) && (!plan || !probes || certificate) &&
+         (!if_better || (slack && !probes)) &&
+         !(tight && (bounded || conditional)) && (!multiset || tight) &&
+         !(optimal && !tight && (filters || contains || samples)) &&
          !(probes && (contains || filters || unions)) && !(contains && filters) && (!(seen & 32) || samples);
 }
 void format_hash(ogi::sha256_digest hash, hash_text& text) noexcept {
@@ -133,7 +161,7 @@ run::~run() {
   if (published || temp.descriptor() < 0) return;
   const char* names[]{"dag.json",        "topologies.pb",  "support.tsv", "RESULT.json",
                       "transitions.bin", "samples.tsv",    "sample.pb",   "scores.tsv",
-                      "hierarchy.tsv",   "conditions.tsv", "probes.tsv"};
+                      "hierarchy.tsv",   "conditions.tsv", "probes.tsv",  "branches.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 
@@ -345,8 +373,9 @@ bool run::optimal() noexcept {
   topology_bound_report basis{};
   uint64_t witness_upper{};
   if (!topology_intake::collect_leaves(source, opts.certificate != nullptr, tips, work, err)) return false;
-  if (tips.size() < 2 || tips.size() > 63)
-    return fail(err, errc::unsupported, tips.size(), "optimal-topologies needs 2 to 63 named tips");
+  if (tips.size() < 2 || tips.size() > (opts.slack ? 127u : 63u))
+    return fail(err, errc::unsupported, tips.size(), opts.slack ? "slack chart needs 2 to 127 named tips"
+                                                                : "optimal-topologies needs 2 to 63 named tips");
   if (!topology_intake::check_routes(source, memory, work, opts.certificate ? &witness_upper : nullptr,
                                      nullptr, err) ||
       !topology_intake::census(source, tips, columns, deviations, memory, work, basis, err) ||
@@ -359,7 +388,28 @@ bool run::optimal() noexcept {
   conditional_report bounds{memory};
   dual_report evidence{memory};
   buffer<uint64_t> prices{memory, true};
-  if (opts.certificate) {
+  if (opts.slack) {
+    upper = witness_upper;
+    slack_rows rows{memory, 1ULL << 20};
+    hierarchy_plan plan{memory};
+    const plan_prices price{evidence, rows, prices};
+    if (!reprice(input, upper, basis, evidence, prices, &rows) ||
+        !plan_hierarchy(input, upper, memory, work, plan, err, &evidence.sites, &price))
+      return false;
+    for (size_t i = 0; i + 1 < plan.regions.size(); ++i) {
+      const auto& region = plan.regions[i];
+      uint64_t omission = region.omission;
+      if (!region.round) {
+        for (auto v : evidence.clades) {
+          if (!work.take()) return false;
+          if (v.site == region.site) omission = v.omission;
+        }
+      }
+      const auto* mask = plan.masks.data() + i * plan.words;
+      if (!work.take() || !required.push({mask[0], region.site, region.weight, omission, region.round,
+                                          plan.words == 2 ? mask[1] : 0}, err)) return false;
+    }
+  } else if (opts.certificate) {
     upper = witness_upper;
     if (!reprice(input, upper, basis, evidence, prices)) return false;
     for (size_t i = 0; i < evidence.clades.size(); ++i) {
@@ -382,7 +432,8 @@ bool run::optimal() noexcept {
   if (opts.bounded) {
     // The exact chart establishes coverage. A second scoring pass checks
     // every represented topology and the absence of duplicate derivations.
-    if (!chart(input, upper, required, memory, work, dag, err) ||
+    if (!(opts.slack ? wide_chart(input, upper, required, memory, work, dag, err)
+                     : chart(input, upper, required, memory, work, dag, err)) ||
         !replay_winners(input, required, dag, memory, work, examined, err))
       return false;
     winners = examined;
@@ -464,7 +515,7 @@ bool run::optimal() noexcept {
 
   return artifact("/RESULT.json", [&](byte_sink sink) noexcept {
     json_writer j{sink};
-    j.object().field("schema", "larch3.optimal-topologies.v1");
+    j.object().field("schema", opts.slack ? "larch3.optimal-topologies.v2" : "larch3.optimal-topologies.v1");
     common(j);
     j.field("leaves", tips.size())
         .field("sites", columns.size())
@@ -481,13 +532,14 @@ bool run::optimal() noexcept {
         .array();
     for (size_t i = 0; i < initial; ++i) {
       const auto r = required[i];
-      j.object()
-          .field("mask", r.mask)
-          .field("site", r.site)
+      j.object().field("mask", r.mask);
+      if (opts.slack) j.field("mask_high", r.high);
+      j.field("site", r.site)
           .field("weight", r.weight)
-          .field("round", r.round)
-          .field("omission_floor", r.omission)
-          .end();
+          .field("round", r.round);
+      if (!r.omission && opts.slack) j.field("exchange", true);
+      else j.field("omission_floor", r.omission);
+      j.end();
     }
     j.end();
     if (opts.bounded) j.field("coverage", "upper_bounded_joint_chart").field("pruned", dag.pruned);
@@ -515,6 +567,7 @@ bool run::optimal() noexcept {
   });
 }
 bool run::dispatch() noexcept {
+  if (opts.tight) return tight_covers();
   if (opts.optimal) return optimal();
   if (opts.plan) return hierarchy();
   if (opts.symbolic) return refinements();

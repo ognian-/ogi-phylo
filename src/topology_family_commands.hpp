@@ -1,6 +1,7 @@
 #pragma once
 #include "topology_family.hpp"
 #include "topology_family_dual.hpp"
+#include "topology_family_slack.hpp"
 #include "topology_certify_verify_internal.hpp"
 #include <ogi/io/file_path.hpp>
 #include <ogi/io/json_writer.hpp>
@@ -26,7 +27,7 @@ struct options {
   int nargs{};
   char** args{};
   bool optimal{}, plan{}, symbolic{}, query{}, verify{}, node_ids{}, support{}, proof{}, conditional{},
-      bounded{};
+      bounded{}, slack{}, tight{}, multiset{}, if_better{};
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;
 };
@@ -66,9 +67,10 @@ struct run {
   bool counts() noexcept;
   bool verify_totals(const family_circuit&, size_t clades, family_totals&) noexcept;
   bool optimal() noexcept;
+  bool tight_covers() noexcept;
   bool projection(byte_sink, const family_dag&, const buffer<uint64_t>&) noexcept;
   bool reprice(topology_bound_input, uint64_t, const topology_bound_report&, dual_report&,
-               buffer<uint64_t>&) noexcept;
+               buffer<uint64_t>&, slack_rows* = nullptr) noexcept;
   void write_dual(json_writer&, const dual_report&) noexcept;
   bool hierarchy() noexcept;
   bool filters(size_t, buffer<uint64_t>&) noexcept;

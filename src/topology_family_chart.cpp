@@ -5,17 +5,12 @@
 namespace matsen::family {
 namespace {
 
-constexpr size_t max_tips = 63, max_units = 16;
+constexpr size_t max_units = 16;
 
 // Each bit is one original character. Relabel its reference as state 0.
 // Padding bits also carry state 0 on every tip, so they cost nothing.
 struct lane {
   uint64_t bits[4]{};
-};
-struct profile {
-  uint64_t mask{}, score{}, hash{};
-  size_t ties{}, node{};
-  bool live{};
 };
 struct cell {
   size_t begin{}, count{};
@@ -29,7 +24,17 @@ struct region {
 // order writes exact-size arrays without retaining any discarded families.
 enum class pass { score, mark, emit, outside };
 
+// Only the named tip masks widen. The region subset index, state lanes,
+// score arithmetic and equality test are shared by both chart widths.
+template <class Mask>
 struct engine {
+  static constexpr size_t max_tips = sizeof(Mask) * 8 - 1;
+  struct profile {
+    Mask mask{};
+    uint64_t score{}, hash{};
+    size_t ties{}, node{};
+    bool live{};
+  };
   topology_bound_input input;
   memory_budget& memory;
   topology_bound_meter& work;
@@ -44,7 +49,8 @@ struct engine {
   uint64_t outside_joins{};
   region regions[max_tips]{};
   size_t levels{}, width{};
-  uint64_t full{}, constant{};
+  Mask full{};
+  uint64_t constant{};
   uint64_t upper{UINT64_MAX}, floor{};
   buffer<lane> palette{memory, true}, fixed{memory, true};
   uint64_t cheapest[max_units]{};
@@ -100,7 +106,7 @@ struct engine {
         !entries.resize(input.leaves, err))
       return false;
     for (size_t i = 0; i < input.leaves; ++i) {
-      entries[i].mask = uint64_t{1} << i;
+      entries[i].mask = Mask{1} << i;
       if (!work.take(width)) return false;
       for (size_t w = 0; w < width; ++w) sets[i * width + w].bits[0] = UINT64_MAX;
     }
@@ -122,12 +128,12 @@ struct engine {
   // Once all exterior observations of a character match the UA, we
   // may settle its entire remaining cost on this one attachment. Replace
   // its response by the reference singleton for every later join.
-  bool exterior(uint64_t mask) noexcept {
+  bool exterior(Mask mask) noexcept {
     if (!work.take(width)) return false;
     for (auto& bits : retire) bits = UINT64_MAX;
     for (auto outside = full ^ mask; outside && width; outside &= outside - 1) {
       if (!work.take(width)) return false;
-      const auto base = size_t(__builtin_ctzll(outside)) * width;
+      const auto base = size_t(__builtin_ctzg(outside)) * width;
       for (size_t w = 0; w < width; ++w) retire[w] &= sets[base + w].bits[0];
     }
     return true;
@@ -140,7 +146,7 @@ struct engine {
   // of no higher cost in each child, so discarded profiles are immaterial.
   // A retired site has already paid the attachment and reports state 0,
   // which is already present at the UA.
-  bool summarize(const cell* table, size_t units, uint64_t& outer) noexcept {
+  bool summarize(const cell* table, size_t units, Mask& outer) noexcept {
     const auto n = size_t(__builtin_popcountll(units)) * width;  // At most leaves * width.
     if (!work.take(n) || !fixed.resize(n, err) || !work.take(width) || !palette.resize(width, err))
       return false;
@@ -176,13 +182,13 @@ struct engine {
   // observations outside this region, and the remaining attachments.
   // After paying their inside scores, each distinct non-reference state
   // in the resulting palette needs at least one transition.
-  bool lower(size_t remaining, uint64_t outer) noexcept {
+  bool lower(size_t remaining, Mask outer) noexcept {
     floor = constant;
     if (!work.take(width)) return false;
     for (auto& row : palette) row = {{UINT64_MAX, 0, 0, 0}};
     for (; outer && width; outer &= outer - 1) {
       if (!work.take(width)) return false;
-      const auto base = size_t(__builtin_ctzll(outer)) * width;
+      const auto base = size_t(__builtin_ctzg(outer)) * width;
       for (size_t w = 0; w < width; ++w)
         for (size_t s = 1; s < 4; ++s) palette[w].bits[s] |= sets[base + w].bits[s];
     }
@@ -339,7 +345,7 @@ struct engine {
 
   bool visit(region r, pass mode) noexcept {
     auto* table = cells.data() + r.begin;
-    uint64_t outer{};
+    Mask outer{};
     if (upper != UINT64_MAX && !summarize(table, r.full, outer)) return false;
     for (size_t i = 1; i <= r.full; ++i) {
       if (!work.take()) return false;
@@ -355,7 +361,7 @@ struct engine {
         for (size_t k = out.begin; k < out.begin + out.count; ++k) live |= entries[k].live;
         if (!live) continue;
       }
-      uint64_t mask{};
+      Mask mask{};
       if (upper != UINT64_MAX) {
         // An intermediate subset may have lost every profile. Its mask
         // still exists as the union of the original units.
@@ -384,13 +390,14 @@ struct engine {
 
   bool hierarchy(const buffer<forced_clade>& required) noexcept {
     // A strict subset has a smaller integer mask than its parent.
-    uint64_t order[max_tips]{};
+    Mask order[max_tips]{};
     size_t n{};
     for (const auto& item : required) {
-      const auto m = item.mask;
+      const auto key = (__uint128_t(item.high) << 64) | item.mask;
       if (!work.take(n + 1)) return false;
-      if (!(m & (m - 1)) || m >= full)
-        return fail(err, errc::invalid_graph, m, "invalid required topology family clade");
+      if (!(key & (key - 1)) || key >= full)
+        return fail(err, errc::invalid_graph, item.mask, "invalid required topology family clade");
+      const auto m = Mask(key);
       size_t j = n++;
       while (j && order[j - 1] > m) {
         order[j] = order[j - 1];
@@ -442,10 +449,12 @@ struct engine {
     if (!input.leaves || (input.sites && !input.columns))
       return fail(err, errc::invalid_graph, input.leaves, "invalid topology family basis");
     if (input.leaves > max_tips)
-      return fail(err, errc::unsupported, input.leaves, "topology family masks support at most 63 leaves");
+      return fail(err, errc::unsupported, input.leaves, max_tips == 63
+          ? "topology family masks support at most 63 leaves"
+          : "wide topology family masks support at most 127 leaves");
     if (required.size() > (input.leaves > 1 ? input.leaves - 2 : 0))
       return fail(err, errc::invalid_graph, required.size(), "too many required topology family clades");
-    full = (uint64_t{1} << input.leaves) - 1;
+    full = (Mask{1} << input.leaves) - 1;
     if (!leaves()) return false;
     if (input.leaves == 1)
       dag.max_arity = 1;
@@ -472,7 +481,8 @@ struct engine {
       if (!p.live) continue;
       if (p.ties > SIZE_MAX - pairs) return overflow(pairs);
       p.node = dag.nodes.size();
-      if (!append(dag.nodes, {p.mask, pairs, 0})) return false;
+      const auto high = uint64_t(__uint128_t(p.mask) >> 64);
+      if (!append(dag.nodes, {uint64_t(p.mask), pairs, 0, high})) return false;
       pairs += p.ties;
     }
     if (!work.take(pairs) || !dag.choices.resize(pairs, err)) return false;
@@ -588,7 +598,16 @@ bool chart(topology_bound_input input, const buffer<forced_clade>& required, mem
 
 bool chart(topology_bound_input input, uint64_t upper, const buffer<forced_clade>& required,
            memory_budget& memory, topology_bound_meter& work, family_dag& out, error& err) noexcept {
-  engine run{input, memory, work, err};
+  engine<uint64_t> run{input, memory, work, err};
+  run.upper = upper;
+  if (!run.solve(required)) return false;
+  out = static_cast<family_dag&&>(run.dag);
+  return true;
+}
+
+bool wide_chart(topology_bound_input input, uint64_t upper, const buffer<forced_clade>& required,
+                memory_budget& memory, topology_bound_meter& work, family_dag& out, error& err) noexcept {
+  engine<__uint128_t> run{input, memory, work, err};
   run.upper = upper;
   if (!run.solve(required)) return false;
   out = static_cast<family_dag&&>(run.dag);
@@ -598,7 +617,7 @@ bool chart(topology_bound_input input, uint64_t upper, const buffer<forced_clade
 bool conditional(topology_bound_input input, uint64_t upper, const buffer<forced_clade>& initial,
                  memory_budget& memory, topology_bound_meter& work, conditional_report& out,
                  error& err) noexcept {
-  engine run{input, memory, work, err};
+  engine<uint64_t> run{input, memory, work, err};
   conditional_report report{memory};
   if (!run.price(upper, initial, report)) return false;
   out = static_cast<conditional_report&&>(report);

@@ -24,4 +24,10 @@ struct priority_result {
 bool prioritize(const symbolic_result&, size_t requested, family_math&, memory_budget&, topology_bound_meter&,
                 priority_result&, error&) noexcept;
 
+// Same policies on an externally screened shortlist. One flag per pair
+// in region order (arity > 2), then increasing local child indices i < j.
+bool prioritize_screened(const symbolic_result&, size_t requested, const buffer<uint8_t>& admitted,
+                         family_math&, memory_budget&, topology_bound_meter&, priority_result&,
+                         error&) noexcept;
+
 }  // namespace matsen::family

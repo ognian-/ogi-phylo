@@ -1,6 +1,9 @@
 #include "topology_certify_hybrid_dp.hpp"
 #include "topology_certify_wide_recipe.hpp"
 #include "topology_certify_verify_internal.hpp"
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "topology_family_slack.hpp"
+#endif
 
 namespace matsen::larch3::topology_receipt_detail {
 
@@ -242,6 +245,10 @@ bool check_hybrid(const frame& proof, topology_bound_input input, const structur
     for (size_t i = 0; i < bank.sites; ++i) prices->values[i] = packing.prices[i];
     prices->numerator = packing.numerator;
     prices->denominator = packing.denominator;
+#ifdef LARCH3_RESEARCH_CONTROLS
+    if (prices->rows && !family::copy_slack(bank, slate, packing, *prices->extraction, *prices->rows))
+      prices->numerator = prices->denominator = 0;
+#endif
   }
   lower = floor;
   complete = true;

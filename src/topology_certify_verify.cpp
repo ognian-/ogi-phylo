@@ -7,6 +7,9 @@
 #include "topology_certify_connector.hpp"
 #include "topology_certify_intake.hpp"
 #include "topology_certify_shells.hpp"
+#ifdef LARCH3_RESEARCH_CONTROLS
+#include "topology_family_slack.hpp"
+#endif
 
 #include <ogi/io/owned_readonly_file.hpp>
 #include <ogi/io/read_fd.hpp>
@@ -194,6 +197,9 @@ bool check_pairs(const frame& proof, topology_bound_input input, memory_budget& 
     for (size_t i = 0; i < input.sites; ++i) prices->values[i] = !used[i];
     prices->numerator = lower;
     prices->denominator = 1;
+#ifdef LARCH3_RESEARCH_CONTROLS
+    if (prices->rows) prices->rows->sites = input.sites;
+#endif
   }
   return true;
 }
@@ -813,6 +819,9 @@ bool verify_topology_receipt(const graph& source, const graph* witness, byte_vie
   topology_site_prices pending{};
   if (prices) {
     prices->numerator = prices->denominator = 0;
+#ifdef LARCH3_RESEARCH_CONTROLS
+    if (prices->rows) prices->rows->reset();
+#endif
     pending = *prices;
   }
   verification_run run{source,witness,plan_path,memory,work,result,err,prices ? &pending : nullptr};
@@ -820,6 +829,9 @@ bool verify_topology_receipt(const graph& source, const graph* witness, byte_vie
   if (okay && prices && result.status == topology_receipt_status::verified) {
     prices->numerator = pending.numerator;
     prices->denominator = pending.denominator;
+#ifdef LARCH3_RESEARCH_CONTROLS
+    if (prices->rows) prices->rows->ready = pending.denominator != 0;
+#endif
   }
   return okay;
 }
@@ -833,6 +845,9 @@ bool verify_topology_receipt_file(const graph& source, const graph* witness, con
   topology_site_prices pending{};
   if (prices) {
     prices->numerator = prices->denominator = 0;
+#ifdef LARCH3_RESEARCH_CONTROLS
+    if (prices->rows) prices->rows->reset();
+#endif
     pending = *prices;
   }
   verification_run run{source,witness,plan_path,memory,work,result,err,prices ? &pending : nullptr};
@@ -842,6 +857,9 @@ bool verify_topology_receipt_file(const graph& source, const graph* witness, con
   if (okay && prices && result.status == topology_receipt_status::verified) {
     prices->numerator = pending.numerator;
     prices->denominator = pending.denominator;
+#ifdef LARCH3_RESEARCH_CONTROLS
+    if (prices->rows) prices->rows->ready = pending.denominator != 0;
+#endif
   }
   return okay;
 }
