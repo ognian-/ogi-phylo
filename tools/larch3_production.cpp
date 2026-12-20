@@ -2,6 +2,7 @@
 #include "../src/larch3_production_optimize.hpp"
 #include "../src/larch3_certificate_cli.hpp"
 #ifdef LARCH3_RESEARCH_CONTROLS
+#include "../src/topology_family_cli.hpp"
 #include "../src/larch3_certificate_join.hpp"
 #include "../src/larch3_certificate_refit.hpp"
 #endif

@@ -1,0 +1,144 @@
+{
+  "full": {
+    "file": "testcase/full_dag.pb.gz",
+    "sha256": "19b429c8156e06fd3959650cd86398c0d6f499cbcf259f008a76159bfc12c9df",
+    "tips_by": "names",
+    "edges": 2308,
+    "parent_omitted": 0,
+    "child_omitted": 1,
+    "nodes": 228,
+    "tips": 43,
+    "distinct_topologies": 318,
+    "proper_clades": 44,
+    "raw": {
+      "routes": 818,
+      "route_digits": 3,
+      "support_different": 37,
+      "support_topology_higher": 21,
+      "support_topology_lower": 16,
+      "max_abs_difference": "5104/65031",
+      "partial_pairs": 0,
+      "partial_coslot_pairs": 0,
+      "max_partition_nodes": 2,
+      "states": 219,
+      "products": 2137,
+      "max_prefix": 1,
+      "gates": 2091
+    },
+    "signature_fold": {
+      "nodes_excluding_ua": 219,
+      "routes": 318,
+      "route_digits": 3,
+      "support_different": 0,
+      "support_topology_higher": 0,
+      "support_topology_lower": 0,
+      "max_abs_difference": "0",
+      "partial_pairs": 0,
+      "partial_coslot_pairs": 0
+    },
+    "support_rows_sha256": "b61e1975af995d123d2a1aad4bed74dc6bf0e5fa4972becf0efba2177f782e9b",
+    "explicit_displays": 818
+  },
+  "merged": {
+    "file": "larch_merged_dag.pb",
+    "sha256": "d297c0baa65b96be674f2332cb09d6ababf857e4fce54db427aacfd27b3aa80e",
+    "tips_by": "names",
+    "edges": 9915,
+    "parent_omitted": 2,
+    "child_omitted": 0,
+    "nodes": 6008,
+    "tips": 3253,
+    "distinct_topologies": 387343053996067735217672027812257972879360000000,
+    "proper_clades": 2235,
+    "raw": {
+      "routes": 442677775995505983105910888928294826147840000000,
+      "route_digits": 48,
+      "support_different": 6,
+      "support_topology_higher": 4,
+      "support_topology_lower": 2,
+      "max_abs_difference": "5/56",
+      "partial_pairs": 3,
+      "partial_coslot_pairs": 1,
+      "max_partition_nodes": 5,
+      "states": 5852,
+      "products": 9231,
+      "max_prefix": 3,
+      "gates": 6950
+    },
+    "signature_fold": {
+      "nodes_excluding_ua": 5849,
+      "routes": 442677775995505983105910888928294826147840000000,
+      "route_digits": 48,
+      "support_different": 6,
+      "support_topology_higher": 4,
+      "support_topology_lower": 2,
+      "max_abs_difference": "5/56",
+      "partial_pairs": 3,
+      "partial_coslot_pairs": 1
+    },
+    "support_rows_sha256": "a6ec0e0fc12aeb20b1250d06597355eb1b18fd530dd218b13999c8b10569fa11",
+    "witness": {
+      "parent": 2794,
+      "targets": [
+        2795,
+        2847
+      ],
+      "leaves": 26,
+      "left": 4,
+      "right": 6,
+      "intersection": 2,
+      "union": 8
+    }
+  },
+  "optimized": {
+    "file": "seedtree/seedtree_optimized_MADAG.pb",
+    "sha256": "aa7ae3b8890c9ed1ab337273bad76bd69ff460f4e813bedf977b9fa6d902cf08",
+    "tips_by": "node_id",
+    "edges": 135971,
+    "parent_omitted": 0,
+    "child_omitted": 19,
+    "nodes": 34039,
+    "tips": 597,
+    "distinct_topologies": 508937211501079631097499751525819620683486501095223632389492859755940145367981198194787193067984257533066903898002591421627202873991502291377530271124090528611949513604300275712,
+    "proper_clades": 8545,
+    "raw": {
+      "routes": 12459726749861189645997853678577960086883396280699848083635210559848978073122306673234067029748060987736554668929887953598330287378999055223969761841180344525431174589695381937864835043657116114345646296952995840,
+      "route_digits": 212,
+      "support_different": 8545,
+      "support_topology_higher": 5987,
+      "support_topology_lower": 2558,
+      "max_abs_difference": "54882701588152628664740118540871053469895273871872585659453989666787573089309507767929509023907692250400543661791726671650360884470418426792466126364428660252609241334638744360821032937767876211930378428039260224836189572974253008616222124846109880216965801855852304804476366341882164244687895002526406559957882384354301159302551544445203555890980157625935169687247021329667/162745811885633115031591370455979434389947370927513959124337140032825243744815868699338412588349840988177105012429135262295891704218116170827163357864138910949384065717893625378780548177359095888168012541626216789061076659684738967872249819904198895978061601948864296280868458146584721698577802091986001528851993208733940017800134799237797553832501882210464494253871848850090",
+      "partial_pairs": 404,
+      "partial_coslot_pairs": 217,
+      "max_partition_nodes": 12,
+      "states": 28421,
+      "products": 86563,
+      "max_prefix": 14,
+      "gates": 116385
+    },
+    "signature_fold": {
+      "nodes_excluding_ua": 28366,
+      "routes": 1112256406404837454580042050472051661441901339180704516431818593514640817565032851902803439736718460885273432649757121742485832912824482420471003336193182815959516853588178295576908979200,
+      "route_digits": 187,
+      "support_different": 8545,
+      "support_topology_higher": 6509,
+      "support_topology_lower": 2036,
+      "max_abs_difference": "135872294365041902141931771249625491494924918531723625188610877915883476213465680557155863776027675564911542349242596950076532626224175219416238446907591018984459476668989873049689925123080819922229876096253974358753056916004744590842345658831656231201447567742995643701841698764130533648137694476353498861363786328313540519463440112413361690323434045809/749784938427990729079607445721343670120204652656484324490964907604651291827853498012516384606983844479558892010185973626936424754186960051516959501356857729676886114273139758478195864550445805823146813634304250814429438984014781600022427041776639764802518947691357825603593952918883572438868727617080868550129911100338306908769954609838329404867299174320",
+      "partial_pairs": 314,
+      "partial_coslot_pairs": 201
+    },
+    "support_rows_sha256": "f6fabdac36d581839b86900d8b13c76564e8d8dd839e0c42fc4bd7fe6a7ee428",
+    "witness": {
+      "parent": 9520,
+      "targets": [
+        6531,
+        9521
+      ],
+      "leaves": 4,
+      "left": 2,
+      "right": 2,
+      "intersection": 1,
+      "union": 3
+    }
+  }
+}

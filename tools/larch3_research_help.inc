@@ -1,1 +1,5 @@
+  "  optimal-topologies  construct all globally optimal named binary trees\n"
+  "  verify-topologies   replay and check a saved optimal family\n"
+  "  count-topologies    count distinct trees and raw routes in a supplied DAG\n"
+  "  verify-count        replay a saved count and optional support table\n"
   "  refit      reprice a checkpoint or combine two partitions\n"

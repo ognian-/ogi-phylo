@@ -1,0 +1,270 @@
+{
+  "case": "d9",
+  "observations_sha256": "ad3587dc20eada69617932353633a8d230d37de479c4ff3e73d64790d32ca5cd",
+  "reference_sha256": "0bbd23d7d539226bdc086f9a4c82f71aa8f83d11b06a678cb619f094c9d67253",
+  "scope": "named_rooted_binary",
+  "scoring": "unit_free_internal_fixed_reference_ua",
+  "minimum_changes": 1770,
+  "represented_trees": 3,
+  "mask_order": [
+    "KM190939",
+    "KY986645",
+    "KY986646",
+    "LC720864",
+    "LC720865",
+    "LC720866",
+    "LC720868",
+    "LC720869",
+    "LC720870",
+    "MH828710",
+    "MH828711",
+    "MH828712",
+    "MT118669",
+    "MT118675",
+    "MT118716",
+    "OL519582",
+    "OM451136",
+    "OM451137",
+    "reference_sequence",
+    "unambiguous_root_seq"
+  ],
+  "root": 40,
+  "nodes": [
+    {
+      "taxon": "KM190939"
+    },
+    {
+      "taxon": "KY986645"
+    },
+    {
+      "taxon": "KY986646"
+    },
+    {
+      "taxon": "LC720864"
+    },
+    {
+      "taxon": "LC720865"
+    },
+    {
+      "taxon": "LC720866"
+    },
+    {
+      "taxon": "LC720868"
+    },
+    {
+      "taxon": "LC720869"
+    },
+    {
+      "taxon": "LC720870"
+    },
+    {
+      "taxon": "MH828710"
+    },
+    {
+      "taxon": "MH828711"
+    },
+    {
+      "taxon": "MH828712"
+    },
+    {
+      "taxon": "MT118669"
+    },
+    {
+      "taxon": "MT118675"
+    },
+    {
+      "taxon": "MT118716"
+    },
+    {
+      "taxon": "OL519582"
+    },
+    {
+      "taxon": "OM451136"
+    },
+    {
+      "taxon": "OM451137"
+    },
+    {
+      "taxon": "reference_sequence"
+    },
+    {
+      "taxon": "unambiguous_root_seq"
+    },
+    {
+      "choices": [
+        [
+          0,
+          13
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          16,
+          17
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          6,
+          8
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          5,
+          22
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          20,
+          10
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          12,
+          21
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          24,
+          11
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          26,
+          4
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          3,
+          7
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          28,
+          15
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          29,
+          23
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          1,
+          2
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          31,
+          14
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          32,
+          30
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          27,
+          25
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          34,
+          9
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          35,
+          33
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          18,
+          19
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          36,
+          18
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          36,
+          19
+        ]
+      ]
+    },
+    {
+      "choices": [
+        [
+          36,
+          37
+        ],
+        [
+          38,
+          19
+        ],
+        [
+          39,
+          18
+        ]
+      ]
+    }
+  ]
+}

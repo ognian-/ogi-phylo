@@ -1,6 +1,26 @@
 # Additional private controls for the in-tree research build.
+if(NOT TARGET larch3_runtime)
+  # With ExternalProject the inner build owns the runtime and tests.
+  return()
+endif()
 target_compile_definitions(larch3_runtime PUBLIC LARCH3_RESEARCH_CONTROLS=1)
+if(NOT TARGET ogi::natural)
+  message(FATAL_ERROR "The topology research commands require libogi with OGI_BUILD_NATURAL=ON")
+endif()
+get_target_property(natural_profile ogi::natural OGI_NATURAL_SANITIZER_EFFECTIVE)
+if(NOT natural_profile STREQUAL LARCH3_SANITIZER)
+  message(FATAL_ERROR "libogi natural sanitizer profile must match LARCH3_SANITIZER")
+endif()
+target_link_libraries(larch3_runtime PRIVATE ogi::natural)
 target_sources(larch3_runtime PRIVATE
+  src/topology_family_cli.cpp
+  src/topology_family_upper.cpp
+  src/topology_family_force.cpp
+  src/topology_family_chart.cpp
+  src/topology_family_replay.cpp
+  src/topology_family_input.cpp
+  src/topology_family_count.cpp
+  src/topology_family_numbers.cpp
   src/larch3_certificate_portfolio.cpp
   src/larch3_certificate_join.cpp
   src/topology_certify_projections.cpp
@@ -13,6 +33,11 @@ target_sources(larch3_runtime PRIVATE
   src/topology_certify_rotate.cpp
 )
 if(BUILD_TESTING)
+  add_test(NAME TopologyFamily_roundtrip COMMAND "${CMAKE_COMMAND}"
+    "-DLARCH3=$<TARGET_FILE:larch3>"
+    "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/topology-family"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_family/native.cmake")
+  set_tests_properties(TopologyFamily_roundtrip PROPERTIES TIMEOUT 60)
   add_executable(test_production_attribution tests/topology_certify/production_attribution.cpp)
   target_link_libraries(test_production_attribution PRIVATE larch3_runtime)
   add_test(NAME Production_kernel_attribution COMMAND test_production_attribution)
