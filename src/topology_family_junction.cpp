@@ -402,16 +402,59 @@ struct junction_chart {
                            key.size() * sizeof(uint64_t))) continue;
       if (!work.take(entry.count)) return false;
       root.total = item.contexts;
+      cache.context_id = size_t(&item - cache.junction_memo.data());
       for (size_t i = 0; i < entry.count; ++i) results[i] = cache.junction_results[item.result + i];
       return true;
     }
     if (!evaluate()) return false;
+    cache.context_id = cache.junction_memo.size();
+    const auto first = cache.alternatives.size();
+    if (job.opts.regions && !capture()) return false;
     if (!push(cache.junction_memo, conditional_cache::context{
-            cache.junction_keys.size(), key.size(), cache.junction_results.size(), root.total})) return false;
+            cache.junction_keys.size(), key.size(), cache.junction_results.size(), root.total,
+            first, cache.alternatives.size() - first})) return false;
     for (auto v : key)
       if (!push(cache.junction_keys, v)) return false;
     for (auto r : results)
       if (!push(cache.junction_results, r)) return false;
+    return true;
+  }
+
+  bool capture() noexcept {
+    // The local profile multiplicity and the surrounding resolutions
+    // refer to disjoint named choices. Keep a tie only once per split.
+    buffer<uint64_t> weights{memory, true};
+    if (!work.take(classes.size()) || !weights.resize(classes.size(), err)) return false;
+    for (const auto& p : pairs) {
+      if (!work.take()) return false;
+      const auto& c = classes[p.key];
+      const auto& local = cache.rows[entry.begin + p.profile];
+      if (c.excluded || p.score != c.best || local.dominated) continue;
+      buffer<char> digits{memory, true};
+      uint64_t ways{}, product{};
+      if (!cache.math.decimal(local.ways, digits) ||
+          !ogi::parse_decimal_u64({digits.data(), digits.size()}, ways) ||
+          !checked_mul(ways, p.ways, product) ||
+          !checked_add(weights[p.key], product, weights[p.key]))
+        return invalid("cross-box multiplicity overflow");
+    }
+    for (size_t i = 0; i < classes.size(); ++i) {
+      if (!weights[i]) continue;
+      // Omitted columns are identical for every exterior of this cut.
+      // 'fixed' is a bound using THIS BOX's relaxed inner hierarchy.
+      // It cancels within that box and must never enter a pooled price.
+      if (!push(cache.alternatives, conditional_cache::response{classes[i].best, weights[i]}))
+        return false;
+      size_t k{};
+      for (size_t s = 0; s < input.sites; ++s) {
+        uint8_t v{};
+        if (k < sites.size() && sites[k] == s) {
+          v = (masks[i * words + k / 16] >> (4 * (k % 16))) & 15;
+          ++k;
+        }
+        if (!push(cache.preferences, v)) return false;
+      }
+    }
     return true;
   }
 

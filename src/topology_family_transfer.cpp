@@ -1,0 +1,690 @@
+#include "topology_family_transfer.hpp"
+
+#include "topology_certify_conflict.hpp"
+#include "topology_family_premise.hpp"
+#include "topology_family_priced.hpp"
+
+namespace matsen::family {
+namespace {
+
+using ogi::string_view;
+using larch3::family_commands::premise::number;
+constexpr uint64_t receipt_scale = 100'000'000;
+
+bool less(price_origin x, price_origin y) noexcept {
+  if (x.first != y.first) return x.first < y.first;
+  if (x.second != y.second) return x.second < y.second;
+  return x.third < y.third;
+}
+
+size_t locate(const buffer<price_origin>& keys, price_origin x) noexcept {
+  size_t lo{}, hi = keys.size();
+  while (lo < hi) {
+    auto mid = lo + (hi - lo) / 2;
+    if (less(keys[mid], x)) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+bool parse_key(string_view text, price_origin& key) noexcept {
+  uint64_t a{}, b{}, c{};
+  const bool triangle = text.starts_with("g");
+  if (triangle) text = text.substr(1);
+  const auto sep = text.find('+');
+  if (!number(text.substr(0, sep), a)) return false;
+  if (sep != string_view::npos) {
+    text = text.substr(sep + 1);
+    const auto end = text.find('+');
+    if (!a || !number(text.substr(0, end), b) || !b || triangle != (end != string_view::npos) ||
+        (triangle && (!number(text.substr(end + 1), c) || !c))) return false;
+  } else if (triangle) return false;
+  if (a > SIZE_MAX || b > SIZE_MAX || c > SIZE_MAX) return false;
+  key = {size_t(a), size_t(b), 0, size_t(c)};
+  return true;
+}
+
+template<class Visit>
+bool terms(string_view text, Visit visit) noexcept {
+  while (true) {
+    const auto comma = text.find(',');
+    const auto item = text.substr(0, comma);
+    const auto eq = item.find('=');
+    uint64_t v{};
+    if (!eq || eq == string_view::npos || !number(item.substr(eq + 1), v) || !v ||
+        !visit(item.substr(0, eq), v)) return false;
+    if (comma == string_view::npos) return true;
+    text = text.substr(comma + 1);
+  }
+}
+
+struct active_row {
+  size_t index{};
+  uint64_t gap{}, value{};
+};
+
+struct coordinate {
+  uint64_t copies{}, value{}, charge{};
+};
+
+bool add_product(uint64_t& sum, uint64_t x, uint64_t y) noexcept {
+  uint64_t product{};
+  return checked_mul(x, y, product) && checked_add(sum, product, sum);
+}
+
+}  // namespace
+
+size_t transfer_index(const buffer<price_origin>& bank, price_origin key) noexcept {
+  if (key.bound) return SIZE_MAX;
+  const auto i = locate(bank, key);
+  return i == bank.size() || less(key, bank[i]) ? SIZE_MAX : i;
+}
+
+// Both kinds of witness use the same reduced rows. Every variable is
+// indexed by the first original site of an equal partition, including
+// the reference. One unit of excess therefore costs its multiplicity.
+bool check_transfer(transfer_receipt& claim, const slack_rows& rows,
+                    const buffer<price_origin>& keys, const buffer<uint64_t>& floors,
+                    const topology_certify_detail::conflict_basis& groups, uint64_t ceiling,
+                    memory_budget& memory, topology_bound_meter& work, error& err) noexcept {
+  buffer<active_row> active{memory, true};
+  buffer<coordinate> site{memory, true};
+  const auto& bank = claim.bank;
+  if (!work.take(bank.size()) || !work.take(floors.size()) || !active.resize(bank.size(), err) ||
+      !site.resize(floors.size(), err)) return false;
+  const auto invalid = [&](size_t i, const char* text) noexcept {
+    return fail(err, errc::invalid_graph, i, text);
+  };
+  const auto slot = [&](size_t i) noexcept {
+    const auto g = groups.site_group[i];
+    return g < groups.groups.size() ? size_t(groups.groups[g].site - 1) : i;
+  };
+  const auto lookup_cost = 1u + 64u - unsigned(__builtin_clzll(bank.size() | 1));
+  size_t used{};
+  for (size_t j = 0; j < keys.size(); ++j) {
+    if (!work.take(lookup_cost)) return false;
+    // Local two-character hierarchy rows have a different provenance.
+    const auto i = transfer_index(bank, keys[j]);
+    if (i == SIZE_MAX) continue;
+    const auto& row = rows.rows[j];
+    if (!work.take(row.count)) return false;
+    uint64_t paid{};
+    for (size_t k = 0; k < row.count; ++k) {
+      const auto t = rows.terms[row.first + k];
+      if (!add_product(paid, t.coefficient, floors[t.site]))
+        return invalid(i, "transfer floor overflow");
+    }
+    if (paid >= row.rhs) continue;
+    if (active[i].gap) return invalid(i, "duplicate transfer constraint");
+    active[i] = {j, row.rhs - paid};
+    ++used;
+    if (!work.take(row.count)) return false;
+    for (size_t k = 0; k < row.count; ++k) {
+      const auto t = rows.terms[row.first + k].site;
+      const auto g = groups.site_group[t];
+      site[slot(t)].copies = g < groups.groups.size() ? groups.capacities[g] : 1;
+    }
+  }
+  if (claim.proposal) claim.active = used;
+  if (used != claim.active) return invalid(used, "wrong active transfer row count");
+  using wide = __uint128_t;
+  const bool strict = claim.direct > wide(ceiling) * claim.direct_den;
+  if (claim.kind == "direct")
+    return (strict && claim.numerator == claim.direct && claim.denominator == claim.direct_den &&
+            claim.certificate == "-") || invalid(used, "invalid direct transfer price");
+  const bool dual = claim.kind != "primal";
+  const auto scale = claim.denominator;
+  if (claim.proposal) {
+    if (!scale || strict || (claim.kind != "dual" && claim.kind != "open") ||
+        !work.take(claim.proposal->size())) return invalid(used, "invalid transfer proposal");
+    for (auto item : *claim.proposal) {
+      if (item.row >= active.size() || !item.mass || !active[item.row].gap || active[item.row].value)
+        return invalid(item.row, "foreign or duplicated proposed row");
+      active[item.row].value = item.mass;
+    }
+  } else {
+    if ((dual ? claim.kind != "dual" : strict) || scale != receipt_scale)
+      return invalid(used, "invalid transfer witness kind or scale");
+    if (!work.take(claim.certificate.size())) return false;
+    if (claim.certificate != "-" && !terms(claim.certificate, [&](string_view key, uint64_t v) noexcept {
+          if (dual) {
+            price_origin id{};
+            if (!parse_key(key, id) || !work.take(lookup_cost)) return false;
+            const auto i = locate(bank, id);
+            if (i == bank.size() || less(id, bank[i]) || !active[i].gap || active[i].value) return false;
+            active[i].value = v;
+          } else {
+            uint64_t s{};
+            if (!number(key, s) || !s || s > site.size() || !site[s - 1].copies || site[s - 1].value)
+              return false;
+            site[s - 1].value = v;
+          }
+          return true;
+        })) return invalid(used, "invalid or duplicated transfer weight");
+  }
+  uint64_t objective{};
+  if (!checked_mul(claim.base, scale, objective))
+    return invalid(used, "transfer base overflow");
+  if (!work.take(active.size())) return false;
+  for (const auto& a : active) {
+    if (!a.gap) continue;
+    const auto& row = rows.rows[a.index];
+    if (!work.take(row.count)) return false;
+    uint64_t credit{};
+    for (size_t k = 0; k < row.count; ++k) {
+      const auto& t = rows.terms[row.first + k];
+      auto& x = site[slot(t.site)];
+      if (!add_product(dual ? x.charge : credit, t.coefficient, dual ? a.value : x.value))
+        return invalid(a.index, "transfer arithmetic overflow");
+    }
+    if (dual ? !add_product(objective, a.gap, a.value) : credit < wide(a.gap) * scale)
+      return invalid(a.index, "transfer objective overflow or infeasible primal");
+  }
+  if (!work.take(site.size())) return false;
+  for (const auto& x : site) {
+    if (dual ? x.charge > wide(scale) * x.copies : !add_product(objective, x.copies, x.value))
+      return invalid(used, "transfer capacity exceeded or primal overflow");
+  }
+  return (objective == claim.numerator && (objective > wide(ceiling) * scale) == (claim.kind == "dual")) ||
+         invalid(used, "wrong transfer objective or direction");
+}
+
+}  // namespace matsen::family
+
+namespace matsen::larch3::family_commands {
+namespace {
+
+constexpr string_view receipt_header =
+    "box\tabsent\tactive_rows\tkind\tnumerator\tdenominator\tcertificate\n";
+constexpr string_view donor_header =
+    "record\ttarget\tperfect\tpositive\tbase\tdirect_n\tdirect_d\tpacked_n\tpacked_d\trejected\twork\tpacking\n";
+constexpr unsigned capacity = 32;
+constexpr const char* labels[] = {"input", "prefix", "singles", "pairs", "triples"};
+
+struct stage {
+  natural mass{}, cells{};
+  size_t pieces{}, probes{};
+  uint64_t pricing{}, counting{};
+};
+
+struct question {
+  string_view name;
+  const uint64_t* mask;
+};
+
+struct study {
+  priced_extension& s;
+  run& job{s.job};
+  topology_bound_meter& work{job.work};
+  error& err{job.err};
+  family_math& math{s.totals};
+  memory_budget& memory{job.memory};
+  premise::tables reader{job, s.input.leaves, s.width, {}, {}, {}, {}, true};
+  buffer<price_origin> bank{memory, true};
+  buffer<uint64_t> masks{memory, true};
+  question priority[capacity]{};
+  unsigned n{};
+  byte_sink prices{}, clauses{}, counts{}, pieces{};
+  size_t tested{}, strict{}, selected{}, custom{}, hits[4]{};
+  stage all[5]{};
+  uint64_t menu_work{}, bank_work{}, transfer_work{};
+  hash_text best_pin{}, absent_pin{}, receipt_pin{};
+  bool automatic{};
+
+  bool invalid(size_t id, const char* message) noexcept {
+    return err.code != errc::none ? false : s.invalid(id, message);
+  }
+
+  bool digest(string_view text, hash_text& pin) noexcept {
+    ogi::sha256_digest hash{};
+    if (text.size() > UINT64_MAX / 8 || !work.take(text.size()) ||
+        !ogi::sha256({reinterpret_cast<const uint8_t*>(text.data()), text.size()}, hash))
+      return false;
+    format_hash(hash, pin);
+    return true;
+  }
+
+  // Read only row names. A foreign donor weight, bound or rejection
+  // has no authority in any of the receiving propositions.
+  bool donors(const char* name, hash_text& pin) noexcept {
+    buffer<uint8_t> bytes{memory, true};
+    string_view table;
+    if (!job.premise(name, bytes, table) || !digest(table, pin) ||
+        !reader.header(table, donor_header)) return false;
+    while (!table.empty()) {
+      string_view f[12];
+      if (!reader.row(table, f)) return false;
+      if (f[11].empty() || f[11] == "-" || f[11].starts_with("!")) continue;
+      if (!terms(f[11], [&](string_view key, uint64_t) noexcept {
+            if (key.starts_with("h")) return true;
+            price_origin id{};
+            if (!parse_key(key, id) || !work.take(65)) return false;
+            const auto i = locate(bank, id);
+            if (i < bank.size() && !less(id, bank[i])) return true;
+            if (!work.take(bank.size() - i) || !reader.push(bank, id)) return false;
+            for (size_t j = bank.size() - 1; j > i; --j) bank[j] = bank[j - 1];
+            bank[i] = id;
+            return true;
+          })) return invalid(bank.size(), "invalid transfer row name");
+    }
+    return true;
+  }
+
+  bool preferences(string_view list) noexcept {
+    const auto start = work.used;
+    n = 0;
+    masks.clear();
+    if (!work.take(list.size()) || s.width > SIZE_MAX / capacity ||
+        !work.take(capacity * s.width) || !masks.resize(capacity * s.width, err)) return false;
+    while (true) {
+      auto comma = list.find(',');
+      auto item = list.substr(0, comma);
+      auto slash = item.find('/');
+      uint64_t site{}, states{};
+      if (n == capacity || slash == string_view::npos ||
+          !premise::number(item.substr(0, slash), site) || !site || site > s.input.sites ||
+          !premise::number(item.substr(slash + 1), states) || !states || states > 14)
+        return invalid(n, "expected up to 32 transfer priorities site/states");
+      const auto& col = s.input.columns[site - 1];
+      if (!work.take(col.size)) return false;
+      auto* key = masks.data() + n * s.width;
+      unsigned found{};
+      size_t size{};
+      for (size_t j = 0; j < col.size; ++j) {
+        const auto [tip, bits] = col.deviations[j];
+        if (bits & states) {
+          key[tip / 64] |= uint64_t{1} << (tip % 64);
+          ++size;
+          found |= bits;
+        }
+      }
+      if (states != found || size < 2 || size >= s.input.leaves)
+        return invalid(n, "expected a proper observed transfer clade");
+      for (unsigned j = 0; j < n; ++j) {
+        if (!work.take(s.width)) return false;
+        if (!__builtin_memcmp(key, priority[j].mask, s.width * sizeof(uint64_t)))
+          return invalid(n, "duplicate transfer clade");
+      }
+      priority[n++] = {item, key};
+      if (comma == string_view::npos) break;
+      list = list.substr(comma + 1);
+    }
+    menu_work += work.used - start;
+    return true;
+  }
+
+  bool max(natural value, natural& top) noexcept {
+    int order{};
+    if (!math.compare(value, top, order)) return false;
+    if (order > 0) top = value;
+    return true;
+  }
+
+  bool count(unsigned mode, stage& result, size_t box) noexcept {
+    family_math local{memory, work, job.opts.max_limbs, 0, err};
+    symbolic_result tree{memory};
+    profile_report p{memory};
+    const auto need = s.need();
+    if (!symbolic(s.input.leaves, &need, 1, {}, local, memory, work, tree, err)) return false;
+    if (!tree.total.count) return true;
+    if (!profile_hierarchy(s.input, tree, s.avoid(), local, memory, work, p, err)) return false;
+    if (!p.residual.count) return true;
+    natural mass{}, cells{};
+    if (!math.import_count(local, p.residual, mass) ||
+        !math.import_count(local, p.max_cells, cells) || !math.add(result.mass, mass, result.mass) ||
+        !max(cells, result.cells)) return false;
+    ++result.pieces;
+    return mode != 4 || (write_uint(pieces, box) && s.number(pieces, result.pieces) &&
+                         s.list(need) && s.list(s.avoid()) && s.digits(pieces, mass) &&
+                         s.digits(pieces, cells) && pieces.write("\n"));
+  }
+
+  struct branch {
+    study& panel;
+    size_t box;
+    priced_extension& s{panel.s};
+    question available[capacity]{};
+    unsigned length{}, crosses[capacity]{};
+    buffer<unsigned> cuts{panel.memory, true};
+    unsigned prefix{};
+    stage results[5]{};
+
+    bool prepare() noexcept {
+      const auto start = s.work.used;
+      for (unsigned j = 0; j < panel.n; ++j) {
+        const auto& q = panel.priority[j];
+        const auto original = s.required.size();
+        natural yes{};
+        int order{};
+        if (!s.child(q.mask, true, [&]() noexcept { return s.intersect(original, yes); }) ||
+            !s.totals.compare(yes, results[0].mass, order)) return false;
+        if (order > 0) return panel.invalid(box, "transfer question exceeds input count");
+        if (!yes.count || !order) continue;
+        for (unsigned k = 0; k < length; ++k) {
+          uint64_t hit{}, a{}, b{};
+          if (!s.work.take(s.width)) return false;
+          for (size_t w = 0; w < s.width; ++w) {
+            const auto x = available[k].mask[w], y = q.mask[w];
+            hit |= x & y;
+            a |= x & ~y;
+            b |= y & ~x;
+          }
+          if (hit && a && b) {
+            crosses[k] |= 1u << length;
+            crosses[length] |= 1u << k;
+          }
+        }
+        available[length++] = q;
+      }
+      panel.menu_work += s.work.used - start;
+      return true;
+    }
+
+    bool names(byte_sink sink, unsigned group) noexcept {
+      if (!group) return sink.write("-");
+      for (unsigned bits = group; bits; bits &= bits - 1) {
+        const auto text = available[__builtin_ctz(bits)].name;
+        if (!s.work.take(text.size()) || (bits != group && !sink.write(",")) || !sink.write(text))
+          return false;
+      }
+      return true;
+    }
+
+    bool certificate(const transfer_receipt& claim) noexcept {
+      auto out = panel.prices;
+      if (!claim.proposal) return s.work.take(claim.certificate.size()) && out.write(claim.certificate);
+      if (claim.proposal->empty()) return out.write("-");
+      bool first = true;
+      for (const auto& t : *claim.proposal) {
+        const auto key = claim.bank[t.row];
+        if (!s.work.take() || (!first && !out.write(",")) || (key.third && !out.write("g")) ||
+            !write_uint(out, key.first) ||
+            (key.second && (!out.write("+") || !write_uint(out, key.second))) ||
+            (key.third && (!out.write("+") || !write_uint(out, key.third))) ||
+            !out.write("=") || !write_uint(out, t.mass)) return false;
+        first = false;
+      }
+      return true;
+    }
+
+    bool test(unsigned group, unsigned width, string_view& text) noexcept {
+      if (!s.work.take(cuts.size())) return false;
+      bool redundant{};
+      for (auto clause : cuts) redundant |= (clause & group) == clause;
+      if (redundant && !(width == 2 && group == 3)) return true;
+      const auto start = s.work.used;
+      const auto original = s.forbidden.size();
+      string_view f[7];
+      if (!panel.automatic && !panel.reader.row(text, f)) return false;
+      auto list = f[1];
+      for (unsigned bits = group; bits; bits &= bits - 1) {
+        const auto& q = available[__builtin_ctz(bits)];
+        if (!panel.automatic) {
+          const auto comma = list.find(',');
+          if (list.substr(0, comma) != q.name ||
+              ((comma == string_view::npos) != !(bits & (bits - 1))))
+            return panel.invalid(box, "wrong transfer question order");
+          if (comma != string_view::npos) list = list.substr(comma + 1);
+        }
+        if (!s.append(s.forbidden, q.mask)) return false;
+      }
+      transfer_receipt claim{panel.bank};
+      buffer<repack_term> proposal{s.memory, true};
+      if (panel.automatic) claim.proposal = &proposal;
+      claim.kind = f[3];
+      claim.certificate = f[6];
+      if (!panel.automatic && (!premise::equals(f[0], box) || (!width && list != "-") ||
+          !premise::number(f[2], claim.active) || !premise::number(f[4], claim.numerator) ||
+          !premise::number(f[5], claim.denominator)))
+        return panel.invalid(box, "invalid transfer row");
+      if (!price_transfer(s.input, s.ceiling, s.plan, s.price, s.state, s.need(), s.avoid(),
+                          s.memory, s.work, claim, s.err) || !s.forbidden.resize(original, s.err))
+        return false;
+      const auto spent = s.work.used - start;
+      const bool strict = claim.kind == "dual" || claim.kind == "direct";
+      const auto id = ++panel.tested;
+      const bool is_prefix = !prefix && width <= 2 && group == (1u << width) - 1;
+      if (strict && !width) return panel.invalid(box, "expected a live transfer premise");
+      if (strict && is_prefix) prefix = group;
+      panel.strict += strict;
+      for (unsigned mode = 1; mode <= 4; ++mode) {
+        if (mode == 1 ? !is_prefix : width >= mode) continue;
+        ++results[mode].probes;
+        results[mode].pricing += spent;
+      }
+      auto prices = panel.prices;
+      if (!write_uint(prices, id) || !s.number(prices, box) || !prices.write("\t") ||
+          !names(prices, group) || !s.number(prices, claim.active) || !prices.write("\t") ||
+          !prices.write(claim.kind) || !s.number(prices, claim.numerator) ||
+          !s.number(prices, claim.denominator) || !s.number(prices, claim.base) ||
+          !s.number(prices, claim.direct) || !s.number(prices, claim.direct_den) ||
+          !s.number(prices, spent) || !s.number(prices, strict) || !s.number(prices, redundant) ||
+          !prices.write("\t") || !certificate(claim) || !prices.write("\n")) return false;
+      if (!strict || redundant) return true;
+      ++panel.hits[width];
+      auto clauses = panel.clauses;
+      if (!panel.reader.push(cuts, group) || !write_uint(clauses, box) ||
+          !s.number(clauses, id) || !s.number(clauses, width) || !clauses.write("\t") ||
+          !names(clauses, group)) return false;
+      for (unsigned bits = group; bits; bits &= bits - 1) {
+        if (!s.work.take(s.width) || !clauses.write(bits == group ? "\t" : ",") ||
+            !write_mask(clauses, available[__builtin_ctz(bits)].mask, s.width)) return false;
+      }
+      return clauses.write("\n");
+    }
+
+    bool combinations(unsigned width, unsigned start, unsigned remaining, unsigned mask,
+                      string_view& text) noexcept {
+      if (!remaining) return test(mask, width, text);
+      if (!s.work.take(length)) return false;
+      for (unsigned j = start; j + remaining <= length; ++j)
+        if (!combinations(width, j + 1, remaining - 1, mask | (1u << j), text)) return false;
+      return true;
+    }
+
+    bool smaller(unsigned a, unsigned b) noexcept {
+      for (size_t w = s.width; w--;) {
+        const auto x = available[a].mask[w], y = available[b].mask[w];
+        if (x != y) return x < y;
+      }
+      return false;
+    }
+
+    // Simplify, apply unit clauses, then split on the most frequent
+    // remaining literal. The two children are disjoint. A clade crossing
+    // a chosen literal is implicitly absent, without an extra ban.
+    bool visit(unsigned mode, unsigned yes, unsigned no) noexcept {
+      if (yes & no) return true;
+      unsigned degree[capacity]{}, forced{};
+      buffer<unsigned> reduced{panel.memory, true};
+      const auto n = mode == 1 ? size_t(bool(prefix)) : cuts.size();
+      for (size_t i = 0; i < n; ++i) {
+        if (!s.work.take()) return false;
+        const auto raw = mode == 1 ? prefix : cuts[i];
+        if ((raw & yes) || (mode != 1 && unsigned(__builtin_popcount(raw)) >= mode)) continue;
+        const auto left = raw & ~no;
+        if (!left) return true;
+        if (!(left & (left - 1))) {
+          forced |= left;
+          continue;
+        }
+        bool known{};
+        if (!s.work.take(reduced.size())) return false;
+        for (auto mask : reduced) known |= mask == left;
+        if (known) continue;
+        if (!panel.reader.push(reduced, left)) return false;
+        for (auto bits = left; bits; bits &= bits - 1) ++degree[__builtin_ctz(bits)];
+      }
+      if (!forced && reduced.empty()) return panel.count(mode, results[mode], box);
+      if (!s.work.take(length * s.width)) return false;
+      unsigned pivot{};
+      if (forced) pivot = unsigned(__builtin_ctz(forced));
+      else {
+        for (unsigned j = 1; j < length; ++j)
+          if (degree[j] > degree[pivot] ||
+              (degree[j] == degree[pivot] && smaller(j, pivot))) pivot = j;
+      }
+      const auto bit = 1u << pivot;
+      const auto* key = available[pivot].mask;
+      return s.child(key, true, [&]() noexcept { return visit(mode, yes | bit, no | crosses[pivot]); }) &&
+             (forced || s.child(key, false, [&]() noexcept { return visit(mode, yes, no | bit); }));
+    }
+
+    bool solve(string_view* text) noexcept {
+      const auto start = s.work.used;
+      if (!panel.count(0, results[0], box)) return false;
+      results[0].counting = s.work.used - start;
+      if (!results[0].mass.count) return panel.invalid(box, "empty transfer input");
+      if (text) {
+        if (!prepare()) return false;
+        for (unsigned width = 0; width <= 3; ++width)
+          if (!combinations(width, 0, width, 0, *text)) return false;
+      }
+      for (unsigned i = 1; i <= 4; ++i) {
+        const auto before = s.work.used;
+        if (!text) {
+          if (i == 4 && (!write_uint(panel.pieces, box) || !s.number(panel.pieces, 1) ||
+                         !s.list(s.need()) || !s.list(s.avoid()) ||
+                         !s.digits(panel.pieces, results[0].mass) ||
+                         !s.digits(panel.pieces, results[0].cells) || !panel.pieces.write("\n"))) return false;
+          results[i] = results[0];
+        } else if (!visit(i, 0, 0)) return false;
+        results[i].counting = s.work.used - before;
+        int order{};
+        if (!s.totals.compare(results[i].mass, results[i < 3 ? 0 : i - 1].mass, order))
+          return false;
+        if (order > 0) return panel.invalid(box, "transfer count increased");
+      }
+      int order{};
+      if (!s.totals.compare(results[3].mass, results[1].mass, order)) return false;
+      if (order > 0) return panel.invalid(box, "transfer pair closure exceeds prefix count");
+      for (unsigned i = 0; i < 5; ++i) {
+        auto& dst = panel.all[i];
+        const auto& src = results[i];
+        if (!s.totals.add(dst.mass, src.mass, dst.mass) || !panel.max(src.cells, dst.cells) ||
+            !panel.emit(box, i, src)) return false;
+        dst.pieces += src.pieces;
+        dst.probes += src.probes;
+        dst.pricing += src.pricing;
+        dst.counting += src.counting;
+      }
+      return true;
+    }
+  };
+
+  bool emit(size_t box, unsigned i, const stage& x) noexcept {
+    return (box ? write_uint(counts, box) : counts.write("panel")) &&
+           counts.write("\t") && counts.write(labels[i]) && s.number(counts, x.pieces) &&
+           s.digits(counts, x.mass) && s.digits(counts, x.cells) &&
+           s.number(counts, x.probes) && s.number(counts, x.pricing) && s.number(counts, x.counting) &&
+           counts.write("\n");
+  }
+
+  bool solve() noexcept {
+    if (!job.opts.if_better || !job.opts.transfer || !job.opts.priority || !job.opts.continue_boxes)
+      return invalid(0, "missing transfer continuation");
+    if (!prices.write("proof\tbox\tabsent\tactive_rows\tkind\tnumerator\tdenominator\tbase"
+                      "\tdirect_n\tdirect_d\twork\tstrict\tredundant\tcertificate\n") ||
+        !clauses.write("box\tproof\twidth\tquestions\tmasks\n") ||
+        !pieces.write("box\tpiece\trequired\tforbidden\tmass\tmax_cells\n") ||
+        !counts.write("box\tpolicy\tpieces\tmass\tmax_cells\tprobes\tpricing_work\tcount_work\n"))
+      return false;
+    const auto start = work.used;
+    if (!donors("/best.tsv", best_pin) || !donors("/absence-best.tsv", absent_pin)) return false;
+    if (bank.empty()) return invalid(0, "empty transfer row bank");
+    bank_work = work.used - start;
+    if (!preferences(job.opts.priority)) return false;
+    buffer<uint8_t> data{memory, true}, seen{memory, true};
+    if (!topology_receipt_detail::load_bytes(job.opts.transfer, data, work, err) ||
+        !work.take(s.seeds.roots.size()) || !seen.resize(s.seeds.roots.size(), err)) return false;
+    string_view text{reinterpret_cast<const char*>(data.data()), data.size()};
+    const bool local = text.starts_with("box\tpriority\n");
+    automatic = local || text.starts_with("box\n");
+    const auto header = local ? string_view{"box\tpriority\n"} : automatic ? string_view{"box\n"} : receipt_header;
+    if (!digest(text, receipt_pin) || !reader.header(text, header)) return false;
+    bool reset{};
+    s.families = pieces;
+    while (!text.empty()) {
+      uint64_t box{};
+      const auto tab = text.find(automatic && !local ? '\n' : '\t');
+      if (tab == string_view::npos || !premise::number(text.substr(0, tab), box) || !box ||
+          !work.take(seen.size())) return invalid(selected, "invalid transfer box");
+      size_t i{};
+      while (i < seen.size() && s.seeds.roots[i].leaf != box) ++i;
+      if (i == seen.size() || seen[i]) return invalid(box, "unknown or repeated transfer box");
+      seen[i] = 1;
+      if (local) {
+        // A per-box override changes only the questions. This box still
+        // starts from the original authenticated continuation, so prior
+        // exclusions must be proved again if their effect is desired.
+        string_view fields[2];
+        if (!reader.row(text, fields)) return false;
+        if (fields[1] != "-") {
+          if (!preferences(fields[1])) return false;
+          ++custom;
+          reset = true;
+        } else if (reset) {
+          if (!preferences(job.opts.priority)) return false;
+          reset = false;
+        }
+      } else if (automatic) text = text.substr(tab + 1);
+      ++selected;
+      branch b{*this, box};
+      if (!s.load(s.seeds.roots[i]) || !b.solve(&text)) return false;
+    }
+    if (!selected) return invalid(0, "empty transfer receipt set");
+    for (size_t i = 0; i < seen.size(); ++i) {
+      if (seen[i]) continue;
+      branch b{*this, s.seeds.roots[i].leaf};
+      if (!s.load(s.seeds.roots[i]) || !b.solve(nullptr)) return false;
+    }
+    for (unsigned i = 0; i < 5; ++i)
+      if (!emit(0, i, all[i])) return false;
+    int order{};
+    if (!math.compare(all[0].mass, s.base, order)) return false;
+    if (order > 0) return invalid(0, "transfer input exceeds the original family");
+    transfer_work = work.used - start;
+    return prices.flush() && clauses.flush() && counts.flush() && pieces.flush();
+  }
+
+  bool report(byte_sink sink) noexcept {
+    buffer<char> mass{memory, true}, cells{memory, true};
+    if (!math.decimal(all[4].mass, mass) || !math.decimal(all[4].cells, cells)) return false;
+    json_writer j{sink};
+    j.object().field("schema", "larch3.transfer.v1")
+        .field("source_sha256", job.pin).field("ceiling", s.ceiling).field("conditional", true)
+        .field("premise_sha256", job.opts.extend).field("priority", job.opts.priority)
+        .field("best_sha256", best_pin).field("absence_best_sha256", absent_pin)
+        .field("request_sha256", receipt_pin).field("automatic", automatic).field("bank", bank.size())
+        .field("boxes", s.seeds.roots.size()).field("selected", selected)
+        .field("tests", tested).field("strict", strict)
+        .field("singles", hits[1]).field("pairs", hits[2]).field("triples", hits[3])
+        .field("pieces", all[4].pieces).field("residual", string_view{mass.data(), mass.size()})
+        .field("max_cells", string_view{cells.data(), cells.size()})
+        .field("bank_work", bank_work).field("menu_work", menu_work)
+        .field("pricing_work", all[4].pricing).field("transfer_work", transfer_work);
+    if (custom) j.field("overrides", custom);
+    return j.end().finish_line();
+  }
+};
+
+}  // namespace
+
+bool transfer(priced_extension& search) noexcept {
+  study p{search};
+  return search.job.artifact("/transfer-prices.tsv", [&](byte_sink a) noexcept {
+    p.prices = a;
+    return search.job.artifact("/transfer-clauses.tsv", [&](byte_sink b) noexcept {
+      p.clauses = b;
+      return search.job.artifact("/transfer-counts.tsv", [&](byte_sink c) noexcept {
+        p.counts = c;
+        return search.job.artifact("/transfer-pieces.tsv", [&](byte_sink d) noexcept {
+          p.pieces = d;
+          return p.solve();
+        });
+      });
+    });
+  }) && search.job.artifact("/transfer.json", [&](byte_sink sink) noexcept { return p.report(sink); });
+}
+
+}  // namespace matsen::larch3::family_commands

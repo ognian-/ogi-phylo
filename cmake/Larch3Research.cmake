@@ -40,6 +40,15 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_incoming.cpp
   src/topology_family_response.cpp
   src/topology_family_junction.cpp
+  src/topology_family_regions.cpp
+  src/topology_family_events.cpp
+  src/topology_family_cross.cpp
+  src/topology_family_nested.cpp
+  src/topology_family_blocks.cpp
+  src/topology_family_sweep.cpp
+  src/topology_family_exchange.cpp
+  src/topology_family_transfer.cpp
+  src/topology_family_moments.cpp
   src/topology_family_stars.cpp
   src/topology_family_grammar_query.cpp
   src/topology_family_project.cpp
@@ -90,6 +99,11 @@ if(BUILD_TESTING)
   add_executable(test_topology_family_responses tests/topology_family/responses.cpp)
   target_link_libraries(test_topology_family_responses PRIVATE larch3_runtime)
   add_test(NAME TopologyFamily_responses COMMAND test_topology_family_responses)
+  foreach(arm IN ITEMS events regions)
+    add_executable(test_topology_family_${arm} tests/topology_family/a14_${arm}.cpp)
+    target_link_libraries(test_topology_family_${arm} PRIVATE larch3_runtime)
+    add_test(NAME TopologyFamily_${arm} COMMAND test_topology_family_${arm})
+  endforeach()
   add_executable(test_production_attribution tests/topology_certify/production_attribution.cpp)
   target_link_libraries(test_production_attribution PRIVATE larch3_runtime)
   add_test(NAME Production_kernel_attribution COMMAND test_production_attribution)

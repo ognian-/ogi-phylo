@@ -6,6 +6,8 @@
 #include "topology_family_plan.hpp"
 #include "topology_family_slack.hpp"
 #include "topology_family_target.hpp"
+#include "topology_family_suffix.hpp"
+#include "topology_family_moments.hpp"
 #include "topology_family_cli.hpp"
 #include "topology_certify_intake.hpp"
 #include "larch3_certificate_cli.hpp"
@@ -46,7 +48,9 @@ constexpr char usage[] =
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
     "[--protect HEX]... --samples N [--seed N]\n"
-    "larch3 count-topologies --source DAG.pb --out NEW_DIR [--support] [--proof] [identity]\n"
+    "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --exchange [--union TREE.pb]... [--locality]\n"
+    "larch3 count-topologies --source DAG.pb --out NEW_DIR [--support] "
+    "[--proof | --suffix | --moments [--tuple-limit N]] [identity]\n"
     "larch3 query-topologies --source DAG.pb --out NEW_DIR [queries] [identity]\n"
     "larch3 query-grammar --source INPUT.pb --grammar FILE --out NEW_DIR [queries]\n"
     "Replay with verify-topologies, verify-plan, verify-symbolic, verify-count, verify-factor, verify-grammar or verify-query\n"
@@ -74,6 +78,13 @@ constexpr char usage[] =
     "Probe-work stops pairs and limited questions between trials per seed.\n"
     "Continue-boxes accepts pinned continuation v1 and v2 plans. With a proved minimum,\n"
     "--responses saves tied local grammars and bounds the optimum count on --local-focus boxes.\n"
+    "Separate continuation analyses (one per run):\n"
+    "  --blocks [--local-focus ID] [--priority SITE/BITS,...] checks common subtree replacements.\n"
+    "  --regions [--reroot] checks nested responses and the d6 event panel.\n"
+    "  --transfer RECEIPTS --priority SITE/BITS,... --if-better verifies joint absence prices.\n"
+    "  --sweep balanced|mass|history|largest|signed|amended|complete --pair-focus IDS [--probe-work N].\n"
+    "Exchange builds the minimum-score family within the pooled splits of the input trees.\n"
+    "Suffix compresses equivalent continuations. Moments tries low route multiplicity first.\n"
     "With --focus or --limited-focus, --absence-prefix K prices all-absent prefixes separately.\n"
     "With only --split-focus, it partitions at the first strict rejection (K <= 32).\n"
     "Direct frontier construction excludes forbidden clades from the chart.\n"
@@ -109,6 +120,13 @@ bool options::parse(int argc, char** argv) noexcept {
   unsigned seen{};
   for (int i = 2; i < argc; ++i) {
     string_view arg{argv[i]};
+    if (arg == "--blocks" && plan && !blocks) { blocks = true; continue; }
+    if (arg == "--regions" && plan && !regions) { regions = true; continue; }
+    if (arg == "--reroot" && plan && !reroot) { reroot = true; continue; }
+    if (arg == "--exchange" && symbolic && !exchange) { exchange = true; continue; }
+    if (arg == "--locality" && symbolic && !locality) { locality = true; continue; }
+    if (arg == "--suffix" && count && !suffix) { suffix = true; continue; }
+    if (arg == "--moments" && count && !moments) { moments = true; continue; }
     if (arg == "--support" && count && !support) {
       support = true;
       continue;
@@ -237,6 +255,10 @@ bool options::parse(int argc, char** argv) noexcept {
       priority = argv[i];
     else if (arg == "--local-focus" && plan && !local_focus)
       local_focus = argv[i];
+    else if (arg == "--transfer" && plan && !transfer)
+      transfer = argv[i];
+    else if (arg == "--sweep" && plan && !sweep)
+      sweep = argv[i];
     else if (arg == "--grammar" && read_grammar && !program)
       program = argv[i];
     else if (arg == "--protect" && symbolic)
@@ -279,6 +301,8 @@ bool options::parse(int argc, char** argv) noexcept {
         if (!numeric(2048, reserve_tests)) return false;
       } else if (arg == "--absence-prefix" && plan) {
         if (!numeric(4096, absence_prefix) || absence_prefix > SIZE_MAX) return false;
+      } else if (arg == "--tuple-limit" && count) {
+        if (!numeric(8192, tuple_limit)) return false;
       } else if (arg == "--adaptive" && plan) {
         if (!numeric(512, adaptive)) return false;
       } else if (arg == "--release" && symbolic) {
@@ -297,6 +321,15 @@ bool options::parse(int argc, char** argv) noexcept {
     slack = repack = target = joint = residual = true;
   }
   const bool boxes = disjoint || continuation();
+  if ((reroot && !regions) || (locality && !exchange) || (proof + suffix + moments > 1) ||
+      ((seen & 8192) && !moments) ||
+      (exchange && (probes || release || samples || filters || contains))) return false;
+  const int analysis = blocks + regions + bool(transfer) + bool(sweep);
+  if (analysis && (analysis > 1 || !continue_boxes || focus || limited_focus || split_focus ||
+                   responses || absence_prefix || early_stop || partitioned || multiset ||
+                   bool(pair_focus) != bool(sweep) || (local_focus && !blocks) ||
+                   (priority && !(blocks || transfer)) || (transfer && !priority) ||
+                   if_better != bool(transfer))) return false;
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
          (!(reuse || pairs) || frontier) && (!partitioned || pairs || extend) && (!adaptive || pairs) &&
          (!extend || (reuse && !pairs)) && (!focus || extend) &&
@@ -357,7 +390,15 @@ run::~run() {
                       "propagation.json", "visits.tsv", "boxes.tsv", "trials.tsv", "disjoint.json",
                       "schedule.tsv", "local.tsv", "passes.tsv", "conditional.tsv", "inside.tsv",
                       "response.tsv", "parents.tsv", "junction.tsv", "optimal.tsv",
-                      "absence.tsv", "absence-best.tsv"};
+                      "absence.tsv", "absence-best.tsv", "moments.tsv", "exchange.tsv", "interfaces.tsv",
+                      "states.tsv", "rules.tsv", "locality.tsv", "sweep.tsv", "sweep-menu.tsv",
+                      "sweep-cells.tsv", "sweep-boxes.tsv", "sweep-best.tsv", "sweep-variants.tsv",
+                      "transfer.json", "transfer-clauses.tsv", "transfer-prices.tsv", "transfer-pieces.tsv",
+                      "transfer-counts.tsv", "blocks.json", "blocks.tsv", "block-boxes.tsv",
+                      "block-required.tsv", "block-responses.tsv", "block-counterexamples.tsv",
+                      "block-placements.tsv", "block-prices.tsv", "block-repriced.tsv",
+                      "regional.tsv", "regional-rules.tsv",
+                      "block-closure.tsv", "regional-inputs.tsv", "pool.tsv", "regions.json", "regions.tsv", "events.tsv", "replacements.tsv", "uppers.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 
@@ -445,6 +486,10 @@ bool run::counts() noexcept {
   const auto clades = opts.support ? graph.clades : 0;
   family_totals routes{memory}, shapes{memory};
   family_circuit c{memory};
+  family_totals moment_count{memory};
+  suffix_stats stats{};
+  if (opts.moments && !route_moments(*this, graph, moment_count)) return false;
+  const bool shortcut = moment_count.root.count && !opts.support;
   if (opts.proof && opts.verify) {
     family_circuit raw{memory};
     if (!artifact("/transitions.bin",
@@ -460,14 +505,21 @@ bool run::counts() noexcept {
           !evaluate(raw, clades, opts.max_limbs, memory, work, routes, err))
         return false;
     }
-    if (opts.proof) {
+    if (shortcut) {
+      shapes = static_cast<family_totals&&>(moment_count);
+    } else if (opts.suffix) {
+      if (!compile_suffix_counts(graph, opts.support, memory, work, c, stats, err)) return false;
+    } else if (opts.proof) {
       if (!artifact("/transitions.bin", [&](byte_sink sink) noexcept {
             return prove_counts(graph, opts.support, memory, work, sink, c, err) && sink.flush();
           }))
         return false;
     } else if (!compile_counts(graph, true, opts.support, memory, work, c, err))
       return false;
-    if (!evaluate(c, clades, opts.max_limbs, memory, work, shapes, err)) return false;
+    if (!shortcut && !evaluate(c, clades, opts.max_limbs, memory, work, shapes, err)) return false;
+    if (!shortcut && moment_count.root.count &&
+        decimal(shapes, shapes.root) != decimal(moment_count, moment_count.root))
+      return fail(err, errc::invalid_graph, 0, "route moments disagree with distinct counter");
   }
   const size_t proper = graph.clades - graph.tips.size() - (graph.tips.size() > 1);
   if (opts.support && !artifact("/support.tsv", [&](byte_sink sink) noexcept {
@@ -508,6 +560,9 @@ bool run::counts() noexcept {
         .field("max_partition_nodes", c.max_partition_nodes)
         .field("gates", c.gates.size());
     if (opts.proof) j.field("proof", "L3B2v1");
+    if (opts.suffix) stats.write(j);
+    if (opts.moments)
+      j.field("tuple_limit", opts.tuple_limit).field("moment_shortcut", shortcut);
     return ranks(j, graph.tips) && j.end().finish_line();
   });
 }
@@ -809,6 +864,7 @@ bool run::dispatch() noexcept {
   if (opts.tight) return tight_covers();
   if (opts.optimal) return optimal();
   if (opts.plan) return hierarchy();
+  if (opts.exchange) return exchange();
   if (opts.symbolic) return refinements();
   if (opts.query) return query_dag();
   return counts();

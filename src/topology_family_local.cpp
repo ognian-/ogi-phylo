@@ -37,7 +37,7 @@ struct diagnostic {
     for (size_t r = 0; r + 1 < tree.regions.size(); ++r) {
       const auto [begin, count] = tree.regions[r];
       if (!work.take()) return false;
-      if (count > (job.opts.responses ? 12 : arity_limit)) continue;
+      if (count > (job.opts.responses || job.opts.regions ? 12 : arity_limit)) continue;
       if (!work.take(count) || !work.take(tree.words)) return false;
       bool fits = true;
       for (size_t j = 0; j < count; ++j) {
@@ -407,6 +407,12 @@ struct report {
       if (cmp) return d.invalid("coupled subtree mass does not factor");
       if (!math.mul(remaining, cut_count, upper) || !math.compare(upper, profile_upper, cmp)) return false;
       if (cmp > 0) return d.invalid("coupling loosened local bound");
+      if (job.opts.regions) {
+        if (!result.owner.import_count(math, cut_count, result.cut_count)) return false;
+        result.all = all;
+        result.kept = kept;
+        result.cut = cut;
+      }
       if (!work.take(d.tree.words) || !sink.write("\t") ||
           !write_mask(sink, d.tree.masks.data() + cut * d.tree.words, d.tree.words) ||
           !count(sink, cut_count) || !count(sink, contexts) ||

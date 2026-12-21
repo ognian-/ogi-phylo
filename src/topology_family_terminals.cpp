@@ -92,6 +92,7 @@ struct terminal_reader : tables {
   uint64_t seed{}, origin{}, clauses{}, tests{}, budget{}, carry{}, debt{};
   size_t id{};
   bool controls{}, early{}, recycle{};
+  paired_history* history{};
 
   bool box(uint64_t parent, cell& out) noexcept {
     string_view f[13];
@@ -576,6 +577,13 @@ struct terminal_reader : tables {
       }
       if (!(occupied & 3) || !(occupied & 12) || (paired && (!(occupied & 5) || !(occupied & 10))) ||
           cells.compare(mass)) return invalid("inconsistent disjoint trial counts");
+      if (paired && history) {
+        const auto start = work.used, offset = history->masks.size();
+        if (!mask(f[4], history->masks) || !mask(f[7], history->masks) ||
+            !push(history->rows, paired_history::observation{origin, offset, occupied, unsigned(flags)}))
+          return false;
+        history->capture += work.used - start;
+      }
       s.excluded |= flags != 0;
       s.closed |= occupied == flags;
       if (split) {
@@ -807,7 +815,7 @@ struct terminal_reader : tables {
 
 template<size_t N>
 bool read(run& job, string_view result_json, size_t tips, uint64_t ceiling,
-          adaptive_inputs& seeds, buffer<size_t>& origins) noexcept {
+          adaptive_inputs& seeds, buffer<size_t>& origins, paired_history* history = nullptr) noexcept {
   if (!job.opts.extend || !job.opts.reuse || result_json.empty() || tips < 2 || tips > SIZE_MAX / 2)
     return fail(job.err, errc::invalid_graph, 0, "invalid disjoint inputs");
   buffer<uint8_t> raw[N];
@@ -816,6 +824,7 @@ bool read(run& job, string_view result_json, size_t tips, uint64_t ceiling,
   terminal_reader r{{job, tips, (tips - 1) / 64 + 1, data[1], data[5], data[6], data[7], true},
                     data[2], data[3], data[4]};
   if constexpr (N == 12) {
+    r.history = history;
     r.resumed = true;
     r.schedule = data[8];
     r.local = data[9];
@@ -840,8 +849,8 @@ bool read_terminals(run& job, string_view result_json, size_t tips, uint64_t cei
 }
 
 bool read_continuation(run& job, string_view result_json, size_t tips, uint64_t ceiling,
-                       adaptive_inputs& seeds, buffer<size_t>& origins) noexcept {
-  return read<12>(job, result_json, tips, ceiling, seeds, origins);
+                       adaptive_inputs& seeds, buffer<size_t>& origins, paired_history* history) noexcept {
+  return read<12>(job, result_json, tips, ceiling, seeds, origins, history);
 }
 
 }  // namespace matsen::larch3::family_commands

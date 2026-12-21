@@ -1,4 +1,5 @@
 #include "topology_family_proof.hpp"
+#include "topology_family_suffix_internal.hpp"
 
 namespace matsen::family {
 namespace {
@@ -131,7 +132,10 @@ struct membership {
 };
 
 struct determinize : builder {
+  suffix_detail::reducer* suffix{};
   // first[v] is the one-based head of the completed states realized at v.
+  // In suffix mode these are representatives for the union accepted by
+  // each incoming slot, so an individual owner can have no entry.
   buffer<size_t> first{memory, true};
   buffer<membership> links{memory, true};
   buffer<state> states{memory, true};
@@ -150,7 +154,7 @@ struct determinize : builder {
 
   // A state may be reached via several targets in one slot. Union all
   // its parent incidences before counting this child topology class once.
-  bool project(size_t part) noexcept {
+  bool project(size_t part, bool planning = false) noexcept {
     const size_t width = key.size();
     active.clear();
     owners.clear();
@@ -163,7 +167,8 @@ struct determinize : builder {
         return false;
       for (size_t j = 0; j < slot.count; ++j) {
         const size_t child = graph.children[slot.begin + j];
-        if (!first[child]) return fail(err, errc::invalid_graph, child, "missing child topology state");
+        if (!suffix && !first[child])
+          return fail(err, errc::invalid_graph, child, "missing child topology state");
         for (size_t link = first[child]; link; link = links[link - 1].next) {
           if (!work.take()) return false;
           const size_t id = links[link - 1].state_id;
@@ -174,7 +179,10 @@ struct determinize : builder {
             for (size_t w = 0; w < width; ++w)
               if (!push(owners, uint64_t{})) return false;
           }
-          owners[(row - 1) * width + i / 64] |= uint64_t{1} << (i % 64);
+          auto& word = owners[(row - 1) * width + i / 64];
+          const uint64_t bit = uint64_t{1} << (i % 64);
+          if (suffix && !planning && !(word & bit)) ++suffix->stats.column_entries;
+          word |= bit;
         }
       }
     }
@@ -182,7 +190,9 @@ struct determinize : builder {
       auto& child = states[id];
       const auto* mask = owners.data() + (child.projection - 1) * width;
       if (trace && (!trace->event('O', id, child.gate) || !trace->list(mask, width))) return false;
-      if (!choices.merge(*this, mask, width, child.gate)) return false;
+      if (planning) {
+        if (!suffix->refine(mask)) return false;
+      } else if (!choices.merge(*this, mask, width, child.gate)) return false;
       child.projection = 0;
     }
     return !trace || emit('C', choices);
@@ -190,7 +200,7 @@ struct determinize : builder {
 
   // Only a common parent can realize the whole prefix. Equal intersections
   // have exactly the same continuations, so sum them before the next slot.
-  bool extend(const buckets& prefix, buckets& next) noexcept {
+  bool extend(const buckets& prefix, buckets& next, size_t part) noexcept {
     next.clear();
     const size_t width = key.size();
     for (size_t i = 0; i < prefix.gates.size(); ++i) {
@@ -204,6 +214,7 @@ struct determinize : builder {
         }
         if (trace && (!trace->event('T', i, j) || !trace->list(key.data(), width))) return false;
         if (!any) continue;
+        if (suffix && !suffix->reduce(part, key.data())) return false;
         size_t gate = prefix.gates[i];
         if (!accumulate(gate, choices.gates[j], true) || !next.merge(*this, key.data(), width, gate))
           return false;
@@ -222,6 +233,15 @@ struct determinize : builder {
     if (out.max_partition_nodes < members.size()) out.max_partition_nodes = members.size();
     const size_t width = (members.size() - 1) / 64 + 1;
     if (!work.take(width) || !key.resize(width, err)) return false;
+    if (suffix) {
+      const auto start = work.used;
+      if (!suffix->prepare(members, node.count)) return false;
+      if (suffix->count) {
+        for (size_t k = node.count; k--;)
+          if (!suffix->save(k) || (k && !project(k, true))) return false;
+      }
+      suffix->stats.planning_work += work.used - start;
+    }
     for (auto& word : key) word = UINT64_MAX;
     if (members.size() % 64) key[width - 1] = (uint64_t{1} << (members.size() % 64)) - 1;
     left.clear();
@@ -230,7 +250,7 @@ struct determinize : builder {
     for (size_t part = 0; part < node.count; ++part) {
       auto* next = current == &left ? &right : &left;
       if (trace && !trace->event('S', part, graph.slots[node.begin + part].clade)) return false;
-      if (!project(part) || !extend(*current, *next)) return false;
+      if (!project(part) || !extend(*current, *next, part)) return false;
       current = next;
     }
     if (ua) {
@@ -326,6 +346,20 @@ bool compile_counts(const family_graph& graph, bool distinct, bool support, memo
   family_circuit result{memory};
   builder b{graph, memory, work, result, err, support};
   if (!(distinct ? determinize{b}.run() : b.routes()) || !work.take(0)) return false;
+  out = static_cast<family_circuit&&>(result);
+  return true;
+}
+
+bool compile_suffix_counts(const family_graph& graph, bool support, memory_budget& memory,
+                           topology_bound_meter& work, family_circuit& out, suffix_stats& stats,
+                           error& err) noexcept {
+  if (graph.nodes.size() < 2 || graph.nodes[graph.nodes.size() - 1].count != 1)
+    return fail(err, errc::invalid_graph, 0, "expected unary topology UA");
+  family_circuit result{memory};
+  builder b{graph, memory, work, result, err, support};
+  suffix_detail::reducer reducer{memory, work, err};
+  if (!reducer.index(graph) || !determinize{b, &reducer}.run() || !work.take(0)) return false;
+  stats = reducer.stats;
   out = static_cast<family_circuit&&>(result);
   return true;
 }

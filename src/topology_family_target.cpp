@@ -3,6 +3,7 @@
 #include "topology_certify_conflict.hpp"
 #include "topology_family_commands.hpp"
 #include "topology_family_repack.hpp"
+#include "topology_family_transfer.hpp"
 
 namespace matsen::family {
 namespace {
@@ -19,11 +20,7 @@ struct marker {
 struct edge {
   size_t a, b;
 };
-struct origin {
-  size_t first, second;
-  uint64_t bound{};
-  size_t third{};
-};
+using origin = price_origin;
 
 constexpr ogi::string_view joint_header =
     "record\tround\tsite\tstates\tweight\ttarget\tbase\tdirect_n\tdirect_d\tpacked_n"
@@ -476,6 +473,48 @@ struct search {
         return fail(err, errc::overflow, r, "shared row demand overflows");
     }
     rows.terms = static_cast<buffer<slack_term>&&>(expanded);
+    return true;
+  }
+
+  // Restrict the newly constructed rows to historical identifiers, then
+  // repack in this receiving context. Preserve the unscaled bank so the
+  // caller can recheck every weight directly on the original coordinates.
+  bool propose(transfer_receipt& claim) noexcept {
+    if (__uint128_t(claim.direct) > __uint128_t(ceiling) * claim.direct_den) {
+      claim.kind = "direct";
+      claim.numerator = claim.direct;
+      claim.denominator = claim.direct_den;
+      claim.certificate = "-";
+      return true;
+    }
+    slack_rows raw = static_cast<slack_rows&&>(rows);
+    rows = slack_rows{memory, 0};
+    rows.sites = raw.sites;
+    rows.ready = true;
+    buffer<size_t> ids{memory, true};
+    for (size_t j = 0; j < source.size(); ++j) {
+      if (!work.take(1 + 64u - unsigned(__builtin_clzll(claim.bank.size() | 1)))) return false;
+      const auto i = transfer_index(claim.bank, source[j]);
+      if (i == none) continue;
+      const auto r = raw.rows[j];
+      if (!work.take(r.count) || !push(ids, i) ||
+          !push(rows.rows, slack_row{rows.terms.size(), r.count, r.rhs, 0})) return false;
+      for (size_t k = 0; k < r.count; ++k)
+        if (!push(rows.terms, raw.terms[r.first + k])) return false;
+    }
+    repack_result fit{memory};
+    if (!average() || !repack_rows(rows, floors.data(), floors.size(), claim.base,
+                                  memory, work, fit, err) || !work.take(fit.terms.size())) return false;
+    for (auto item : fit.terms) {
+      if (!checked_mul(item.mass, scale[item.row], item.mass))
+        return fail(err, errc::overflow, item.row, "transfer proposal overflows");
+      item.row = ids[item.row];
+      if (!push(*claim.proposal, item)) return false;
+    }
+    claim.kind = fit.numerator > __uint128_t(ceiling) * fit.denominator ? "dual" : "open";
+    claim.numerator = fit.numerator;
+    claim.denominator = fit.denominator;
+    rows = static_cast<slack_rows&&>(raw);
     return true;
   }
 
@@ -1177,6 +1216,7 @@ struct hierarchy_cost {
 // b -> !a. Crossing supports already reject their joint perfect branch.
 struct implications {
   search& s;
+  transfer_receipt* receipt{};
   buffer<size_t> variables{s.memory, true}, index{s.memory, true}, ordered{s.memory, true};
   buffer<uint64_t> graph{s.memory, true};
   size_t words{};
@@ -1287,11 +1327,23 @@ struct implications {
     uint64_t base{}, direct{}, den{};
     repack_result result{s.memory};
     size_t impossible = none;
+    if (receipt && contradiction != none)
+      return fail(s.err, errc::invalid_graph, contradiction, "contradictory transfer premises");
     if (contradiction == none && (leaf || implied > 1)) {
       // Reprice the entire implied set, including every copy of each
       // forced omission. The packed bound replaces prior branch prices.
       den = s.price.base.denominator;
       if (!s.shift(none, base, direct) || !s.condition(none, impossible, none, first_extra)) return false;
+      if (receipt) {
+        if (impossible != none)
+          return fail(s.err, errc::invalid_graph, impossible, "empty transfer constraint");
+        receipt->base = base;
+        receipt->direct = direct;
+        receipt->direct_den = den;
+        if (receipt->proposal && !s.propose(*receipt)) return false;
+        return check_transfer(*receipt, s.rows, s.source, s.floors, s.b, s.ceiling,
+                              s.memory, s.work, s.err);
+      }
       if (impossible == none) {
         if (s.variants) {
           if (!s.best_packing(base, direct, result)) return false;
@@ -1504,6 +1556,27 @@ bool price_best(topology_bound_input input, uint64_t ceiling, const hierarchy_pl
   hierarchy_cost cell{trial};
   return trial.prepare(input, true) && trial.install(state) && cell.prepare(required, forbidden) &&
          cell.compute() && graph.partition_row(required, forbidden, rejected) && work.take(0);
+}
+
+bool price_transfer(topology_bound_input input, uint64_t ceiling, const hierarchy_plan& plan,
+                    const plan_prices& price, const joint_state& state, symbolic_masks required,
+                    symbolic_masks forbidden, memory_budget& memory, topology_bound_meter& work,
+                    transfer_receipt& receipt, error& err) noexcept {
+  if (!price.repack || !price.base.denominator || price.residual.size() != input.sites ||
+      !price.rows.ready || price.rows.sites != input.sites || plan.floors.size() != input.sites ||
+      plan.regions.empty() || input.leaves < 2)
+    return fail(err, errc::invalid_graph, 0, "missing transfer premises");
+  search trial{ceiling, plan, price, memory, work, {}, err};
+  wide_stats local{};
+  trial.wide = &local;
+  trial.triangles = true;
+  // Keep the original integer rows. Capacities are checked after grouping
+  // the equal site partitions instead of averaging the integer coefficients.
+  implications graph{trial, &receipt};
+  hierarchy_cost cell{trial};
+  bool unused{};
+  return trial.prepare(input, true) && trial.install(state) && cell.prepare(required, forbidden) &&
+         cell.compute() && graph.partition_row(required, forbidden, unused) && work.take(0);
 }
 
 }  // namespace matsen::family

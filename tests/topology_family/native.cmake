@@ -111,12 +111,16 @@ run(0 symbolic-topologies --source star.pb --samples 5 --seed 13 --probes 4 --ou
 expect(refinements distinct_topologies 15)
 expect(refinements expected_fraction_denominator 225)
 run(0 verify-symbolic --source star.pb --samples 5 --seed 13 --probes 4 --result refinements)
+include("${CMAKE_CURRENT_LIST_DIR}/a14_exchange.cmake")
 run(0 symbolic-topologies --source star.pb --union refinements/sample.pb --require 3 --out union)
 expect(union sum_with_multiplicity 6)
 expect(union distinct_topologies 3)
 run(0 verify-symbolic --source star.pb --union refinements/sample.pb --require 3 --result union)
 
+include("${CMAKE_CURRENT_LIST_DIR}/b14_suffix.cmake")
+
 # The input has two displays, a star and one cherry with different multiplicities.
+include("${CMAKE_CURRENT_LIST_DIR}/b14_moments.cmake")
 run(0 count-topologies --source overlap.pb --support --proof --out proof)
 run(0 verify-count --source overlap.pb --support --proof --result proof)
 file(APPEND "${dir}/proof/transitions.bin" "x")

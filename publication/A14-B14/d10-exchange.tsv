@@ -1,0 +1,5 @@
+mode	operation	work	peak_bytes	elapsed_ns	artifact_bytes
+grammar	symbolic-topologies	47594327	6217792	335869606	98613
+grammar	verify-symbolic	47596341	6217792	329251726	98613
+locality	symbolic-topologies	63589206	6217792	396735239	98765
+locality	verify-symbolic	63591373	6217792	380305775	98765

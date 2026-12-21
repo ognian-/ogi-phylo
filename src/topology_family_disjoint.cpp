@@ -5,6 +5,10 @@
 #include "topology_family_local.hpp"
 #include "topology_family_reserve.hpp"
 #include "topology_family_terminals.hpp"
+#include "topology_family_sweep.hpp"
+#include "topology_family_blocks.hpp"
+#include "topology_family_transfer.hpp"
+#include "topology_family_nested.hpp"
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -637,7 +641,13 @@ bool disjoint_partitions(run& job, topology_bound_input input, uint64_t ceiling,
                          symbolic_masks forbidden, natural base) noexcept {
   disjoint_search s{{{job, input, ceiling, plan, price, state, totals, optimum}, required, forbidden, base}};
   if (job.opts.continue_boxes) {
+    if (job.opts.sweep) return sweep_pairs(s);
     if (!read_continuation(job, price.reuse, input.leaves, ceiling, s.seeds, s.origins)) return false;
+    if ((job.opts.blocks || job.opts.regions) && ceiling != job.certificate_lower)
+      return fail(job.err, errc::invalid_graph, 0, "subtree replacements require a proved optimum");
+    if (job.opts.blocks) return blocks(s);
+    if (job.opts.transfer) return transfer(s);
+    if (job.opts.regions) return nested(s);
   } else if (job.opts.resume_boxes) {
     if (!read_terminals(job, price.reuse, input.leaves, ceiling, s.seeds, s.origins)) return false;
   } else if (!read_inherited(job, price.reuse, input.leaves, s.seeds, s.inherited_pairs)) return false;

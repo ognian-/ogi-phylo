@@ -1,0 +1,15 @@
+# The sampled binary tree appears twice. Reusing the same founder preserves
+# every zero-mutation split, with one route to the same optimum.
+set(exchange_args --source refinements/sample.pb --union refinements/sample.pb --exchange --locality)
+run(0 symbolic-topologies ${exchange_args} --out exchange)
+expect(exchange optimal_trees 1)
+expect(exchange score 0)
+expect(exchange states 7)
+expect(exchange rules 3)
+expect(exchange exchangeable_internal 3)
+run(0 verify-symbolic ${exchange_args} --result exchange)
+file(APPEND "${dir}/exchange/rules.tsv" "6\t1\t2\n")
+run(2 verify-symbolic ${exchange_args} --result exchange)
+run(2 symbolic-topologies --source star.pb --exchange --out invalid)
+run(2 symbolic-topologies --source refinements/sample.pb --locality --out invalid)
+run(3 symbolic-topologies ${exchange_args} --work 10 --out limited)

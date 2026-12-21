@@ -2,6 +2,8 @@
 
 21 December 2026 · [A13/B13 starting points](A13-B13.md#next-experiments--a14-and-b14) · [Research handoff](../docs/topology-research-handoff.md) · [Questions for Strassen](strassen-collaboration.md)
 
+**Update.** [A14/B14 native results](A14-B14.md) reproduce the pilots below and extend them. The d6 optimum-count bound tightened another 9.50 times. The next targets are the two leading d6 exterior classes, d2 box 107 and local display ambiguity. See the [revised A15/B15 priorities](A14-B14.md#a15b15-priorities-before-learning).
+
 **Recommendation.** Before training a policy, build an exact test of when two local choices can replace each other, and a way to exhibit what distinguishes them when they cannot. Put the native d6 and d2 replacement checks first. In parallel use a small d10 optimum DAG and the B fixtures to develop lossless compression. Then attack the large junctions, conditional proof search and the generation of new founder grammars.
 
 The initial advice in `/tmp/strassen-larch3.md` led to the five-tip test. Exploring the neighboring mathematics also suggested an exact factorization by interchangeable subtrees, a way to compare grammars by matching routes, and a temporal test for missing common witnesses. The numerical results below are offline research pilots on fixed archives. Each linked note gives assumptions, code and reproduction commands. They leave the native A13 ledgers and [R21 scores](R21.md) intact.

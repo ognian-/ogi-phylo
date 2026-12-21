@@ -1,6 +1,6 @@
 # Larch3 research handoff after A12/B12
 
-**Current continuation.** See the [A14–A15 and B14–B15 research plan](../publication/strassen-A14-A15.md) for the Strassen pilots, the [finite optimum DAG](../publication/strassen-exchange.md) and [distinct-count experiments](topology-count/strassen-moments.md). The native baseline remains [A13/B13](../publication/A13-B13.md).
+**Current continuation.** [A14/B14](../publication/A14-B14.md) is the native baseline. Start with its [A15/B15 priorities](../publication/A14-B14.md#a15b15-priorities-before-learning) and the [research plan](../publication/strassen-A14-A15.md). Preserve the distinction between the [finite d10 grammar](../publication/A14-exchange.md), unrestricted optimum-count bounds and [distinct displays](../publication/B14-suffix.md).
 
 21 December 2026 · [Optimal families](optimal-topologies/README.md) · [Distinct counts](topology-count/README.md) · [Latest results](../publication/A12-B12.md)
 

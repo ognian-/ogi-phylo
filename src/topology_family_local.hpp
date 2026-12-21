@@ -39,7 +39,14 @@ struct conditional_cache {
   struct context {
     size_t offset{}, length{}, result{};
     uint64_t contexts{};
+    size_t first{}, size{};
   };
+  // Only for cross-box substitution. Entries on a common cut share
+  // column coordinates. Zero denotes a column constant on the small side.
+  struct response { uint64_t price{}, ways{}; };
+  buffer<response> alternatives{job.memory};
+  buffer<uint8_t> preferences{job.memory};
+  size_t context_id{SIZE_MAX};
   struct junction_result {
     uint64_t lower{UINT64_MAX}, hits{}, kept{};
   };
@@ -49,6 +56,9 @@ struct conditional_cache {
   struct bounds {
     family_math& owner;
     natural candidates, profile_upper{}, upper{};
+    natural cut_count{};
+    uint64_t all{}, kept{};
+    size_t cut{SIZE_MAX};
   };
   explicit conditional_cache(run& j) noexcept
       : job{j}, math{j.memory, j.work, j.opts.max_limbs, 0, j.err}, entries{j.memory},

@@ -1,0 +1,22 @@
+# The two stars collide once. The cherry cannot collide with either.
+run(0 count-topologies --source overlap.pb --out moments --moments)
+expect(moments moment_shortcut ON)
+expect(moments routes 3)
+expect(moments distinct_topologies 2)
+file(STRINGS "${dir}/moments/moments.tsv" moment_rows)
+list(GET moment_rows 1 moment_raw)
+list(GET moment_rows 2 moment_fold)
+if(NOT moment_raw MATCHES "\t3\t5\t9\t1\t0\t2$" OR NOT moment_fold MATCHES "\t2\t2\t2\t0\t0\t2$")
+  message(FATAL_ERROR "Unexpected synchronized route moments")
+endif()
+run(0 verify-count --source overlap.pb --result moments --moments)
+file(APPEND "${dir}/moments/moments.tsv" "x")
+run(2 verify-count --source overlap.pb --result moments --moments)
+
+# An insufficient tuple budget must fall back to physical-parent counting.
+run(0 count-topologies --source overlap.pb --out capped --moments --tuple-limit 1)
+expect(capped moment_shortcut OFF)
+expect(capped distinct_topologies 2)
+run(0 verify-count --source overlap.pb --result capped --moments --tuple-limit 1)
+run(2 count-topologies --source overlap.pb --out invalid-mode --moments --proof)
+run(2 count-topologies --source overlap.pb --out invalid-mode --tuple-limit 1)

@@ -1,0 +1,3 @@
+case	mode	limit	work	peak_bytes	elapsed_ns
+prefix-130	physical	10000000	9999998	11404056	407473057
+prefix-130	suffix	7000000	7000000	9289010	387320913
