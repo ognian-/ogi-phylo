@@ -24,6 +24,8 @@
 
 [A10 and B10](../../publication/A10-B10.md) carry the joint exclusions into a native disjoint partition. This yields six more required d2 clades and a 36-fold smaller maximum chart. Testing both answers at one site excludes d10 families 154 and 158. The interval stays at 628–629.
 
+[A11 and B11](../../publication/A11-B11.md) resume each surviving A10 box directly. Testing every pair in two d2 boxes establishes two more shared clade decisions. On d10, testing 525/2 first closes three families at 628. Early stopping preserves the fixed run's survivors using 11% less work. The interval stays at 628–629.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

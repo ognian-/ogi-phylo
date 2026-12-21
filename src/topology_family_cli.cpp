@@ -38,7 +38,8 @@ constexpr char usage[] =
     "--reuse PLAN_DIR --extend SHA256 [--focus ID,ID,...] [--propagate [--pair-focus ID,ID,...]] "
     "[--if-better] [--partitioned] [--multiset]\n"
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
-    "--reuse PLAN_DIR --extend SHA256 --disjoint [--focus IDS] [--pair-focus IDS] [--split-focus IDS] "
+    "--reuse PLAN_DIR --extend SHA256 (--disjoint | --resume-boxes [--early-stop [--recycle]] "
+    "[--priority SITE/BITS,...] [--local-focus IDS]) [--focus IDS] [--pair-focus IDS] [--split-focus IDS] "
     "[--limited-focus IDS] [--probe-work N] [--if-better] [--partitioned] [--multiset]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
@@ -134,6 +135,18 @@ bool options::parse(int argc, char** argv) noexcept {
       disjoint = true;
       continue;
     }
+    if (arg == "--resume-boxes" && plan && !resume_boxes) {
+      resume_boxes = true;
+      continue;
+    }
+    if (arg == "--early-stop" && plan && !early_stop) {
+      early_stop = true;
+      continue;
+    }
+    if (arg == "--recycle" && plan && !recycle) {
+      recycle = true;
+      continue;
+    }
     if (arg == "--propagate" && plan && !propagate) {
       propagate = true;
       continue;
@@ -202,6 +215,10 @@ bool options::parse(int argc, char** argv) noexcept {
       limited_focus = argv[i];
     else if (arg == "--split-focus" && plan && !split_focus)
       split_focus = argv[i];
+    else if (arg == "--priority" && plan && !priority)
+      priority = argv[i];
+    else if (arg == "--local-focus" && plan && !local_focus)
+      local_focus = argv[i];
     else if (arg == "--grammar" && read_grammar && !program)
       program = argv[i];
     else if (arg == "--protect" && symbolic)
@@ -257,13 +274,16 @@ bool options::parse(int argc, char** argv) noexcept {
       return false;
     slack = repack = target = joint = residual = true;
   }
+  const bool boxes = disjoint || resume_boxes;
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
          (!(reuse || pairs) || frontier) && (!partitioned || pairs || extend) && (!adaptive || pairs) &&
          (!extend || (reuse && !pairs)) && (!focus || extend) &&
-         (!propagate || extend) && (!pair_focus || disjoint || (propagate && focus)) &&
-         (!disjoint || (extend && !propagate)) && (!split_focus || disjoint) &&
-         (!limited_focus || (disjoint && probe_work)) &&
-         (!probe_work || (disjoint && (limited_focus || pair_focus))) &&
+         (!propagate || extend) && (!pair_focus || boxes || (propagate && focus)) &&
+         (!boxes || (extend && !propagate && disjoint != resume_boxes)) && (!split_focus || boxes) &&
+         (!limited_focus || (boxes && probe_work)) &&
+         (!probe_work || (boxes && (limited_focus || pair_focus))) &&
+         (!(early_stop || priority || local_focus) || resume_boxes) &&
+         (!recycle || (early_stop && probe_work)) &&
          (!certificate || plan || bounded || direct) && !(bounded && conditional) &&
          (!slack || certificate) && (!plan || !probes || certificate) &&
          (!if_better || (slack && !probes)) &&
@@ -305,7 +325,8 @@ run::~run() {
                       "adaptive.tsv", "lookahead.tsv", "projections.tsv", "bounds.tsv", "adaptive.json",
                       "families.tsv", "questions.tsv", "wide.tsv", "triangles.tsv", "pooled.tsv", "extension.json",
                       "rounds.tsv", "deductions.tsv", "cross.tsv", "common.tsv", "best.tsv", "variants.tsv",
-                      "propagation.json", "visits.tsv", "boxes.tsv", "trials.tsv", "disjoint.json"};
+                      "propagation.json", "visits.tsv", "boxes.tsv", "trials.tsv", "disjoint.json",
+                      "schedule.tsv", "local.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 

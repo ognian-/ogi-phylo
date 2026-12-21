@@ -1,5 +1,7 @@
 #include "topology_family_inherit.hpp"
+#include "topology_family_local.hpp"
 #include "topology_family_priced.hpp"
+#include "topology_family_terminals.hpp"
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -11,7 +13,12 @@ struct visit {
   size_t seed, parent{}, questions{}, tests{};
   action mode;
   uint64_t work{};
-  bool stopped{};
+  bool stopped{}, closed{};
+  uint64_t allowance{}, setup{}, finish{};
+};
+
+struct preference {
+  uint64_t site, states;
 };
 
 struct box {
@@ -22,7 +29,10 @@ struct box {
 
 struct disjoint_search : priced_extension {
   joint_pairs inherited_pairs{memory, width};
-  byte_sink trials{}, visits{};
+  buffer<size_t> origins{memory, true};
+  buffer<preference> preferred{memory};
+  byte_sink trials{}, visits{}, schedule{}, local{};
+  uint64_t carry{}, debt{};
   size_t boxes{}, tests{};
   natural initial{}, inherited{};
 
@@ -50,6 +60,7 @@ struct disjoint_search : priced_extension {
       if (!digits(trials, mass)) return false;
 
     unsigned rejected_cells{};
+    bool survives{};
     for (unsigned k = 0; k < 4; ++k) {
       size_t id{};
       if (cell[k].count) {
@@ -60,13 +71,15 @@ struct disjoint_search : priced_extension {
               return child(y, yes_y, [&]() noexcept { return bound(reject); });
             })) return false;
         id = proofs;
-        if (reject) {
+        if (!reject) survives = true;
+        else {
           rejected_cells |= 1u << k;
           if (!cuts.add(v.seed, x, yes_x, y, yes_y, work, err)) return false;
         }
       }
       if (!number(trials, id)) return false;
     }
+    v.closed |= !survives;
     if (!number(trials, rejected_cells) || !totals.rewind(mark)) return false;
     const auto cost = work.used - start;
     v.work += cost;
@@ -98,7 +111,60 @@ struct disjoint_search : priced_extension {
     return true;
   }
 
+  bool preferences() noexcept {
+    if (!job.opts.priority) return true;
+    const string_view ids{job.opts.priority};
+    if (!work.take(ids.size())) return false;
+    size_t i{};
+    while (true) {
+      auto slash = i;
+      while (slash < ids.size() && ids[slash] != '/') ++slash;
+      if (slash == ids.size()) return invalid(i, "expected priority site/states");
+      auto end = slash + 1;
+      while (end < ids.size() && ids[end] != ',') ++end;
+      preference p{};
+      if (slash == i || end == slash + 1 || ids[i] == '0' || ids[slash + 1] == '0' ||
+          !ogi::parse_decimal_u64(ids.substr(i, slash - i), p.site) || !p.site || p.site > input.sites ||
+          !ogi::parse_decimal_u64(ids.substr(slash + 1, end - slash - 1), p.states) ||
+          !p.states || p.states > 14) return invalid(i, "invalid priority site/states");
+      if (!work.take(preferred.size())) return false;
+      for (const auto& q : preferred)
+        if (q.site == p.site && q.states == p.states) return invalid(i, "duplicate priority");
+      if (!preferred.push(p, err)) return false;
+      if (end == ids.size()) return true;
+      i = end + 1;
+    }
+  }
+
+  // Singles promote available questions in the requested order. For
+  // pairs the original indices determine the order within both tiers.
+  bool prioritize(question_set& menu, bool paired, buffer<uint8_t>& matches) noexcept {
+    const auto n = menu.rows.size();
+    if (paired && (!work.take(n) || !matches.resize(n, err))) return false;
+    size_t front{};
+    for (const auto& p : preferred) {
+      for (size_t j = front; j < n; ++j) {
+        if (!work.take()) return false;
+        const auto q = menu.rows[j];
+        if (p.site != q.site || p.states != q.states) continue;
+        if (paired) matches[j] = 1;
+        else {
+          if (!work.take(j - front)) return false;
+          for (size_t k = j; k > front; --k) menu.rows[k] = menu.rows[k - 1];
+          menu.rows[front++] = q;
+        }
+        break;
+      }
+    }
+    return true;
+  }
+
+  bool budgeted(action mode) const noexcept {
+    return job.opts.probe_work && (mode == action::pair || mode == action::limited);
+  }
+
   bool probe(visit& v, natural mass, adaptive_inputs& children, bool& replaced) noexcept {
+    const auto start = work.used;
     const auto mark = totals.checkpoint();
     question_set menu{memory};
     if (!questions(input, state, need(), avoid(), mass, job.opts.max_limbs, totals, memory, work, menu, err) ||
@@ -106,17 +172,31 @@ struct disjoint_search : priced_extension {
     v.questions = menu.rows.size();
     joint_pairs cuts{memory, width};
     const bool paired = v.mode == action::pair;
-    const auto limit = paired || v.mode == action::limited ? job.opts.probe_work : 0;
-    for (size_t j = 0; j < v.questions && !v.stopped; ++j) {
-      // Visit all pairs among the first k questions before adding k+1.
-      for (size_t i = paired ? 0 : j; i < (paired ? j : j + 1); ++i) {
-        if (limit && v.work >= limit) {
-          v.stopped = true;
-          break;
+    buffer<uint8_t> matches{memory, true};
+    if (v.mode != action::split && !preferred.empty() && !prioritize(menu, paired, matches)) return false;
+    if (job.opts.resume_boxes) v.setup = work.used - start;
+    bool done{};
+    const bool tiers = !matches.empty();
+    for (unsigned pass = 0; pass <= unsigned(tiers) && !done; ++pass) {
+      for (size_t j = 0; j < v.questions && !done; ++j) {
+        // Visit all pairs among the first k questions before adding k+1.
+        for (size_t i = paired ? 0 : j; i < (paired ? j : j + 1); ++i) {
+          if (tiers) {
+            if (!work.take()) return false;
+            if ((matches[i] || matches[j]) != (pass == 0)) continue;
+          }
+          if (budgeted(v.mode) && v.setup + v.work >= v.allowance) {
+            v.stopped = done = true;
+            break;
+          }
+          if (!trial(v, menu, i, j, cuts)) return false;
+          if (job.opts.early_stop && v.closed) {
+            done = true;
+            break;
+          }
         }
-        if (!trial(v, menu, i, j, cuts)) return false;
+        if (v.mode == action::split) break;
       }
-      if (v.mode == action::split) break;
     }
     if (!totals.rewind(mark)) return false;
     if (v.mode == action::split && v.questions) {
@@ -132,6 +212,7 @@ struct disjoint_search : priced_extension {
       return children.roots.size() == 2 || invalid(v.seed, "noncomplementary split");
     }
     replaced = !cuts.rows.empty();
+    if (job.opts.early_stop && v.closed) return true;
     return !replaced || split_boxes(job, input.leaves, v.seed, need(), avoid(), cuts, totals, children);
   }
 
@@ -176,17 +257,48 @@ struct disjoint_search : priced_extension {
     return true;
   }
 
-  bool process(adaptive_inputs::root seed, action mode) noexcept {
+  // Carry differences as a magnitude and sign. A trial is atomic, so
+  // its last cell and all resulting child proofs can overrun a quota.
+  bool allocate(visit& v) noexcept {
+    if (!budgeted(v.mode)) return true;
+    uint64_t credit{};
+    if (!checked_add(job.opts.probe_work, carry, credit))
+      return fail(err, errc::overflow, v.seed, "probe allowance overflow");
+    if (credit >= debt) {
+      v.allowance = credit - debt;
+      debt = 0;
+    } else debt -= credit;
+    carry = 0;
+    return true;
+  }
+
+  bool account(const visit& v, size_t origin) noexcept {
+    const auto spent = v.setup + v.work + v.finish;
+    if (job.opts.recycle && budgeted(v.mode)) {
+      if (spent <= v.allowance) carry = v.allowance - spent;
+      else if (!checked_add(debt, spent - v.allowance, debt))
+        return fail(err, errc::overflow, v.seed, "probe debt overflow");
+    }
+    return write_uint(schedule, v.seed) && number(schedule, origin) && schedule.write("\t") &&
+           schedule.write(labels[unsigned(v.mode)]) && number(schedule, v.allowance) &&
+           number(schedule, v.setup) && number(schedule, v.work) && number(schedule, v.finish) &&
+           number(schedule, spent) && number(schedule, carry) && number(schedule, debt) &&
+           number(schedule, v.closed) && schedule.write("\n");
+  }
+
+  bool process(size_t index, action mode, bool diagnose) noexcept {
+    const auto seed = seeds.roots[index];
     const auto id = seed.leaf, offset = boxes, before = open;
     visit v{.seed = id, .mode = mode};
     size_t clauses{};
-    if (!work.take(inherited_pairs.rows.size())) return false;
+    if (!allocate(v) || !work.take(inherited_pairs.rows.size())) return false;
     for (const auto& pair : inherited_pairs.rows) clauses += pair.seed == id;
     adaptive_inputs old{memory}, fresh{memory};
     natural amount{}, subtotal{}, kept{}, selected_mass{};
     if (!load(seed) || !intersect(required.size(), amount) || !totals.add(initial, amount, initial) ||
         !split_boxes(job, input.leaves, id, need(), avoid(), inherited_pairs, totals, old)) return false;
     if (!amount.count) return invalid(id, "empty inherited seed");
+    if (diagnose && !local_chart(job, input, need(), avoid(), id, local)) return false;
     const auto n = old.roots.size();
     buffer<box> info{memory, true};
     if (!work.take(n) || !info.resize(n, err)) return false;
@@ -206,9 +318,12 @@ struct disjoint_search : priced_extension {
     if (!totals.compare(subtotal, amount, order) || !totals.add(inherited, subtotal, inherited)) return false;
     if (order > 0 || (!clauses && (order || n != 1))) return invalid(id, "invalid inherited partition");
     bool replaced{};
+    uint64_t start{};
     if (chosen != n) {
       v.parent = offset + chosen + 1;
-      if (!load(old, old.roots[chosen]) || !probe(v, selected_mass, fresh, replaced)) return false;
+      if (!load(old, old.roots[chosen])) return false;
+      start = work.used;
+      if (!probe(v, selected_mass, fresh, replaced)) return false;
     }
 
     // Only terminal boxes contribute. An empty replacement eliminates
@@ -234,6 +349,10 @@ struct disjoint_search : priced_extension {
     }
     if (!totals.add(residual, kept, residual) || !totals.compare(kept, subtotal, order)) return false;
     if (order > 0) return invalid(id, "terminal mass exceeds inherited count");
+    if (job.opts.resume_boxes) {
+      if (chosen != n) v.finish = work.used - start - v.setup - v.work;
+      if (!account(v, origins[index])) return false;
+    }
     return write_uint(visits, id) && digits(visits, amount) && number(visits, clauses) &&
            number(visits, n) && digits(visits, subtotal) && number(visits, v.parent) &&
            visits.write("\t") && visits.write(labels[unsigned(mode)]) && number(visits, v.questions) &&
@@ -243,6 +362,12 @@ struct disjoint_search : priced_extension {
   }
 
   bool solve() noexcept {
+    buffer<uint8_t> diagnostics{memory, true};
+    if (job.opts.resume_boxes &&
+        (!select(job.opts.local_focus, diagnostics) || !preferences() ||
+         !schedule.write("box\tseed\tmode\tallowance\tsetup\ttrials\tfinish\tspent\tcarry\tdebt\tclosed\n") ||
+         !local.write("box\tmask\ttips\tarity\trequired\tforbidden\tactive\tscore\ttrees\trefinements"
+                      "\tcells\tprofiles\tjoins\twork\n"))) return false;
     buffer<uint8_t> singles{memory, true}, pairs{memory, true}, splits{memory, true}, limited{memory, true};
     if (!select(job.opts.focus, singles) || !select(job.opts.pair_focus, pairs) ||
         !select(job.opts.split_focus, splits) || !select(job.opts.limited_focus, limited) ||
@@ -263,13 +388,14 @@ struct disjoint_search : priced_extension {
     for (size_t i = 0; i < seeds.roots.size(); ++i) {
       const auto mode = singles[i] ? action::single : pairs[i] ? action::pair : splits[i] ? action::split
                         : limited[i] ? action::limited : action::carry;
-      if (!process(seeds.roots[i], mode)) return false;
+      if (!process(i, mode, job.opts.resume_boxes && diagnostics[i])) return false;
     }
     int order{};
     if (!totals.compare(initial, base, order)) return false;
     if (order > 0) return invalid(0, "disjoint seeds exceed the base count");
     return check_score() && consensus() && families.flush() && trials.flush() &&
-           visits.flush() && best.flush() && variants.flush() && common.flush();
+           visits.flush() && best.flush() && variants.flush() && common.flush() &&
+           (!job.opts.resume_boxes || (schedule.flush() && local.flush()));
   }
 
   bool report(byte_sink sink) noexcept {
@@ -280,7 +406,8 @@ struct disjoint_search : priced_extension {
     json_writer j{sink};
     const auto& opts = job.opts;
     j.object()
-        .field("schema", "larch3.disjoint.v1").field("source_sha256", job.pin)
+        .field("schema", opts.resume_boxes ? "larch3.continuation.v1" : "larch3.disjoint.v1")
+        .field("source_sha256", job.pin)
         .field("ceiling", ceiling).field("conditional", opts.if_better)
         .field("premise_sha256", opts.extend).field("focus", opts.focus ? opts.focus : "")
         .field("pair_focus", opts.pair_focus ? opts.pair_focus : "")
@@ -294,6 +421,10 @@ struct disjoint_search : priced_extension {
         .field("residual", string_view{mass.data(), mass.size()})
         .field("max_cells", string_view{cells.data(), cells.size()})
         .field("pricing_work", pricing_work);
+    if (opts.resume_boxes)
+      j.field("early_stop", opts.early_stop).field("recycle", opts.recycle)
+          .field("priority", opts.priority ? opts.priority : "")
+          .field("local_focus", opts.local_focus ? opts.local_focus : "");
     if (open) {
       if (!totals.decimal(common_mass, all)) return false;
       j.field("common_required", common_yes).field("common_forbidden", common_no)
@@ -310,9 +441,9 @@ struct disjoint_search : priced_extension {
 
   bool tables(size_t i = 0) noexcept {
     const char* names[]{"/boxes.tsv", "/trials.tsv", "/visits.tsv", "/best.tsv",
-                        "/variants.tsv", "/common.tsv"};
-    byte_sink* sinks[]{&families, &trials, &visits, &best, &variants, &common};
-    if (i == sizeof(names) / sizeof(*names)) return solve();
+                        "/variants.tsv", "/common.tsv", "/schedule.tsv", "/local.tsv"};
+    byte_sink* sinks[]{&families, &trials, &visits, &best, &variants, &common, &schedule, &local};
+    if (i == sizeof(names) / sizeof(*names) - (job.opts.resume_boxes ? 0 : 2)) return solve();
     return job.artifact(names[i], [&](byte_sink sink) noexcept {
       *sinks[i] = sink;
       return tables(i + 1);
@@ -327,7 +458,10 @@ bool disjoint_partitions(run& job, topology_bound_input input, uint64_t ceiling,
                          const multiset_result& optimum, symbolic_masks required,
                          symbolic_masks forbidden, natural base) noexcept {
   disjoint_search s{{{job, input, ceiling, plan, price, state, totals, optimum}, required, forbidden, base}};
-  return read_inherited(job, price.reuse, input.leaves, s.seeds, s.inherited_pairs) && s.tables() &&
+  if (job.opts.resume_boxes) {
+    if (!read_terminals(job, price.reuse, input.leaves, ceiling, s.seeds, s.origins)) return false;
+  } else if (!read_inherited(job, price.reuse, input.leaves, s.seeds, s.inherited_pairs)) return false;
+  return s.tables() &&
          job.artifact("/disjoint.json", [&](byte_sink sink) noexcept { return s.report(sink); });
 }
 

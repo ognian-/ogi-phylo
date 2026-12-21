@@ -1,0 +1,4 @@
+a7_node	a10_box	a11_root	mode	test	first_site	first_states	second_site	second_states	yy_proof	yn_proof	ny_proof	nn_proof	tests	prefix_work	trial_work	suffix_tests	suffix_work
+182	92	88	limited	1	525	2	0	0	175	0	176	0	1	58912288	58912288	0	0
+186	93	89	limited	1	525	2	0	0	178	0	179	0	1	54691212	54691212	0	0
+198	96	92	limited	1	525	2	0	0	183	0	184	0	1	60351803	60351803	0	0
