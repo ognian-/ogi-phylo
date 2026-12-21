@@ -1,5 +1,7 @@
 # Larch3 research handoff after A12/B12
 
+**Current continuation.** See the [A14–A15 and B14–B15 research plan](../publication/strassen-A14-A15.md) for the Strassen pilots, the [finite optimum DAG](../publication/strassen-exchange.md) and [distinct-count experiments](topology-count/strassen-moments.md). The native baseline remains [A13/B13](../publication/A13-B13.md).
+
 21 December 2026 · [Optimal families](optimal-topologies/README.md) · [Distinct counts](topology-count/README.md) · [Latest results](../publication/A12-B12.md)
 
 **Update after recovery.** The 73 A12/B12 paths are committed at `a455c2a7`, with this recovery note at `8831c494`. [A13/B13](../publication/A13-B13.md) implements the campaign below. Use its [A14/B14 starting points](../publication/A13-B13.md#next-experiments--a14-and-b14) for the next continuation. The remainder of this note records the state at recovery.
