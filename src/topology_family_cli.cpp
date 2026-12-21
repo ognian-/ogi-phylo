@@ -38,8 +38,9 @@ constexpr char usage[] =
     "--reuse PLAN_DIR --extend SHA256 [--focus ID,ID,...] [--propagate [--pair-focus ID,ID,...]] "
     "[--if-better] [--partitioned] [--multiset]\n"
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
-    "--reuse PLAN_DIR --extend SHA256 (--disjoint | --resume-boxes [--early-stop [--recycle]] "
-    "[--priority SITE/BITS,...] [--local-focus IDS]) [--focus IDS] [--pair-focus IDS] [--split-focus IDS] "
+    "--reuse PLAN_DIR --extend SHA256 (--disjoint | --resume-boxes | --continue-boxes) "
+    "[--early-stop [--recycle | --reserve-tests K]] [--priority SITE/BITS,...] [--local-focus IDS] "
+    "[--focus IDS] [--pair-focus IDS] [--split-focus IDS [--chart-split]] "
     "[--limited-focus IDS] [--probe-work N] [--if-better] [--partitioned] [--multiset]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --release K [--random-release] "
@@ -137,6 +138,14 @@ bool options::parse(int argc, char** argv) noexcept {
     }
     if (arg == "--resume-boxes" && plan && !resume_boxes) {
       resume_boxes = true;
+      continue;
+    }
+    if (arg == "--continue-boxes" && plan && !continue_boxes) {
+      continue_boxes = true;
+      continue;
+    }
+    if (arg == "--chart-split" && plan && !chart_split) {
+      chart_split = true;
       continue;
     }
     if (arg == "--early-stop" && plan && !early_stop) {
@@ -257,6 +266,8 @@ bool options::parse(int argc, char** argv) noexcept {
         if (!numeric(256, pairs)) return false;
       } else if (arg == "--probe-work" && plan) {
         if (!numeric(1024, probe_work)) return false;
+      } else if (arg == "--reserve-tests" && plan) {
+        if (!numeric(2048, reserve_tests)) return false;
       } else if (arg == "--adaptive" && plan) {
         if (!numeric(512, adaptive)) return false;
       } else if (arg == "--release" && symbolic) {
@@ -274,16 +285,19 @@ bool options::parse(int argc, char** argv) noexcept {
       return false;
     slack = repack = target = joint = residual = true;
   }
-  const bool boxes = disjoint || resume_boxes;
+  const bool boxes = disjoint || continuation();
   return out && source && memory_mib <= (SIZE_MAX >> 21) && max_limbs <= SIZE_MAX / 4 &&
          (!(reuse || pairs) || frontier) && (!partitioned || pairs || extend) && (!adaptive || pairs) &&
          (!extend || (reuse && !pairs)) && (!focus || extend) &&
          (!propagate || extend) && (!pair_focus || boxes || (propagate && focus)) &&
-         (!boxes || (extend && !propagate && disjoint != resume_boxes)) && (!split_focus || boxes) &&
+         (!boxes || (extend && !propagate && disjoint + resume_boxes + continue_boxes == 1)) &&
+         (!split_focus || boxes) && (!chart_split || (continue_boxes && split_focus)) &&
          (!limited_focus || (boxes && probe_work)) &&
          (!probe_work || (boxes && (limited_focus || pair_focus))) &&
-         (!(early_stop || priority || local_focus) || resume_boxes) &&
+         (!(early_stop || priority || local_focus) || continuation()) &&
          (!recycle || (early_stop && probe_work)) &&
+         (!reserve_tests || (continue_boxes && limited_focus && early_stop && !recycle &&
+                             !focus && !pair_focus && !split_focus)) &&
          (!certificate || plan || bounded || direct) && !(bounded && conditional) &&
          (!slack || certificate) && (!plan || !probes || certificate) &&
          (!if_better || (slack && !probes)) &&
@@ -326,7 +340,7 @@ run::~run() {
                       "families.tsv", "questions.tsv", "wide.tsv", "triangles.tsv", "pooled.tsv", "extension.json",
                       "rounds.tsv", "deductions.tsv", "cross.tsv", "common.tsv", "best.tsv", "variants.tsv",
                       "propagation.json", "visits.tsv", "boxes.tsv", "trials.tsv", "disjoint.json",
-                      "schedule.tsv", "local.tsv"};
+                      "schedule.tsv", "local.tsv", "passes.tsv", "conditional.tsv", "inside.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 

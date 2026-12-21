@@ -36,21 +36,26 @@ LEDGER = SCHEDULE + ("local initial rejected parent questions tests stopped fres
                      "fresh_removed children_rejected open residual max_cells").split()
 
 
-def pin(folder):
-    """Check all eight A10 evidence files against the published fingerprints."""
+def checked_digest(folder, files, manifest, label):
+    """Verify each member of an ordered premise before returning its aggregate digest."""
     published = {}
-    for line in (PUBLICATION / "benchmark-a10-b10.sha256").read_text().splitlines():
+    for line in manifest.read_text().splitlines():
         digest, name = line.split()
         published[name] = digest
     aggregate = sha256()
-    for name in PINS:
+    for name in files:
         item = sha256()
         with (folder / name).open("rb") as stream:
             for chunk in iter(lambda: stream.read(1 << 20), b""):
                 aggregate.update(chunk)
                 item.update(chunk)
-        check(item.hexdigest() == published[f"{folder.name}/{name}"], f"foreign A10 {name}")
+        check(item.hexdigest() == published[f"{label}/{name}"], f"foreign {label}/{name}")
     return aggregate.hexdigest()
+
+
+def pin(folder):
+    """Check all eight A10 evidence files against the published fingerprints."""
+    return checked_digest(folder, PINS, PUBLICATION / "benchmark-a10-b10.sha256", folder.name)
 
 
 def terminals(folder):
@@ -157,18 +162,22 @@ def ordered(choices, mode, priority):
 class Continuation(Audit):
     """Reuse the A10 exact box, trial and aggregate checks with an A11 scheduler."""
 
+    premise = staticmethod(live)
+    input_schema = "larch3.disjoint.v1"
+    output_schema = "larch3.continuation.v1"
+
     def __init__(self, archive, prior, ancestor, folder, case):
-        digest, roots = live(ancestor)
+        digest, roots = self.premise(ancestor)
         old = read(ancestor / "disjoint.json")
         plan, self.panel, _, self.menu, _ = families(archive, prior, case, old["partitioned"])
         self.n = self.panel.n
         self.report = report = read(folder / "disjoint.json")
         identity = dict(source_sha256=plan["source_sha256"], conditional="conditional_upper" in plan,
                         ceiling=plan.get("conditional_upper", plan["upper"]))
-        compare(old, dict(identity, schema="larch3.disjoint.v1"), "A10 identity")
-        compare(report, dict(identity, schema="larch3.continuation.v1", premise_sha256=digest,
+        compare(old, dict(identity, schema=self.input_schema), "input identity")
+        compare(report, dict(identity, schema=self.output_schema, premise_sha256=digest,
                              initial=old["residual"], inherited=old["residual"], clauses=0),
-                "A11 identity")
+                "continuation identity")
         self.live = {i: (row,) for i, row in roots.items()}
         self.modes = stage_map(report, roots.keys())
         self.local = selection(report["local_focus"], roots.keys())
@@ -211,9 +220,23 @@ class Continuation(Audit):
                     break
         return tests, work, stopped, closed, fresh
 
+    def choices(self, root, mode):
+        return ranked(self.n, self.menu, root)
+
+    def probe(self, box, root, choices, mode, setup, finish):
+        # A negative balance can consume more than the next credit.
+        # Clamp only the usable allowance. Keep the outstanding debt.
+        budgeted = self.limit and mode in ("limited", "pair")
+        allowance = max(0, self.limit + self.balance) if budgeted else 0
+        budget = allowance - setup if budgeted else None
+        outcome = self.sweep(root, choices, mode, budget)
+        if budgeted and self.recycle:
+            self.balance += self.limit - setup - outcome[1] - finish
+        return allowance, outcome
+
     def seed(self, box, source):
         mode = self.modes.get(box, "carry")
-        label = f"A10 box {box}"
+        label = f"input box {box}"
         schedule = next(self.schedule, None)
         check(schedule is not None, f"missing schedule at {label}")
         setup, finish = (number(schedule[k]) for k in ("setup", "finish"))
@@ -221,18 +244,11 @@ class Continuation(Audit):
         mass = natural(source["mass"])
         root = self.box(box, 0, need, ban, mass)
         selected = mode != "carry" and not root.rejected
-        choices = ranked(self.n, self.menu, root) if selected else []
+        choices = self.choices(root, mode) if selected else []
         check(bool(setup) == bool(finish) == selected, f"unexpected setup or finish charge at {label}")
-
-        # A negative balance can consume more than the next credit.
-        # Clamp only the usable allowance. Keep the outstanding debt.
-        budgeted = self.limit and mode in ("limited", "pair")
-        allowance = max(0, self.limit + self.balance) if budgeted else 0
-        budget = allowance - setup if budgeted else None
-        tests, work, stopped, closed, fresh = self.sweep(root, choices, mode, budget)
+        allowance, outcome = self.probe(box, root, choices, mode, setup, finish)
+        tests, work, stopped, closed, fresh = outcome
         spent = setup + work + finish
-        if budgeted and self.recycle:
-            self.balance += self.limit - spent
         check(max(allowance, spent, abs(self.balance)) < 1 << 64, f"schedule overflow at {label}")
         timing = dict(box=box, seed=number(source["seed"]), mode=mode, setup=setup, trials=work,
                       finish=finish, spent=spent, allowance=allowance, carry=max(0, self.balance),

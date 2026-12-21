@@ -28,6 +28,8 @@
 
 [A11 and B11](../../publication/A11-B11.md) compare exact intersections of candidate families across schedules. The largest estimated d2 chart shrinks by a factor of 170⅔. On a shared 20-tip d6 subtree, exactly 1/969 of the admissible refinements attain the local minimum with a fixed reference at the stem. The global count keeps all admissible refinements of this subtree.
 
+[A12 and B12](../../publication/A12-B12.md) reduce the d2 candidate count by a factor of 50,081 and the maximum chart by 2.25. For the shared d6 subtree the fixed reference and a relaxed exterior each give 2,027,025 tied trees. The two sets are disjoint. The conditional chart keeps the full vector of root states so both sets can be recovered.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

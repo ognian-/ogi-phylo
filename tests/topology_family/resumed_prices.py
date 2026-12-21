@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
-"""Check all A11 winning witnesses and exact mode choices on resumed boxes.
+"""Check A11 and A12 winning witnesses and exact mode choices on resumed boxes.
 
 Run python3 -B tests/topology_family/resumed_prices.py R21_ARCHIVE A7_RUN
-A10_RUN A11_RUN [--case d2] [--output DIR]. For each inherited root, compare
-all four mode fractions and both winning price components with pinned A10.
-For new proofs only the chosen mode has a witness. Use resumed.py alongside
-this audit to check trial ranking, work allowances and disjoint coverage.
+PRIOR_RUN CURRENT_RUN [--continued] [--case d2] [--output DIR]. By default
+check A11 against A10. Use --continued to check A12 against A11, including
+the protected and extra trial costs. For each inherited root, compare all
+four mode fractions and both winning price components with its pinned source.
+For new proofs only the chosen mode has a witness. Use resumed.py or continued.py
+alongside this audit to check trial ranking, work allowances and disjoint coverage.
 """
 
 import argparse
@@ -20,7 +22,6 @@ from pair_residual import natural
 from profiles import CASES, compare, masks
 from projections import records
 from questions import families
-from resumed import SCHEDULE, VISITS, live
 from target import number
 from wide import price_rows
 
@@ -48,18 +49,44 @@ def compare_inherited(prior, current, proofs):
     old = snapshots(prior, [a for _, a, _ in proofs])
     new = snapshots(current, [b for _, _, b in proofs])
     for seed, a, b in proofs:
-        compare(new[b], old[a], f"A10 box {seed}")
+        compare(new[b], old[a], f"inherited box {seed}")
     return len(proofs)
 
 
 class Continuation(Replay):
-    def __init__(self, archive, before, current, case, menu, report):
+    def __init__(self, archive, before, current, case, menu, report, passes=None):
         super().__init__(archive, before, current, case, menu)
         self.proofs = []
         self.early = report["early_stop"]
         self.budget = report["probe_work"]
+        self.passes = passes
+        self.reserve = report["reserve_tests"] if passes is not None else 0
         check(type(self.early) is bool and type(self.budget) is int and
               0 <= self.budget < 1 << 64, "invalid price policy")
+        check(type(self.reserve) is int and 0 <= self.reserve < 1 << 64, "invalid protected count")
+        if self.reserve:
+            check(self.early and self.budget and not report["recycle"] and report["limited_focus"] and
+                  not any(report[k] for k in ("pair_focus", "focus", "split_focus")),
+                  "invalid protected price policy")
+
+    def check_passes(self, visit, schedule, first, first_work):
+        row = next(self.passes, None)
+        check(row is not None, "missing trial passes")
+        compare(row, dict(box=visit["seed"], first=str(first), first_work=str(first_work),
+                          extra=str(number(visit["tests"]) - first),
+                          extra_work=str(number(visit["work"]) - first_work)), "pricing passes")
+        setup = number(schedule["setup"])
+        check(number(row["menu"]) + number(row["order"]) == setup, "trial setup mismatch")
+        if self.reserve and visit["mode"] == "limited":
+            # The protected prefix was already priced before the extra allowance
+            # was assigned. Only the remaining trial costs compete for that share.
+            share = number(row["share"])
+            if first == number(visit["questions"]) or (schedule["closed"] == "1" and row["extra"] == "0"):
+                check(share == 0, "protected prefix left no untested prices")
+            check(number(schedule["allowance"]) == setup + first_work + share,
+                  "extra price allowance mismatch")
+        else:
+            check(row["share"] == "0", "extra allowance outside protected sweep")
 
     def sweep(self, root, visit, schedule, mode):
         """Check each nonempty trial cell and detect complete exclusions."""
@@ -73,17 +100,21 @@ class Continuation(Replay):
         allowance = number(schedule["allowance"])
         setup = number(schedule["setup"])
         limited = bool(self.budget) and mode in ("limited", "pair")
-        work = 0
+        protected = min(self.reserve, maximum) if mode == "limited" else 0
+        work = first_work = 0
         closed = replace = False
         marginals = {}
         start = self.audit.total.proofs
         flags = 0
         for index in range(1, tests + 1):
             check(not self.early or not closed, "trial after conclusive price")
-            check(not limited or setup + work < allowance, "trial after allowance exhausted")
+            check(index <= protected or not limited or setup + work < allowance,
+                  "trial after allowance exhausted")
             previous = self.audit.total.proofs, self.audit.total.rejected
             cost, flags = self.trial(root, mode, index, marginals)
             work += cost
+            if index <= protected:
+                first_work += cost
             # Empty cells have no proof. Every other cell must be rejected
             # for the trial to exclude the entire parent.
             priced = self.audit.total.proofs - previous[0]
@@ -92,9 +123,12 @@ class Continuation(Replay):
             closed |= rejected == priced
             replace |= bool(flags) or mode == "split"
         stopped = tests < maximum and not (self.early and closed)
+        check(tests >= protected or closed, "missing protected price")
         check(not stopped or (limited and setup + work >= allowance), "unexplained trial cutoff")
         compare(visit, dict(stopped=str(int(stopped)), work=str(work)), "trial work")
         compare(schedule, dict(closed=str(int(closed)), trials=str(work)), "scheduled prices")
+        if self.passes is not None:
+            self.check_passes(visit, schedule, min(protected, tests), first_work)
         self.trial_count += tests
         self.trial_work += work
         if mode != "carry":
@@ -111,8 +145,8 @@ class Continuation(Replay):
         banned = masks(source["forbidden"], self.n)
         root = self.box(seed, 0, expected, banned)
         check(root.need == expected and root.ban == banned and root.mass == natural(source["mass"]),
-              "repriced root differs from A10 domain")
-        check(not root.rejected and source["rejected"] == "0", "inconsistent A10 decision")
+              "repriced root differs from inherited domain")
+        check(not root.rejected and source["rejected"] == "0", "inconsistent inherited decision")
         self.proofs.append((seed, number(source["proof"]), self.audit.total.proofs))
         self.initial += root.mass
         parent = 0 if mode == "carry" else root.index
@@ -144,10 +178,16 @@ class Continuation(Replay):
         self.residual += mass
 
 
-def check_case(archive, a7, a10, current, case):
+def check_case(archive, a7, prior_run, current, case, continued=False):
     folder = "target-d10" if case == "d10" else f"plan-{case}"
-    before, prior, after = a7 / folder, a10 / folder, current / folder
-    digest, roots = live(prior)
+    before, after = a7 / folder, current / folder
+    if continued:
+        import continued as inputs
+        prior = inputs.source(prior_run, case)
+    else:
+        import resumed as inputs
+        prior = prior_run / folder
+    digest, roots = inputs.live(prior)
     previous = read(prior / "disjoint.json")
     report = read(after / "disjoint.json")
     plan, _, _, questions, _ = families(archive, a7, case, previous["partitioned"])
@@ -157,23 +197,25 @@ def check_case(archive, a7, a10, current, case):
               f"changed pricing premise {name}")
     menu = {(q.site, q.states): q for q in questions}
     stages = stage_map(report, roots.keys())
-    replay = Continuation(archive, before, after, case, menu, report)
-    visits = records(after / "visits.tsv", VISITS)
-    schedule = records(after / "schedule.tsv", SCHEDULE)
+    passes = records(after / "passes.tsv", inputs.PASSES) if continued else None
+    replay = Continuation(archive, before, after, case, menu, report, passes)
+    visits = records(after / "visits.tsv", inputs.VISITS)
+    schedule = records(after / "schedule.tsv", inputs.SCHEDULE)
     for seed, source in roots.items():
         visit, item = next(visits, None), next(schedule, None)
         check(visit is not None and item is not None, f"missing resumed box {seed}")
         replay.resume(seed, source, visit, item, stages.get(seed, "carry"))
-    for table in (visits, schedule, replay.boxes, replay.trials):
-        check(next(table, None) is None, "unreferenced continuation record")
+    for table in (visits, schedule, replay.boxes, replay.trials, passes):
+        check(table is None or next(table, None) is None, "unreferenced continuation record")
 
     audit = replay.audit
     common = common_price(audit, before, after, menu) if replay.live else None
     audit.finish()
     inherited = compare_inherited(prior, after, replay.proofs)
     check(inherited == len(roots) == audit.stages["inherited"].proofs, "incomplete root price replay")
-    check(str(replay.initial) == previous["residual"], "initial mass differs from A10 survivors")
-    expected = dict(schema="larch3.continuation.v1", source_sha256=plan["source_sha256"],
+    check(str(replay.initial) == previous["residual"], "initial mass differs from prior survivors")
+    schema = "larch3.continuation.v2" if continued else "larch3.continuation.v1"
+    expected = dict(schema=schema, source_sha256=plan["source_sha256"],
                     ceiling=audit.pricing.target, conditional=case == "d10",
                     premise_sha256=digest, roots=len(roots), boxes=replay.box_count, clauses=0,
                     open=replay.live, initial=str(replay.initial), inherited=str(replay.initial),
@@ -189,10 +231,10 @@ def check_case(archive, a7, a10, current, case):
         check(not any(k.startswith("common_") for k in report), "common price without survivors")
         check(next(records(after / "common.tsv", COMMON), None) is None, "unexpected common decision")
     compare(report, expected, "continuation pricing")
-    return dict(case=case, target=audit.pricing.target, total=audit.total.report(),
+    matched = "a11_prices_matched" if continued else "a10_prices_matched"
+    return dict({matched: inherited}, case=case, target=audit.pricing.target, total=audit.total.report(),
                 stages={k: v.report() for k, v in audit.stages.items()},
-                a10_prices_matched=inherited, trials=replay.trial_count,
-                trial_work=replay.trial_work, selected=replay.selected,
+                trials=replay.trial_count, trial_work=replay.trial_work, selected=replay.selected,
                 open=replay.live, residual=str(replay.residual), common=common)
 
 
@@ -200,21 +242,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("a7", type=Path)
-    parser.add_argument("a10", type=Path)
+    parser.add_argument("prior", type=Path)
     parser.add_argument("current", type=Path)
+    parser.add_argument("--continued", action="store_true", help="check A12 against pinned A11")
     parser.add_argument("--case", choices=CASES)
-    parser.add_argument("--output", type=Path, help="write resumed-prices-CASE.json per audited case")
+    parser.add_argument("--output", type=Path,
+                        help="write resumed-prices-CASE.json or continued-prices-CASE.json")
     args = parser.parse_args()
+    prefix = "continued" if args.continued else "resumed"
+    matched = "a11_prices_matched" if args.continued else "a10_prices_matched"
     for case in [args.case] if args.case else CASES:
-        result = check_case(args.archive, args.a7, args.a10, args.current, case)
+        result = check_case(args.archive, args.a7, args.prior, args.current, case, args.continued)
         stats = result["total"]
-        print(f"{case} {result['a10_prices_matched']} inherited prices matched, "
+        print(f"{case} {result[matched]} inherited prices matched, "
               f"{stats['proofs']} prices, {stats['rejected']} rejected, {stats['ties']} tied maxima, "
               f"{result['trials']} trials, {result['open']} live boxes", flush=True)
         if args.output:
             args.output.mkdir(parents=True, exist_ok=True)
             data = json.dumps(result, indent=2, sort_keys=True) + "\n"
-            (args.output / f"resumed-prices-{case}.json").write_text(data)
+            (args.output / f"{prefix}-prices-{case}.json").write_text(data)
 
 
 if __name__ == "__main__":

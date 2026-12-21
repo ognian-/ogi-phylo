@@ -23,7 +23,10 @@ struct priced_extension : extension_base {
     best_stats stats{};
     if (!price_best(input, ceiling, plan, price, state, need(), avoid(), memory, work,
                     best, exclude, err, stats)) return false;
-    const auto cost = work.used - start;
+    return record_price(stats, work.used - start);
+  }
+
+  bool record_price(const best_stats& stats, uint64_t cost) noexcept {
     pricing_work += cost;
     if (!write_uint(variants, ++proofs) || !number(variants, stats.winner)) return false;
     for (size_t i = 0; i < 4; ++i)

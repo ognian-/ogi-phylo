@@ -9,14 +9,16 @@ namespace matsen::larch3::family_commands::premise {
 
 // The external pin attests to the preceding search and its proofs. Read
 // each file once so that extraction sees exactly the bytes that were pinned.
-inline bool pinned(run& job, bool disjoint, string_view (&data)[8], buffer<uint8_t> (&raw)[7]) noexcept {
+template<size_t N>
+bool pinned(run& job, bool disjoint, string_view (&data)[N + 1], buffer<uint8_t> (&raw)[N]) noexcept {
+  static_assert(N == 7 || N == 9);
   const char* names[]{disjoint ? "/disjoint.json" : "/propagation.json",
                       disjoint ? "/boxes.tsv" : "/rounds.tsv",
                       disjoint ? "/trials.tsv" : "/deductions.tsv",
                       disjoint ? "/visits.tsv" : "/cross.tsv",
-                      "/best.tsv", "/variants.tsv", "/common.tsv"};
+                      "/best.tsv", "/variants.tsv", "/common.tsv", "/schedule.tsv", "/local.tsv"};
   size_t total = data[0].size();
-  for (size_t i = 0; i < 7; ++i) {
+  for (size_t i = 0; i < N; ++i) {
     raw[i] = buffer<uint8_t>{job.memory, true};
     if (!job.premise(names[i], raw[i], data[i + 1])) return false;
     const auto n = data[i + 1].size();

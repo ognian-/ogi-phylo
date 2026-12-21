@@ -163,7 +163,7 @@ bool run::frontier(topology_bound_input input, uint64_t ceiling, const hierarchy
     if (!math.decimal(optimum.count, trees)) return false;
   }
   const auto counted = work.used;
-  if (opts.disjoint || opts.resume_boxes) {
+  if (opts.disjoint || opts.continuation()) {
     if (!disjoint_partitions(*this, input, ceiling, plan, price, state, math, optimum, required, banned, left))
       return false;
   } else if (opts.propagate) {
@@ -299,6 +299,7 @@ bool run::frontier(topology_bound_input input, uint64_t ceiling, const hierarchy
     if (opts.propagate) j.field("propagated", true);
     if (opts.disjoint) j.field("disjoint", true);
     if (opts.resume_boxes) j.field("resumed_boxes", true);
+    if (opts.continue_boxes) j.field("continued_boxes", true);
     if (opts.multiset) {
       j.key("multiset").object();
       if (optimum.count.count) j.field("score", optimum.score);

@@ -26,6 +26,8 @@
 
 [A11 and B11](../../publication/A11-B11.md) resume each surviving A10 box directly. Testing every pair in two d2 boxes establishes two more shared clade decisions. On d10, testing 525/2 first closes three families at 628. Early stopping preserves the fixed run's survivors using 11% less work. The interval stays at 628–629.
 
+[A12 and B12](../../publication/A12-B12.md) prove three new shared d2 decisions by targeting the last counterexamples. On d6, 45 of 50 subtree responses minimize cost for at least one parent sequence. This bounds the number of global optima by 11.2011% of the surviving candidate count. On d10, balanced order removes 53.64% of candidates in two tests per target. Promoting both historical questions removes 0.06% over the same prefix. The final families coincide and the interval stays at 628–629.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.
