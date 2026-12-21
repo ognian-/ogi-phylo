@@ -14,6 +14,10 @@ struct weighted_child {
 struct weighted_events {
   run& job;
   family_math& math;
+  // A separate memo can resolve a pair of binary columns on one split.
+  // In paired mode the input, child histograms and output all use the
+  // nine product states 1 + 3*(x-1) + y-1 for x,y in {1,2,3}.
+  const bool paired{};
 
   // Only free, deterministic multisets are shared between queries. Their
   // counts depend on the 15 multiplicities, never on a clade or a column.
@@ -27,6 +31,7 @@ struct weighted_events {
   buffer<slot> memo{job.memory, true};
   size_t cached{};
   buffer<uint64_t> choose{job.memory, true};
+  uint8_t combine[16][16]{};
 
   // Both lists are projected to the cut in the original named tip coordinates,
   // with the cut itself required.  A nonzero site is one-based.  For constant

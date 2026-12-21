@@ -125,8 +125,7 @@ struct resolver {
       if (!scale(a, factor)) return overflow();
       for (size_t j = 0; j < right.count; ++j) {
         const auto& b = cache.counts[right.begin + j];
-        const unsigned common = a.mask & b.mask;
-        if (!accumulate(ways[common ? common : a.mask | b.mask], a, b)) return overflow();
+        if (!accumulate(ways[cache.combine[a.mask][b.mask]], a, b)) return overflow();
       }
     }
     return true;
@@ -425,7 +424,8 @@ struct evaluator {
         !states.resize(tree.tips + tree.regions.size(), job.err)) return false;
     const auto* col = site ? input.columns + site - 1 : nullptr;
     const unsigned base = col ? col->reference_mask : 1;
-    if (!base || base >= 16) return invalid("invalid Fitch reference mask");
+    const unsigned limit = cache.paired ? 9 : 15;
+    if (!base || base > limit) return invalid("invalid Fitch reference mask");
     natural one;
     if (!math.one(one)) return false;
     for (size_t i = 0; i < tree.tips; ++i) states[i].ways[base] = one;
@@ -434,7 +434,7 @@ struct evaluator {
       if (!job.work.take(col->size)) return false;
       for (size_t i = 0; i < col->size; ++i) {
         const auto d = col->deviations[i];
-        if (d.leaf >= input.leaves || !d.mask || d.mask >= 16 ||
+        if (d.leaf >= input.leaves || !d.mask || d.mask > limit ||
             (i && d.leaf <= col->deviations[i - 1].leaf))
           return invalid("invalid Fitch deviation");
         states[d.leaf].ways[base] = {};
@@ -443,6 +443,14 @@ struct evaluator {
     }
     if (cache.choose.empty()) {
       if (!job.work.take(4096) || !cache.choose.resize(4096, job.err)) return false;
+      auto join = [](unsigned a, unsigned b) noexcept { return (a & b) ? a & b : a | b; };
+      for (unsigned i = 1; i <= limit; ++i)
+        for (unsigned j = 1; j <= limit; ++j) {
+          const auto a = i - 1, b = j - 1;
+          cache.combine[i][j] = cache.paired
+              ? 3 * (join(1 + a / 3, 1 + b / 3) - 1) + join(1 + a % 3, 1 + b % 3)
+              : join(i, j);
+        }
       for (size_t n = 0; n < 64; ++n) {
         cache.choose[64 * n] = cache.choose[64 * n + n] = 1;
         for (size_t k = 1; k < n; ++k)
@@ -499,6 +507,7 @@ struct evaluator {
         ++found;
         for (size_t k = 1; k < 16; ++k) {
           if (!site && k > 1 && r.ways[k]) return invalid("nonconstant weighted replacement");
+          if (cache.paired && k > 9 && r.ways[k]) return invalid("invalid pair mask");
           if (!math.literal(r.ways[k], state.ways[k])) return false;
         }
         break;

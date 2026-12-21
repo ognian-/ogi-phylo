@@ -38,7 +38,8 @@ struct options {
       bounded{}, slack{}, tight{}, multiset{}, if_better{}, grammar{}, read_grammar{}, repack{}, target{},
       random_release{}, stars{}, direct{}, factor{}, refactor{}, joint{}, residual{}, frontier{}, partitioned{},
       propagate{}, disjoint{}, resume_boxes{}, continue_boxes{}, early_stop{}, recycle{}, chart_split{},
-      responses{}, blocks{}, regions{}, reroot{}, exchange{}, moments{}, suffix{}, locality{};
+      responses{}, blocks{}, regions{}, reroot{}, exchange{}, moments{}, suffix{}, locality{},
+      interfaces{}, overlaps{}, compact{}, lift{}, cover{}, distinguish{};
   bool continuation() const noexcept { return resume_boxes || continue_boxes; }
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;

@@ -1,6 +1,6 @@
 #pragma once
 
-#include "topology_family_suffix.hpp"
+#include "topology_family_suffix_cover.hpp"
 
 namespace matsen::family::suffix_detail {
 
@@ -13,6 +13,7 @@ struct reducer {
   topology_bound_meter& work;
   error& err;
   suffix_stats stats{};
+  cover_plan cover{memory, work, err, stats.cover};
   buffer<size_t> begin{memory, true}, addresses{memory, true}, representatives{memory, true};
   buffer<uint64_t> wider{memory, true}, strict{memory, true}, scratch{memory, true};
   size_t count{}, width{};
@@ -147,6 +148,7 @@ struct reducer {
 
   bool reduce(size_t k, uint64_t* key) noexcept {
     if (!count) return true;
+    if (cover.active && !cover.saturate(k, key)) return false;
     if (!work.take(3 * width)) return false;
     for (auto& x : scratch) x = 0;
     bool any{};

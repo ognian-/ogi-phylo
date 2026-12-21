@@ -2,6 +2,8 @@
 
 #include "topology_family_cross.hpp"
 #include "topology_family_events.hpp"
+#include "topology_family_overlaps.hpp"
+#include "topology_family_marked.hpp"
 #include "topology_family_junction.hpp"
 #include "topology_family_regions.hpp"
 
@@ -14,11 +16,12 @@ constexpr uint64_t placement = 0x34108000000;
 constexpr size_t sites[]{735, 891, 1170, 1692};
 constexpr uint16_t accept[]{1u << 1, 1u << 5, (1u << 1) | (1u << 9), (1u << 1) | (1u << 5)};
 enum stage { native, pooled, hierarchy, paired, combined, minimum, pilot, handoff,
-             interiors, both, combined_regions, site166, events, placed, refined, stages };
+             interiors, both, combined_regions, site166, events, placed, refined, stages, forest = stages, context, joint, extended };
 constexpr const char* names[]{"native", "pooled", "hierarchy", "paired", "combined", "minimum",
                               "a13_pilot", "handoff", "regions_only", "native_regions",
-                              "combined_regions", "site166", "events", "placement", "minimum_placement"};
-static_assert(sizeof(names) / sizeof(*names) == stages);
+                              "combined_regions", "site166", "events", "placement", "minimum_placement",
+                              "overlap_forest", "conditional", "intersection"};
+static_assert(sizeof(names) / sizeof(*names) == extended);
 
 struct box_record {
   size_t context{};
@@ -40,9 +43,19 @@ struct analysis {
   cross_panel panel{outside, input, cut, width};
   regional_cache local{job, input};
   weighted_events counter{job, math};
+  overlap_analysis overlap{job, math, counter, local, panel, input, cut, {}};
+  marked_panel marked{panel, local, math, s.ceiling};
+  byte_sink final_rows{}, distinctions{};
+  size_t conclusion() const noexcept {
+    return job.opts.distinguish ? (job.opts.overlaps ? joint : context) : job.opts.overlaps ? forest : refined;
+  }
+  bool enabled(size_t i) const noexcept {
+    return i < stages || (i == forest && job.opts.overlaps) ||
+           (i == context && job.opts.distinguish) || (i == joint && job.opts.overlaps && job.opts.distinguish);
+  }
   buffer<box_record> records{memory};
-  natural denominator{}, totals[stages]{};
-  size_t boxes[stages]{};
+  natural denominator{}, totals[extended]{};
+  size_t boxes[extended]{};
   byte_sink regions{}, frequencies{}, replacements{};
   size_t box{};
   uint64_t occurrences{}, covers{};
@@ -261,6 +274,79 @@ struct analysis {
       return a.equal(check, filtered ? kept : all, "incorrect root event histogram");
     }
 
+    // For a fixed exterior the only variable charges are the stem
+    // mismatches. Linearity gives their exact sum over one common interior
+    // family without any independence assumption between columns.
+    bool compare_prices() noexcept {
+      if (a.box != 3 && a.box != 6) return true;
+      auto& panel = a.panel;
+      auto sink = a.distinctions;
+      auto& math = a.math;
+      const auto checkpoint = math.checkpoint();
+      struct sample { natural ways[16]{}; };
+      buffer<sample> data{a.memory, true};
+      buffer<natural> prices{a.memory, true};
+      if (!data.resize(panel.patterns.size(), a.err) || !prices.resize(panel.order.size(), a.err))
+        return false;
+      for (size_t g = 0; g < data.size(); ++g) {
+        auto& f = data[g].ways;
+        const auto& pattern = panel.patterns[g];
+        natural total{};
+        if (!distribution(pattern.site, true, f)) return false;
+        for (size_t m = 1; m < 16; ++m)
+          if (!math.add(total, f[m], total)) return false;
+        if (!a.equal(total, kept, "inconsistent attachment histogram")) return false;
+      }
+      for (size_t i = 0; i < prices.size(); ++i) {
+        natural k{};
+        if (!math.literal(panel.score(i), k) || !math.mul(k, kept, prices[i])) return false;
+        for (size_t g = 0; g < data.size(); ++g) {
+          if (!a.work.take(16)) return false;
+          const auto& p = panel.patterns[g];
+          for (size_t m = 1; m < 16; ++m) {
+            const auto v = data[g].ways[m];
+            if (!v.count) continue;
+            const auto loss = panel.penalty(i, g, p.bases[m]);
+            natural cost{};
+            if (!math.literal(uint64_t(loss), k) || !math.mul(k, v, cost) ||
+                !math.add(prices[i], cost, prices[i])) return false;
+          }
+        }
+      }
+      for (size_t i = 0; i < prices.size(); ++i)
+        for (size_t j = i + 1; j < prices.size(); ++j) {
+          uint64_t lo = panel.score(i), hi = panel.score(i), offset = panel.score(j);
+          size_t varying{};
+          for (size_t g = 0; g < data.size(); ++g) {
+            if (!a.work.take(16)) return false;
+            const auto& p = panel.patterns[g];
+            int low = 1'000'001, high = -1'000'001;
+            for (size_t m = 1; m < 16; ++m) {
+              if (!data[g].ways[m].count) continue;
+              const int diff = panel.penalty(i, g, p.bases[m]) - panel.penalty(j, g, p.bases[m]);
+              if (diff < low) low = diff;
+              if (diff > high) high = diff;
+            }
+            if (low > high) return a.invalid("empty distinguishing domain");
+            varying += low != high;
+            if (low < 0) { offset += uint64_t(-low); hi += uint64_t(high - low); }
+            else { lo += uint64_t(low); hi += uint64_t(high); }
+          }
+          int cmp{};
+          if (!math.compare(prices[i], prices[j], cmp)) return false;
+          const bool same = lo == offset && hi == offset;
+          if (same && cmp) return a.invalid("inconsistent equality");
+          const char* decision = same ? "equal" : (cmp || varying == 1) ? "separate" : "unresolved";
+          // Both extrema are written relative to the same unsigned offset.
+          if (!write_uint(sink, a.box) || !a.s.number(sink, i + 1) || !a.s.number(sink, j + 1) ||
+              !a.s.number(sink, lo) || !a.s.number(sink, hi) || !a.s.number(sink, offset) ||
+              !a.s.number(sink, varying) || !a.s.digits(sink, prices[i]) ||
+              !a.s.digits(sink, prices[j]) || !sink.write("\t") || !sink.write(decision) ||
+              !sink.write("\n")) return false;
+        }
+      return math.rewind(checkpoint);
+    }
+
     bool original() const noexcept { return a.box == 4 || a.box == 7; }
 
     bool prepare_placement() noexcept {
@@ -351,7 +437,8 @@ struct analysis {
     box = seed.leaf;
     partition p{*this};
     if (!s.load(seed) || !p.initialize(rec.trees) || !p.compile()) return false;
-    natural bounds[stages]{};
+    if (job.opts.distinguish && !p.compare_prices()) return false;
+    natural bounds[extended]{};
     const auto add = [&](stage i, uint64_t weight, natural n) noexcept {
       natural k{}, contribution{};
       return math.literal(weight, k) && math.mul(k, n, contribution) &&
@@ -414,13 +501,40 @@ struct analysis {
         if (!take_smaller(p.reduced[1], best[1])) return false;
         ++covers;
       }
+      if (conclusion() != refined) {
+        natural covered = best[1], tested = best[1], both_bounds = best[1];
+        size_t ids[64]{};
+        if (p.parts.size() > 64) return invalid("too many event regions");
+        for (size_t k = 0; k < p.parts.size(); ++k) ids[k] = p.parts[k].index;
+        if (job.opts.distinguish) {
+          natural amount{};
+          if (!marked.apply(box, key.id, p.need(), p.avoid(), ids, p.parts.size(), amount) ||
+              !take_smaller(amount, tested)) return false;
+        }
+        if (job.opts.overlaps && gap) {
+          natural amount = p.reduced[1];
+          if (!overlap.apply(box, key.id, p.need(), p.avoid(), p.children.data(), ids,
+                             p.parts.size(), p.root, p.reduced[1], amount) ||
+              !take_smaller(amount, covered)) return false;
+        }
+        // Compare upper bounds on the same interior, never multiply pass rates.
+        if (!take_smaller(covered, both_bounds) || !take_smaller(tested, both_bounds) ||
+            (job.opts.overlaps && !add(forest, w, covered)) ||
+            (job.opts.distinguish && !add(context, w, tested)) ||
+            (conclusion() == joint && !add(joint, w, both_bounds)) ||
+            !write_uint(final_rows, box) || !s.number(final_rows, key.id) ||
+            !s.number(final_rows, w) || !s.digits(final_rows, best[1]) ||
+            !s.digits(final_rows, covered) || !s.digits(final_rows, tested) ||
+            !s.digits(final_rows, both_bounds) || !final_rows.write("\n")) return false;
+      }
       if (!add(pilot, w, candidate) || !add(handoff, w, previous) ||
           !add(events, w, four) || !add(placed, w, corrected) || !add(refined, w, best[1]) ||
           !s.number(replacements, gap ? 3 : 0) || !s.number(replacements, gap) ||
           !s.number(replacements, placed_gap) || !s.digits(replacements, best[0]) ||
           !s.digits(replacements, best[1]) || !replacements.write("\n")) return false;
     }
-    for (size_t i = 0; i < stages; ++i) {
+    for (size_t i = 0; i <= conclusion(); ++i) {
+      if (!enabled(i)) continue;
       boxes[i] += bounds[i].count != 0;
       if (!math.add(totals[i], bounds[i], totals[i])) return false;
     }
@@ -439,11 +553,40 @@ struct analysis {
     return regions.flush() && frequencies.flush() && replacements.flush() && local.write();
   }
 
+  bool selected() noexcept {
+    if (!job.opts.distinguish) return solve();
+    return job.artifact("/distinguish.tsv", [&](byte_sink out) noexcept {
+      marked.sink = out;
+      return job.artifact("/stem-prices.tsv", [&](byte_sink x) noexcept {
+        distinctions = x;
+        return x.write("box\tleft\tright\tlo\thi\toffset\tvarying\tleft_sum\tright_sum\tdecision\n") &&
+               marked.header() && solve() && x.flush() && out.flush();
+      });
+    });
+  }
+
+  bool extensions() noexcept {
+    if (conclusion() == refined) return solve();
+    return job.artifact("/refined.tsv", [&](byte_sink z) noexcept {
+      final_rows = z;
+      if (!z.write("box\tclass\tways\tprevious\tforest\tconditional\tintersection\n")) return false;
+      if (job.opts.overlaps) {
+        if (!job.artifact("/overlaps.tsv", [&](byte_sink out) noexcept {
+              overlap.sink = out;
+              return overlap.header() && selected() && out.flush();
+            })) return false;
+      } else if (!selected()) return false;
+      return z.flush();
+    });
+  }
+
   bool report(byte_sink sink) noexcept {
     buffer<char> mass{memory, true}, kept{memory, true};
-    if (!math.decimal(denominator, mass) || !math.decimal(totals[refined], kept)) return false;
+    if (!math.decimal(denominator, mass) || !math.decimal(totals[conclusion()], kept)) return false;
     json_writer j{sink};
-    return j.object().field("schema", "larch3.regional-substitution.v1")
+    j.object();
+    if (conclusion() != refined) j.field("method", names[conclusion()]);
+    return j.field("schema", "larch3.regional-substitution.v1")
         .field("source_sha256", job.pin).field("premise_sha256", job.opts.extend)
         .field("scope", "unrestricted_optimum_count_upper")
         .field("score", s.ceiling).field("boxes", records.size()).field("reroot", job.opts.reroot)
@@ -463,13 +606,14 @@ struct analysis {
             frequencies = y;
             return job.artifact("/replacements.tsv", [&](byte_sink z) noexcept {
               replacements = z;
-              return solve();
+              return extensions();
             });
           });
         })) return false;
     if (!job.artifact("/uppers.tsv", [&](byte_sink sink) noexcept {
           if (!sink.write("method\tupper\tdenominator\tboxes\n")) return false;
-          for (size_t i = 0; i < stages; ++i) {
+          for (size_t i = 0; i <= conclusion(); ++i) {
+            if (!enabled(i)) continue;
             int cmp{};
             if (!math.compare(totals[i], denominator, cmp)) return false;
             if (cmp > 0 || !totals[i].count) return invalid("inconsistent optimum count interval");

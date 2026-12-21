@@ -1,0 +1,5 @@
+menu	full_joins	subsets	singleton	pooled	ties	fewest_trees	ties_at_fewest	paid_work	starts	first	necessary_histories	check_joins	optima_on_sample
+starts	11015	1023	634	630	256	2	1	0	52-menu,57-menu	-	52-menu,57-menu	790	16777216
+paid	11015	1023	633	629	256	2	1	2183748	-	52-menu,57-menu	52-menu,57-menu	666	16777216
+all_starts	11015	1024	633	629	960	11	4	1082940	12-forced,12-menu,34-forced,34-menu,48-forced,48-menu,52-forced,52-menu,57-forced,57-menu	12-menu	12-forced,12-menu,34-forced,34-menu,48-forced,48-menu,52-forced,52-menu,57-forced,57-menu	8932	74081859087537100800000000
+mixed	11015	1048575	633	629	565248	2	2	1082940	52-menu,57-menu	12-menu	52-menu,57-menu	1228	1857520926720

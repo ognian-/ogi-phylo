@@ -1,4 +1,5 @@
 #include "topology_family_blocks.hpp"
+#include "topology_family_interfaces.hpp"
 #include "topology_family_regions.hpp"
 
 namespace matsen::larch3::family_commands {
@@ -17,6 +18,7 @@ struct panel {
   family_math& math{e.totals};
   const size_t words{e.width};
   regional_cache cache{job, e.input};
+  interface_panel interfaces{e};
   symbolic_result hierarchy{mem};
   buffer<uint64_t> shared{mem}, extra{mem};
   buffer<block> cuts{mem};
@@ -152,6 +154,7 @@ struct panel {
       size_t id{};
       if (!cache.solve(common, {}, key, regional_mode::hierarchy, id) ||
           !work.take(cuts.size() + 1) || !cuts.push({i, id}, err)) return false;
+      if (job.opts.interfaces && !interfaces.add(common, key)) return false;
       const auto& r = cache.entries[id];
       if (!write_mask(out, key, words) || !e.number(out, tips) || !e.number(out, r.variable) ||
           !e.number(out, r.count) || !e.number(out, r.total) || !e.number(out, r.functions) ||
@@ -264,7 +267,7 @@ struct panel {
   // A joint survivor must satisfy *all* proved implications at once.
   // Recount their intersection on the original grammar rather than
   // subtracting possibly overlapping rejected subfamilies.
-  bool close(size_t box, bool dead, natural prior) noexcept {
+  bool close(size_t index, size_t box, bool dead, natural prior) noexcept {
     if (!write_uint(closure, box) || !closure.write("\t")) return false;
     for (size_t j = 0; j < added.size(); ++j) {
       const auto& q = menu.rows[added[j]];
@@ -293,6 +296,8 @@ struct panel {
         if (!factors(box, p, bound) || !math.compare(bound, prior, cmp)) return false;
         if (cmp > 0) return e.invalid(box, "closure gained optimum candidates");
         if (bound.count) {
+          if (job.opts.interfaces && !interfaces.analyze(box, focus[index], menu, tree, p, bound))
+            return false;
           ++retained;
           cells = p.max_cells;
           if (!math.add(closure_upper, bound, closure_upper) ||
@@ -357,7 +362,7 @@ struct panel {
         if (cmp > 0) final_cells = cells;
       }
     }
-    return close(seed.leaf, rejected || !bound.count, bound) &&
+    return close(index, seed.leaf, rejected || !bound.count, bound) &&
            math.add(candidates, seed.mass, candidates) && math.add(upper, bound, upper) &&
            write_uint(boxes, seed.leaf) && e.digits(boxes, seed.mass) && e.digits(boxes, bound) &&
            e.digits(boxes, cells) && boxes.write("\n");
@@ -408,9 +413,10 @@ struct panel {
   bool tables(size_t i = 0) noexcept {
     const char* names[]{"/block-boxes.tsv", "/block-responses.tsv", "/block-placements.tsv",
                         "/block-counterexamples.tsv", "/block-prices.tsv", "/block-repriced.tsv",
-                        "/block-closure.tsv"};
-    byte_sink* sinks[]{&boxes, &responses, &placements, &exceptions, &prices, &repriced, &closure};
-    if (i == 7) return solve();
+                        "/block-closure.tsv", "/interfaces.tsv", "/interfaces-prices.tsv", "/interfaces-pairs.tsv"};
+    byte_sink* sinks[]{&boxes, &responses, &placements, &exceptions, &prices, &repriced, &closure,
+                          &interfaces.ledger, &interfaces.prices, &interfaces.pairs};
+    if (i == (job.opts.interfaces ? 10 : 7)) return solve();
     return job.artifact(names[i], [&](byte_sink sink) noexcept {
       *sinks[i] = sink;
       return tables(i + 1);
@@ -668,6 +674,9 @@ bool blocks(priced_extension& e) noexcept {
          p.tables() &&
          e.job.artifact("/block-required.tsv", [&](byte_sink out) noexcept { return p.requirements(out); }) &&
          p.cache.write() &&
+         (!e.job.opts.interfaces || e.job.artifact("/interfaces.json", [&](byte_sink out) noexcept {
+            return p.interfaces.report(out);
+          })) &&
          e.job.artifact("/blocks.json", [&](byte_sink out) noexcept { return p.report(out); });
 }
 

@@ -3,8 +3,10 @@
 // that it contains an unrestricted optimum or is displayed by a given DAG.
 #include "topology_family_commands.hpp"
 #include "topology_certify_intake.hpp"
+#include "topology_family_factor_exchange.hpp"
 
 #include <ogi/fallible_sort_u64.hpp>
+#include <ogi/fnv1a.hpp>
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -65,6 +67,7 @@ struct exchange_chart {
   size_t universal{}, cuts{}, factors{};
   uint64_t optimum{UINT64_MAX};
   natural one{}, total{}, best{}, largest{};
+  compact_metrics compact{};
 
   bool invalid(const char* message) noexcept { return fail(err, errc::invalid_graph, 0, message); }
   bool equal(natural x, natural y, const char* message) noexcept {
@@ -81,7 +84,8 @@ struct exchange_chart {
 
   // Every founder supplies exactly one binary split per nontrivial clade.
   // Keep the child containing the lowest named rank first, including across words.
-  bool absorb(const graph& g, const buffer<uint64_t>& leaves, unsigned bit) noexcept {
+  bool absorb(const graph& g, const buffer<uint64_t>& leaves, unsigned bit,
+              buffer<size_t>& index) noexcept {
     buffer<size_t> by_node{memory, true};
     buffer<uint64_t> candidate{memory, true};
     if (!work.take(g.nodes.size()) || !by_node.resize(g.nodes.size(), err) ||
@@ -114,11 +118,32 @@ struct exchange_chart {
         }
       }
       size_t id{};
-      for (; id < spans.size(); ++id) {
-        if (!work.take(words)) return false;
+      const auto same = [&](size_t row) noexcept {
         size_t w{};
-        while (w < words && candidate[w] == mask(id)[w]) ++w;
-        if (w == words) break;
+        while (w < words && candidate[w] == mask(row)[w]) ++w;
+        return w == words;
+      };
+      if (index.empty()) {
+        for (; id < spans.size(); ++id) {
+          if (!work.take(words)) return false;
+          if (same(id)) break;
+        }
+      } else {
+        // The hash is an address hint. Validate every collision by full
+        // equality of the multiword named mask.
+        if (!work.take(words)) return false;
+        auto h = ogi::fnv1a_init();
+        for (auto word : candidate) h = ogi::fnv1a_word_fold(h, word);
+        h ^= h >> 32;
+        h ^= h >> 16;
+        size_t at = h & (index.size() - 1);
+        while (index[at]) {
+          if (!work.take(words)) return false;
+          if (same(index[at] - 1)) break;
+          at = (at + 1) & (index.size() - 1);
+        }
+        if (!index[at]) index[at] = spans.size() + 1;
+        id = index[at] - 1;
       }
       if (id == spans.size()) {
         if (!push(spans, span{leaf ? 1 : spans[a].tips + spans[b].tips, rank}) ||
@@ -149,6 +174,18 @@ struct exchange_chart {
     if (!topology_intake::collect_leaves(job.source, true, tips, work, err) || !math.one(one)) return false;
     if (tips.size() < 2) return invalid("exchange requires at least two named tips");
     words = (tips.size() - 1) / 64 + 1;
+    buffer<size_t> index{memory, true};
+    if (job.opts.compact) {
+      // Tips and root coincide. Each founder can contribute at most
+      // n-2 other internal clades. Leave at least one free slot.
+      uint64_t bound{};
+      if (!checked_mul(tips.size() - 2, founders, bound) ||
+          !checked_add(bound, tips.size() + 1, bound) || bound > SIZE_MAX / 4)
+        return fail(err, errc::overflow, 0, "exchange clade index overflows");
+      size_t capacity = 1;
+      while (capacity < 2 * bound) capacity *= 2;
+      if (!work.take(capacity) || !index.resize(capacity, err)) return false;
+    }
     for (unsigned i = 0; i < founders; ++i) {
       graph extra{};
       buffer<uint64_t> names{memory, true};
@@ -158,7 +195,7 @@ struct exchange_chart {
         return false;
       const auto& g = i ? extra : job.source;
       if (!topology_intake::check_routes(g, memory, work, nullptr, nullptr, err) ||
-          !absorb(g, i ? names : tips, 1u << i)) return false;
+          !absorb(g, i ? names : tips, 1u << i, index)) return false;
     }
     const auto compare = [](void* data, uint64_t a, uint64_t b, int& diff) noexcept {
       auto& self = *static_cast<exchange_chart*>(data);
@@ -175,6 +212,28 @@ struct exchange_chart {
     };
     if (!ogi::controlled_fallible_sort_u64(order.data(), order.size(), compare, this, {&work, swap}))
       return false;
+    // In the compact mode the production order defines the rank of a
+    // witness. Sort by the mask of the child containing the lowest tip.
+    if (job.opts.compact) {
+      for (auto& m : spans) {
+        if (!work.take()) return false;
+        auto item = m.split;
+        m.split = none;
+        while (item != none) {
+          const auto next = splits[item].next;
+          auto* at = &m.split;
+          while (*at != none) {
+            int diff{};
+            if (!compare(this, splits[item].left, splits[*at].left, diff)) return false;
+            if (diff < 0) break;
+            at = &splits[*at].next;
+          }
+          splits[item].next = *at;
+          *at = item;
+          item = next;
+        }
+      }
+    }
     root = order[order.size() - 1];
     if (spans[root].tips != tips.size() || spans[root].founders != all)
       return invalid("different founder roots");
@@ -568,7 +627,35 @@ struct exchange_chart {
     return equal(states[states.size() - 1].count, best, "incomplete optimal founder grammar");
   }
 
-  bool components() noexcept {
+  // Every production occurs in a founder that displays *all* common
+  // clades. Propagate the nearest boundary down each incoming edge.
+  // Two occurrences of a named child must agree on both ancestors.
+  bool propagate_owners() noexcept {
+    for (size_t j = order.size(); j--;) {
+      if (!work.take()) return false;
+      const auto m = order[j];
+      auto& c = spans[m];
+      if (c.tips > 1 && c.founders == all) {
+        c.structural = m;
+        if (c.states == 1) c.owner = m;
+      }
+      if (c.owner == none || c.structural == none) return invalid("unreached exchange boundary");
+      for (auto k = c.split; k != none; k = splits[k].next) {
+        if (!work.take()) return false;
+        const size_t children[]{splits[k].left, splits[k].right};
+        for (auto x : children) {
+          auto& child = spans[x];
+          if (child.owner != none && (child.owner != c.owner || child.structural != c.structural))
+            return invalid("different common ancestors at named child");
+          child.owner = c.owner;
+          child.structural = c.structural;
+        }
+      }
+    }
+    return true;
+  }
+
+  bool scan_owners() noexcept {
     // A clade belongs to the innermost universal boundary containing it.
     // Numeric masks respect strict inclusion. Every common clade is a
     // structural boundary, but only a full live rectangle is an optimal one.
@@ -586,6 +673,11 @@ struct exchange_chart {
       }
       if (c.owner == none) return invalid("no exchange component");
     }
+    return true;
+  }
+
+  bool components() noexcept {
+    if (!(job.opts.compact ? propagate_owners() : scan_owners())) return false;
     buffer<natural> local{memory, true};
     if (!work.take(states.size()) || !local.resize(states.size(), err)) return false;
     natural product = one;
@@ -611,6 +703,7 @@ struct exchange_chart {
       local[i] = one;  // already accounted for as an independent factor
     }
     if (!equal(product, best, "exchange product differs from whole optimum count")) return false;
+    if (job.opts.compact) return true; // verified again by nested state messages
     // Freeze the rest of the grammar to first and last optimal founders
     // when available. An arbitrary optimum can instead be reconstructed
     // by selecting the first or last productive split at each live state.
@@ -807,7 +900,8 @@ struct exchange_chart {
   bool summary(byte_sink sink) noexcept {
     json_writer j{sink};
     j.object()
-        .field("schema", "larch3.founder-exchange.v1")
+        .field("schema", job.opts.compact ? "larch3.compact-founder-exchange.v1" :
+                                          "larch3.founder-exchange.v1")
         .field("scope", "binary_recombination_at_equal_named_clades")
         .field("global_coverage", false)
         .field("locality", job.opts.locality)
@@ -828,6 +922,13 @@ struct exchange_chart {
         .field("common_internal", universal)
         .field("exchangeable_internal", cuts)
         .field("nontrivial_factors", factors);
+    if (job.opts.compact)
+      j.field("messages", compact.messages)
+          .field("response_spans", compact.spans)
+          .field("response_vectors", compact.vectors)
+          .field("response_entries", compact.entries)
+          .field("swap_cells", compact.cells)
+          .field("mismatch_cells", compact.mismatches);
     const auto value = [&](const char* key, natural n) noexcept {
       digits.clear();
       if (!math.decimal(n, digits)) return false;
@@ -844,14 +945,26 @@ struct exchange_chart {
   }
 
   bool execute() noexcept {
-    if (!prepare() || !forward() || !local_partition() || !reverse()) return false;
-    for (auto m : order) if (!check_partition(m)) return false;
+    if (!prepare() || !forward() || !local_partition()) return false;
+    if (job.opts.compact) {
+      for (const auto& c : spans) {
+        if (!work.take()) return false;
+        if (c.tips > 1 && c.founders == all) {
+          ++universal;
+          cuts += c.states == 1;
+        }
+      }
+    } else {
+      if (!reverse()) return false;
+      for (auto m : order) if (!check_partition(m)) return false;
+    }
     if (!compile() || !components()) return false;
     return readback("/states.tsv", [&](byte_sink out) noexcept { return write_states(out); }) &&
            readback("/rules.tsv", [&](byte_sink out) noexcept { return write_rules(out); }) &&
            replay() &&
-           job.artifact("/exchange.tsv", [&](byte_sink out) noexcept { return write_cuts(out, false); }) &&
-           job.artifact("/interfaces.tsv", [&](byte_sink out) noexcept { return write_cuts(out, true); }) &&
+           (job.opts.compact ? compact_exchange<exchange_chart>{*this}.execute() :
+             (job.artifact("/exchange.tsv", [&](byte_sink out) noexcept { return write_cuts(out, false); }) &&
+              job.artifact("/interfaces.tsv", [&](byte_sink out) noexcept { return write_cuts(out, true); }))) &&
            (!job.opts.locality ||
             job.artifact("/locality.tsv", [&](byte_sink out) noexcept { return locality(out); })) &&
            job.artifact("/RESULT.json", [&](byte_sink out) noexcept { return summary(out); });

@@ -30,6 +30,10 @@
 
 [A13 and B13](../../publication/A13-B13.md) preserve tied Fitch response grammars and couple them to the adjoining hierarchy. On d6, at most 0.007992% of the candidates can be globally optimal. On d2, a pair sweep proves four further clade decisions. On d10, joint absence cuts leave 0.1106% of the conditional candidates. The interval stays at 628–629.
 
+[A14 and B14](../../publication/A14-B14.md) filter disjoint interiors on d6 and identify common regional requirements on d2. They also build the finite seven-founder d10 grammar and test which named subtrees can be exchanged freely.
+
+[A15 and B15](../../publication/A15-B15.md) use shared one-change splits on d6 and exact exterior contractions on d2. The respective upper bounds on the number of global optima fall by factors of 152,992,464 and 189,270 from A14. An [expanded d10 grammar](../../publication/A15-founders.md) contains 4.978072476 × 10¹⁰⁰ named trees at 629. The global interval remains 628–629.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

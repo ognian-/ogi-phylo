@@ -1,0 +1,24 @@
+#pragma once
+
+#include "topology_family_priced.hpp"
+#include "topology_family_regions.hpp"
+
+namespace matsen::larch3::family_commands {
+
+// A separate cache keeps the A14 comparison and its audit trail intact.
+struct interface_panel {
+  priced_extension& e;
+  run& job{e.job};
+  regional_cache cache{job, e.input};
+  buffer<uint64_t> masks{job.memory};
+  buffer<size_t> common{job.memory};
+  byte_sink ledger{}, prices{}, pairs{};
+  natural prior{}, upper{}, split{};
+  size_t boxes{}, focused{}, tests{}, equal{}, separated{};
+  bool add(symbolic_masks hierarchy, const uint64_t* cut) noexcept;
+  bool analyze(size_t box, bool focus, const question_set&, const symbolic_result&,
+               const profile_report&, natural bound) noexcept;
+  bool report(byte_sink) noexcept;
+};
+
+}  // namespace matsen::larch3::family_commands

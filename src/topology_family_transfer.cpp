@@ -199,7 +199,7 @@ constexpr string_view receipt_header =
 constexpr string_view donor_header =
     "record\ttarget\tperfect\tpositive\tbase\tdirect_n\tdirect_d\tpacked_n\tpacked_d\trejected\twork\tpacking\n";
 constexpr unsigned capacity = 32;
-constexpr const char* labels[] = {"input", "prefix", "singles", "pairs", "triples"};
+constexpr const char* labels[] = {"input", "prefix", "singles", "pairs", "triples", "joint"};
 
 struct stage {
   natural mass{}, cells{};
@@ -226,7 +226,12 @@ struct study {
   unsigned n{};
   byte_sink prices{}, clauses{}, counts{}, pieces{};
   size_t tested{}, strict{}, selected{}, custom{}, hits[4]{};
-  stage all[5]{};
+  stage all[6]{};
+  byte_sink screen{}, joint{};
+  unsigned end{4};
+  size_t scanned{}, enlarged{}, joint_tests{}, joint_strict{};
+  uint64_t screen_work{}, joint_work{};
+  bool growing{}, bundles{};
   uint64_t menu_work{}, bank_work{}, transfer_work{};
   hash_text best_pin{}, absent_pin{}, receipt_pin{};
   bool automatic{};
@@ -334,7 +339,7 @@ struct study {
         !math.import_count(local, p.max_cells, cells) || !math.add(result.mass, mass, result.mass) ||
         !max(cells, result.cells)) return false;
     ++result.pieces;
-    return mode != 4 || (write_uint(pieces, box) && s.number(pieces, result.pieces) &&
+    return mode != end || (write_uint(pieces, box) && s.number(pieces, result.pieces) &&
                          s.list(need) && s.list(s.avoid()) && s.digits(pieces, mass) &&
                          s.digits(pieces, cells) && pieces.write("\n"));
   }
@@ -347,7 +352,32 @@ struct study {
     unsigned length{}, crosses[capacity]{};
     buffer<unsigned> cuts{panel.memory, true};
     unsigned prefix{};
-    stage results[5]{};
+    stage results[6]{};
+    unsigned grow{}, bundle{}, spare{};
+    question reserve[capacity]{};
+    question_set pool{panel.memory};
+    char tags[capacity][32]{};
+    size_t pieces_seen{};
+
+    bool offer(question q) noexcept {
+      if (length == capacity) return panel.invalid(box, "transfer menu overflow");
+      for (unsigned k = 0; k < length; ++k) {
+        uint64_t hit{}, a{}, b{};
+        if (!s.work.take(s.width)) return false;
+        for (size_t w = 0; w < s.width; ++w) {
+          const auto x = available[k].mask[w], y = q.mask[w];
+          hit |= x & y;
+          a |= x & ~y;
+          b |= y & ~x;
+        }
+        if (hit && a && b) {
+          crosses[k] |= 1u << length;
+          crosses[length] |= 1u << k;
+        }
+      }
+      available[length++] = q;
+      return true;
+    }
 
     bool prepare() noexcept {
       const auto start = s.work.used;
@@ -360,21 +390,7 @@ struct study {
             !s.totals.compare(yes, results[0].mass, order)) return false;
         if (order > 0) return panel.invalid(box, "transfer question exceeds input count");
         if (!yes.count || !order) continue;
-        for (unsigned k = 0; k < length; ++k) {
-          uint64_t hit{}, a{}, b{};
-          if (!s.work.take(s.width)) return false;
-          for (size_t w = 0; w < s.width; ++w) {
-            const auto x = available[k].mask[w], y = q.mask[w];
-            hit |= x & y;
-            a |= x & ~y;
-            b |= y & ~x;
-          }
-          if (hit && a && b) {
-            crosses[k] |= 1u << length;
-            crosses[length] |= 1u << k;
-          }
-        }
-        available[length++] = q;
+        if (!offer(q)) return false;
       }
       panel.menu_work += s.work.used - start;
       return true;
@@ -390,8 +406,7 @@ struct study {
       return true;
     }
 
-    bool certificate(const transfer_receipt& claim) noexcept {
-      auto out = panel.prices;
+    bool certificate(const transfer_receipt& claim, byte_sink out) noexcept {
       if (!claim.proposal) return s.work.take(claim.certificate.size()) && out.write(claim.certificate);
       if (claim.proposal->empty()) return out.write("-");
       bool first = true;
@@ -405,6 +420,222 @@ struct study {
         first = false;
       }
       return true;
+    }
+
+    // Screen all two-sided supports before joint pricing. This is purely
+    // a proposal order. The selected questions are always priced again.
+    struct ranked {
+      size_t row{};
+      uint64_t num{}, den{};
+    };
+
+    bool precedes(ranked a, ranked b, bool& earlier) noexcept {
+      const auto x = __uint128_t(a.num) * b.den, y = __uint128_t(b.num) * a.den;
+      earlier = x > y;
+      if (x != y) return true;
+      const auto& c = pool.rows[a.row];
+      const auto& d = pool.rows[b.row];
+      int cmp{};
+      if (!s.totals.compare(c.yes_cells, d.yes_cells, cmp) ||
+          (!cmp && !s.totals.compare(c.yes_mass, d.yes_mass, cmp))) return false;
+      earlier = cmp < 0;
+      return true;
+    }
+
+    bool evidence(byte_sink out, transfer_receipt& claim, uint64_t delta) noexcept {
+      return s.number(out, claim.active) && out.write("\t") && out.write(claim.kind) &&
+             s.number(out, claim.numerator) && s.number(out, claim.denominator) &&
+             s.number(out, claim.base) && s.number(out, claim.direct) &&
+             s.number(out, claim.direct_den) && s.number(out, delta) && out.write("\t") &&
+             certificate(claim, out) && out.write("\n");
+    }
+
+    bool expand() noexcept {
+      const auto start = s.work.used;
+      if (!questions(s.input, s.state, s.need(), s.avoid(), results[0].mass,
+                     s.job.opts.max_limbs, s.totals, s.memory, s.work, pool, s.err)) return false;
+      ranked best[capacity]{};
+      unsigned size{};
+      const auto free = capacity - length;
+      const auto limit = grow + bundle < free ? grow + bundle : free;
+      for (size_t j = 0; limit && j < pool.rows.size(); ++j) {
+        const auto& item = pool.rows[j];
+        const auto* key = pool.masks.data() + item.begin;
+        if (!s.work.take(1 + length * s.width)) return false;
+        bool old{};
+        for (unsigned k = 0; k < length; ++k)
+          old |= !__builtin_memcmp(key, available[k].mask, s.width * sizeof(uint64_t));
+        if (old) continue;
+        auto out = panel.screen;
+        transfer_receipt claim{panel.bank};
+        buffer<repack_term> proposal{s.memory, true};
+        claim.proposal = &proposal;
+        const auto before = s.work.used;
+        if (!s.child(key, false, [&]() noexcept {
+              return price_transfer(s.input, s.ceiling, s.plan, s.price, s.state, s.need(), s.avoid(),
+                                    s.memory, s.work, claim, s.err);
+            })) return false;
+        const auto delta = s.work.used - before;
+        ++panel.scanned;
+        if (!write_uint(out, box) || !s.number(out, item.site) || !s.number(out, item.states) ||
+            !s.digits(out, item.yes_mass) || !s.digits(out, item.yes_cells) ||
+            !evidence(out, claim, delta)) return false;
+        ranked trial{j, claim.numerator, claim.denominator};
+        if (__uint128_t(claim.direct) * trial.den > __uint128_t(trial.num) * claim.direct_den)
+          trial = {j, claim.direct, claim.direct_den};
+        if (!s.work.take(size + 1)) return false;
+        unsigned rank{};
+        for (; rank < size; ++rank) {
+          bool earlier{};
+          if (!precedes(trial, best[rank], earlier)) return false;
+          if (earlier) break;
+        }
+        if (rank == limit) continue;
+        if (size < limit) ++size;
+        for (unsigned k = size - 1; k > rank; --k) best[k] = best[k - 1];
+        best[rank] = trial;
+      }
+      for (unsigned i = 0; i < size; ++i) {
+        const auto& q = pool.rows[best[i].row];
+        auto* text = tags[i];
+        size_t pos = sizeof(tags[i]);
+        auto put = [&](size_t n) noexcept {
+          do { text[--pos] = char('0' + n % 10); } while (n /= 10);
+        };
+        put(q.states);
+        text[--pos] = '/';
+        put(q.site);
+        if (!s.work.take(sizeof(tags[i]))) return false;
+        const question item{{text + pos, sizeof(tags[i]) - pos}, pool.masks.data() + q.begin};
+        if (i >= grow) reserve[spare++] = item;
+        else if (!offer(item)) return false;
+      }
+      panel.screen_work += s.work.used - start;
+      panel.enlarged += size - spare;
+      return true;
+    }
+
+    // Check an entire disjoint assignment again, with all positive and
+    // negative choices present. Only strict prices remove a branch.
+    bool signed_price(string_view name, string_view value, bool& strict) noexcept {
+      const auto before = s.work.used;
+      transfer_receipt claim{panel.bank};
+      buffer<repack_term> proposal{s.memory, true};
+      claim.proposal = &proposal;
+      if (!price_transfer(s.input, s.ceiling, s.plan, s.price, s.state, s.need(), s.avoid(),
+                          s.memory, s.work, claim, s.err)) return false;
+      const auto delta = s.work.used - before;
+      strict = claim.kind == "dual" || claim.kind == "direct";
+      ++panel.joint_tests;
+      panel.joint_strict += strict;
+      panel.joint_work += delta;
+      results[5].pricing += delta;
+      ++results[5].probes;
+      auto out = panel.joint;
+      s.families = out;
+      const bool ok = write_uint(out, box) && s.number(out, pieces_seen) &&
+                      out.write("\t") && out.write(name) && out.write("\t") && out.write(value) &&
+                      s.list(s.need()) && s.list(s.avoid()) && evidence(out, claim, delta);
+      s.families = panel.pieces;
+      return ok;
+    }
+
+    // When singleton probes stall, try one larger conjunction. Remove
+    // expensive literals only after proving the smaller conjunction. If
+    // a conjunction is inconclusive, leave the original piece untouched.
+    bool bundle_test(const question* order, unsigned size, unsigned mask,
+                     string_view drop, bool& closed) noexcept {
+      const auto bn = s.forbidden.size();
+      for (unsigned j = 0; j < size; ++j)
+        if ((mask & (1u << j)) && !s.append(s.forbidden, order[j].mask)) return false;
+      return signed_price(drop, "bundle", closed) && s.forbidden.resize(bn, s.err);
+    }
+
+    bool partition(natural mass) noexcept {
+      auto keep = [&]() noexcept { return panel.count(5, results[5], box); };
+      if (!bundle) return keep();
+      question order[capacity]{};
+      natural weight[capacity]{};
+      unsigned size{};
+      const auto rn = s.required.size(), bn = s.forbidden.size();
+      for (unsigned i = 0; i < length + spare; ++i) {
+        const auto& q = i < length ? available[i] : reserve[i - length];
+        natural yes{};
+        int cmp{};
+        if (!s.child(q.mask, true, [&]() noexcept { return s.intersect(rn, yes); }) ||
+            !s.totals.compare(yes, mass, cmp)) return false;
+        if (cmp > 0) return panel.invalid(box, "bundle question exceeds its premise");
+        if (!yes.count || !cmp) continue;
+        if (!s.work.take(size + 1)) return false;
+        unsigned rank = size++;
+        while (rank) {
+          if (!s.totals.compare(weight[rank - 1], yes, cmp)) return false;
+          if (cmp >= 0) break;
+          order[rank] = order[rank - 1];
+          weight[rank] = weight[rank - 1];
+          --rank;
+        }
+        order[rank] = q;
+        weight[rank] = yes;
+      }
+      if (!size) return keep();
+      unsigned mask = size == capacity ? ~0u : (1u << size) - 1;
+      bool closed{};
+      if (!bundle_test(order, size, mask, "-", closed)) return false;
+      if (!closed) return keep();
+      for (unsigned i = 0; i < size && (mask & (mask - 1)); ++i) {
+        const auto smaller = mask & ~(1u << i);
+        if (!bundle_test(order, size, smaller, order[i].name, closed)) return false;
+        if (closed) mask = smaller;
+      }
+      // The unlisted all-absent branch is now certified. Partition the
+      // rest by first presence and freshly check each nonempty child.
+      for (unsigned i = 0; i < size; ++i) {
+        if (!(mask & (1u << i))) continue;
+        const auto& q = order[i];
+        if (!s.child(q.mask, true, [&]() noexcept {
+              natural yes{};
+              if (!s.intersect(rn, yes)) return false;
+              return !yes.count || (signed_price(q.name, "first", closed) && (closed || keep()));
+            }) || !s.append(s.forbidden, q.mask)) return false;
+      }
+      return s.forbidden.resize(bn, s.err);
+    }
+
+    bool refine() noexcept {
+      const auto rn = s.required.size(), bn = s.forbidden.size();
+      natural mass{};
+      if (!s.intersect(rn, mass)) return false;
+      if (!mass.count) return true;
+      ++pieces_seen;
+      bool closed{};
+      if (!signed_price("-", "-", closed)) return false;
+      // In an expanded menu try either sign on every two-sided question.
+      // Carry a forced complement immediately into the next test. A failed
+      // probe on both sides preserves the whole unresolved choice.
+      for (unsigned i = 0; !closed && grow && i < length; ++i) {
+        const auto& q = available[i];
+        const auto before = s.required.size();
+        natural yes{};
+        int cmp{};
+        if (!s.child(q.mask, true, [&]() noexcept { return s.intersect(before, yes); }) ||
+            !s.totals.compare(yes, mass, cmp)) return false;
+        if (cmp > 0) return panel.invalid(box, "transfer piece grew on refinement");
+        if (!yes.count || !cmp) continue;
+        bool no_loss{}, yes_loss{};
+        if (!s.child(q.mask, false, [&]() noexcept { return signed_price(q.name, "0", no_loss); }) ||
+            !s.child(q.mask, true, [&]() noexcept { return signed_price(q.name, "1", yes_loss); }))
+          return false;
+        closed = no_loss && yes_loss;
+        if (!closed && no_loss) {
+          if (!s.append(s.required, q.mask)) return false;
+          mass = yes;
+        }
+        if (!closed && yes_loss && (!s.append(s.forbidden, q.mask) ||
+                                    !s.totals.sub(mass, yes, mass))) return false;
+      }
+      return (closed || partition(mass)) &&
+             s.required.resize(rn, s.err) && s.forbidden.resize(bn, s.err);
     }
 
     bool test(unsigned group, unsigned width, string_view& text) noexcept {
@@ -459,7 +690,7 @@ struct study {
           !s.number(prices, claim.denominator) || !s.number(prices, claim.base) ||
           !s.number(prices, claim.direct) || !s.number(prices, claim.direct_den) ||
           !s.number(prices, spent) || !s.number(prices, strict) || !s.number(prices, redundant) ||
-          !prices.write("\t") || !certificate(claim) || !prices.write("\n")) return false;
+          !prices.write("\t") || !certificate(claim, prices) || !prices.write("\n")) return false;
       if (!strict || redundant) return true;
       ++panel.hits[width];
       auto clauses = panel.clauses;
@@ -515,7 +746,10 @@ struct study {
         if (!panel.reader.push(reduced, left)) return false;
         for (auto bits = left; bits; bits &= bits - 1) ++degree[__builtin_ctz(bits)];
       }
-      if (!forced && reduced.empty()) return panel.count(mode, results[mode], box);
+      if (!forced && reduced.empty()) {
+        if (mode == 5) return refine();
+        return panel.count(mode, results[mode], box);
+      }
       if (!s.work.take(length * s.width)) return false;
       unsigned pivot{};
       if (forced) pivot = unsigned(__builtin_ctz(forced));
@@ -536,20 +770,25 @@ struct study {
       results[0].counting = s.work.used - start;
       if (!results[0].mass.count) return panel.invalid(box, "empty transfer input");
       if (text) {
-        if (!prepare()) return false;
+        if (!prepare() || ((grow || bundle) && !expand())) return false;
         for (unsigned width = 0; width <= 3; ++width)
           if (!combinations(width, 0, width, 0, *text)) return false;
       }
-      for (unsigned i = 1; i <= 4; ++i) {
+      for (unsigned i = 1; i <= panel.end; ++i) {
         const auto before = s.work.used;
         if (!text) {
-          if (i == 4 && (!write_uint(panel.pieces, box) || !s.number(panel.pieces, 1) ||
+          if (i == panel.end && (!write_uint(panel.pieces, box) || !s.number(panel.pieces, 1) ||
                          !s.list(s.need()) || !s.list(s.avoid()) ||
                          !s.digits(panel.pieces, results[0].mass) ||
                          !s.digits(panel.pieces, results[0].cells) || !panel.pieces.write("\n"))) return false;
           results[i] = results[0];
         } else if (!visit(i, 0, 0)) return false;
         results[i].counting = s.work.used - before;
+        if (i == 5) {
+          results[i].counting -= results[i].pricing;
+          results[i].probes += results[4].probes;
+          results[i].pricing += results[4].pricing;
+        }
         int order{};
         if (!s.totals.compare(results[i].mass, results[i < 3 ? 0 : i - 1].mass, order))
           return false;
@@ -558,7 +797,7 @@ struct study {
       int order{};
       if (!s.totals.compare(results[3].mass, results[1].mass, order)) return false;
       if (order > 0) return panel.invalid(box, "transfer pair closure exceeds prefix count");
-      for (unsigned i = 0; i < 5; ++i) {
+      for (unsigned i = 0; i <= panel.end; ++i) {
         auto& dst = panel.all[i];
         const auto& src = results[i];
         if (!s.totals.add(dst.mass, src.mass, dst.mass) || !panel.max(src.cells, dst.cells) ||
@@ -598,9 +837,33 @@ struct study {
     if (!topology_receipt_detail::load_bytes(job.opts.transfer, data, work, err) ||
         !work.take(s.seeds.roots.size()) || !seen.resize(s.seeds.roots.size(), err)) return false;
     string_view text{reinterpret_cast<const char*>(data.data()), data.size()};
-    const bool local = text.starts_with("box\tpriority\n");
+    // Replay charges the read-back of each saved artifact. Exclude that
+    // I/O from the deterministic ledger, while keeping it on the job meter.
+    transfer_work = work.used - start;
+    bundles = text.starts_with("box\tgrow\tbundle\tpriority\n");
+    if (!bundles && !text.starts_with("box\tgrow\tpriority\n")) return run_boxes(text, seen);
+    growing = true;
+    end = 5;
+    return job.artifact("/transfer-screen.tsv", [&](byte_sink a) noexcept {
+      screen = a;
+      return job.artifact("/transfer-joint.tsv", [&](byte_sink b) noexcept {
+        joint = b;
+        return screen.write("box\tsite\tstates\tyes_mass\tyes_cells\tactive_rows\tkind\tnumerator\t"
+                            "denominator\tbase\tdirect_n\tdirect_d\twork\tcertificate\n") &&
+               joint.write("box\tpiece\tquestion\tanswer\trequired\tforbidden\tactive_rows\tkind\t"
+                           "numerator\tdenominator\tbase\tdirect_n\tdirect_d\twork\tcertificate\n") &&
+               run_boxes(text, seen);
+      });
+    });
+  }
+
+  bool run_boxes(string_view text, buffer<uint8_t>& seen) noexcept {
+    const auto start = work.used;
+    const bool local = growing || text.starts_with("box\tpriority\n");
     automatic = local || text.starts_with("box\n");
-    const auto header = local ? string_view{"box\tpriority\n"} : automatic ? string_view{"box\n"} : receipt_header;
+    const auto header = bundles ? string_view{"box\tgrow\tbundle\tpriority\n"} :
+                        growing ? string_view{"box\tgrow\tpriority\n"} :
+                        local ? string_view{"box\tpriority\n"} : automatic ? string_view{"box\n"} : receipt_header;
     if (!digest(text, receipt_pin) || !reader.header(text, header)) return false;
     bool reset{};
     s.families = pieces;
@@ -613,14 +876,30 @@ struct study {
       while (i < seen.size() && s.seeds.roots[i].leaf != box) ++i;
       if (i == seen.size() || seen[i]) return invalid(box, "unknown or repeated transfer box");
       seen[i] = 1;
+      uint64_t grow{}, bundle{};
       if (local) {
         // A per-box override changes only the questions. This box still
         // starts from the original authenticated continuation, so prior
         // exclusions must be proved again if their effect is desired.
-        string_view fields[2];
-        if (!reader.row(text, fields)) return false;
-        if (fields[1] != "-") {
-          if (!preferences(fields[1])) return false;
+        string_view list;
+        if (bundles) {
+          string_view fields[4];
+          if (!reader.row(text, fields) || !premise::number(fields[1], grow) || grow > capacity ||
+              !premise::number(fields[2], bundle) || !bundle || bundle > capacity)
+            return invalid(box, "expected growth and nonzero bundle limits up to 32");
+          list = fields[3];
+        } else if (growing) {
+          string_view fields[3];
+          if (!reader.row(text, fields) || !premise::number(fields[1], grow) || grow > capacity)
+            return invalid(box, "expected a growth limit up to 32");
+          list = fields[2];
+        } else {
+          string_view fields[2];
+          if (!reader.row(text, fields)) return false;
+          list = fields[1];
+        }
+        if (list != "-") {
+          if (!preferences(list)) return false;
           ++custom;
           reset = true;
         } else if (reset) {
@@ -630,6 +909,8 @@ struct study {
       } else if (automatic) text = text.substr(tab + 1);
       ++selected;
       branch b{*this, box};
+      b.grow = unsigned(grow);
+      b.bundle = unsigned(bundle);
       if (!s.load(s.seeds.roots[i]) || !b.solve(&text)) return false;
     }
     if (!selected) return invalid(0, "empty transfer receipt set");
@@ -638,20 +919,21 @@ struct study {
       branch b{*this, s.seeds.roots[i].leaf};
       if (!s.load(s.seeds.roots[i]) || !b.solve(nullptr)) return false;
     }
-    for (unsigned i = 0; i < 5; ++i)
+    for (unsigned i = 0; i <= end; ++i)
       if (!emit(0, i, all[i])) return false;
     int order{};
     if (!math.compare(all[0].mass, s.base, order)) return false;
     if (order > 0) return invalid(0, "transfer input exceeds the original family");
-    transfer_work = work.used - start;
-    return prices.flush() && clauses.flush() && counts.flush() && pieces.flush();
+    transfer_work += work.used - start;
+    return (!growing || (screen.flush() && joint.flush())) &&
+           prices.flush() && clauses.flush() && counts.flush() && pieces.flush();
   }
 
   bool report(byte_sink sink) noexcept {
     buffer<char> mass{memory, true}, cells{memory, true};
-    if (!math.decimal(all[4].mass, mass) || !math.decimal(all[4].cells, cells)) return false;
+    if (!math.decimal(all[end].mass, mass) || !math.decimal(all[end].cells, cells)) return false;
     json_writer j{sink};
-    j.object().field("schema", "larch3.transfer.v1")
+    j.object().field("schema", growing ? "larch3.transfer.v2" : "larch3.transfer.v1")
         .field("source_sha256", job.pin).field("ceiling", s.ceiling).field("conditional", true)
         .field("premise_sha256", job.opts.extend).field("priority", job.opts.priority)
         .field("best_sha256", best_pin).field("absence_best_sha256", absent_pin)
@@ -659,11 +941,14 @@ struct study {
         .field("boxes", s.seeds.roots.size()).field("selected", selected)
         .field("tests", tested).field("strict", strict)
         .field("singles", hits[1]).field("pairs", hits[2]).field("triples", hits[3])
-        .field("pieces", all[4].pieces).field("residual", string_view{mass.data(), mass.size()})
+        .field("pieces", all[end].pieces).field("residual", string_view{mass.data(), mass.size()})
         .field("max_cells", string_view{cells.data(), cells.size()})
         .field("bank_work", bank_work).field("menu_work", menu_work)
-        .field("pricing_work", all[4].pricing).field("transfer_work", transfer_work);
+        .field("pricing_work", all[end].pricing).field("transfer_work", transfer_work);
     if (custom) j.field("overrides", custom);
+    if (growing)
+      j.field("screen_tests", scanned).field("screen_work", screen_work).field("added", enlarged)
+       .field("joint_tests", joint_tests).field("joint_strict", joint_strict).field("joint_work", joint_work);
     return j.end().finish_line();
   }
 };

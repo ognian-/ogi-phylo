@@ -1,0 +1,9 @@
+case	clades	states	partition_states	new_states	gates	new_gates	prefix	new_prefix	transitions	new_transitions	support_rows	split_clades	max_states_per_clade
+prefix-8	41	49	49	49	73	73	2	2	86	86	16	8	2
+prefix-8-identified	60	329	329	329	2650	2650	255	255	1925	1925	26	10	255
+address	17	20	20	17	19	17	1	1	29	26	7	0	1
+edited	17	21	21	20	23	20	2	2	33	31	7	3	2
+guard-8	87	105	105	87	121	104	1	1	159	141	35	0	1
+full	88	219	219	133	2091	2091	1	1	2268	2182	44	27	4
+merged	5489	5840	5833	5605	6949	6928	3	2	9492	9250	2235	97	6
+optimized	9143	26623	26321	13582	95203	85416	7	7	120473	97862	8545	2691	17

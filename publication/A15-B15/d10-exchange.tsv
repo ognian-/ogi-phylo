@@ -1,0 +1,9 @@
+mode	chart	operation	work	peak_bytes	elapsed_ns	artifact_bytes
+grammar	full	symbolic-topologies	47594327	6217792	355629662	98613
+grammar	full	verify-symbolic	47596341	6217792	367298813	98613
+grammar	compact	symbolic-topologies	6024700	2324656	245722316	117714
+grammar	compact	verify-symbolic	6045816	2337543	245119865	117714
+locality	full	symbolic-topologies	63589206	6217792	444595517	98765
+locality	full	verify-symbolic	63591373	6217792	424332185	98765
+locality	compact	symbolic-topologies	22019579	2355712	312533188	117866
+locality	compact	verify-symbolic	22040848	2355881	273230494	117866

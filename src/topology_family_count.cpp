@@ -237,8 +237,13 @@ struct determinize : builder {
       const auto start = work.used;
       if (!suffix->prepare(members, node.count)) return false;
       if (suffix->count) {
-        for (size_t k = node.count; k--;)
+        auto& cover = suffix->cover;
+        if (suffix->stats.cover.enabled &&
+            !cover.start(members, suffix->begin, suffix->addresses, node.count)) return false;
+        for (size_t k = node.count; k--;) {
           if (!suffix->save(k) || (k && !project(k, true))) return false;
+          if (k && cover.active && !cover.prepend(k, owners)) return false;
+        }
       }
       suffix->stats.planning_work += work.used - start;
     }
@@ -352,12 +357,13 @@ bool compile_counts(const family_graph& graph, bool distinct, bool support, memo
 
 bool compile_suffix_counts(const family_graph& graph, bool support, memory_budget& memory,
                            topology_bound_meter& work, family_circuit& out, suffix_stats& stats,
-                           error& err) noexcept {
+                           error& err, bool cover) noexcept {
   if (graph.nodes.size() < 2 || graph.nodes[graph.nodes.size() - 1].count != 1)
     return fail(err, errc::invalid_graph, 0, "expected unary topology UA");
   family_circuit result{memory};
   builder b{graph, memory, work, result, err, support};
   suffix_detail::reducer reducer{memory, work, err};
+  reducer.stats.cover.enabled = cover;
   if (!reducer.index(graph) || !determinize{b, &reducer}.run() || !work.take(0)) return false;
   stats = reducer.stats;
   out = static_cast<family_circuit&&>(result);

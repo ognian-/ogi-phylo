@@ -44,6 +44,10 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_events.cpp
   src/topology_family_cross.cpp
   src/topology_family_nested.cpp
+  src/topology_family_overlaps.cpp
+  src/topology_family_marked.cpp
+  src/topology_family_interfaces.cpp
+  src/topology_family_lift.cpp
   src/topology_family_blocks.cpp
   src/topology_family_sweep.cpp
   src/topology_family_exchange.cpp
@@ -104,6 +108,9 @@ if(BUILD_TESTING)
     target_link_libraries(test_topology_family_${arm} PRIVATE larch3_runtime)
     add_test(NAME TopologyFamily_${arm} COMMAND test_topology_family_${arm})
   endforeach()
+  add_executable(test_topology_family_overlaps tests/topology_family/a15_events.cpp)
+  target_link_libraries(test_topology_family_overlaps PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_overlaps COMMAND test_topology_family_overlaps)
   add_executable(test_production_attribution tests/topology_certify/production_attribution.cpp)
   target_link_libraries(test_production_attribution PRIVATE larch3_runtime)
   add_test(NAME Production_kernel_attribution COMMAND test_production_attribution)

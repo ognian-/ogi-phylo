@@ -131,6 +131,20 @@ bool family_math::add(natural a, natural b, natural& out) noexcept { return calc
 
 bool family_math::mul(natural a, natural b, natural& out) noexcept { return calculate(true, a, b, out); }
 
+bool family_math::floor_divide(natural a, uint64_t divisor, natural& out) noexcept {
+  if (!divisor) return fail(err_, errc::invalid_graph, 0, "zero family count divisor");
+  if (!valid(a) || !work_.take(a.count + 1) || !prepare(a.count)) return false;
+  uint64_t remainder{};
+  size_t used{};
+  for (size_t j = a.count; j; --j) {
+    const auto x = (__uint128_t(remainder) << 32) + pool_[a.begin + j - 1];
+    scratch_[j - 1] = uint32_t(x / divisor);
+    remainder = uint64_t(x % divisor);
+    if (!used && scratch_[j - 1]) used = j;
+  }
+  return store(scratch_.data(), used, out);
+}
+
 bool family_math::compare(natural a, natural b, int& order) noexcept {
   if (!work_.take() || !valid(a) || !valid(b)) return false;
   if (a.count != b.count) {

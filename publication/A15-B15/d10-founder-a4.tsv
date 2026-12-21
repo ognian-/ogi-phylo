@@ -1,0 +1,13 @@
+panel	source	released	runs	unique_bytes	all_eight	hit629	hit628	end42	work_with_audit
+control	warm	untouched	9	9	9	9	0	9	14514155
+control	warm	inside	16	12	10	7	0	16	157294821
+control	warm	outside	16	15	8	7	0	13	159426406
+control	cold	untouched	9	9	9	0	0	9	81675682
+control	cold	inside	15	11	9	0	0	15	170987006
+control	cold	outside	17	15	12	0	0	13	192275055
+fresh	warm	untouched	9	9	9	9	0	9	15515838
+fresh	warm	inside	13	9	10	6	0	13	121736353
+fresh	warm	outside	19	17	16	5	0	12	181600589
+fresh	cold	untouched	9	9	9	0	0	9	79065161
+fresh	cold	inside	16	13	14	0	0	16	177650332
+fresh	cold	outside	16	15	10	0	0	10	185828612

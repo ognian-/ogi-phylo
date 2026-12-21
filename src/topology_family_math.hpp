@@ -32,6 +32,7 @@ class family_math {
   bool add(natural, natural, natural&) noexcept;
   bool sub(natural, natural, natural&) noexcept;
   bool mul(natural, natural, natural&) noexcept;
+  bool floor_divide(natural, uint64_t, natural&) noexcept;
   bool compare(natural, natural, int&) noexcept;  // -1, 0, +1
   bool decimal(natural, buffer<char>&) noexcept;  // Append digits without separators.
 

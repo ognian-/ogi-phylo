@@ -1,0 +1,3 @@
+case	mode	limit	work	peak_bytes
+guard-32	single	2000000	2000000	2256224
+guard-32	union	1000000	1000000	1108126

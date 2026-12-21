@@ -32,6 +32,10 @@
 
 [A13 and B13](../../publication/A13-B13.md) recount the exterior after contracting a subtree and check both factors of the count through a second cut on d6. The conditional optimum upper bound is distinct from the ledger of all surviving candidates. Disjoint partitions by the first present clade reduce the d10 candidate count 904-fold at the hypothetical ceiling 628.
 
+[A14 and B14](../../publication/A14-B14.md) compare route multiplicities and merge partial products with equivalent suffixes. On the optimized DAG, this reduces the largest prefix from 14 states to seven.
+
+[A15 and B15](../../publication/A15-B15.md) verify a [constructive lift](../../publication/B15-lift.md) with one route per display and test [coverage by several suffix products](../../publication/B15-suffix.md). All three supplied counts and all 10,824 pairs of support numerators agree. Exchanging subtrees across root partitions gives further savings in an offline context experiment.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.
