@@ -96,6 +96,18 @@ def palette(sets):
     return k - 1, sum(b for b in DNA if any(p & b and p.bit_count() == k for p in choices))
 
 
+@lru_cache(maxsize=256)
+def palette_vector(children):
+    """Cache per-node increments only. Child subtree costs are charged separately."""
+    increment = 0
+    states = bytearray()
+    for column in zip(*children, strict=True):
+        extra, mask = palette(frozenset(column))
+        increment += extra
+        states.append(mask)
+    return increment, bytes(states)
+
+
 def exterior(columns, n, need, root):
     """Cut the stem, attach the UA as a named terminal and reroot at the exterior endpoint."""
     full = (1 << n) - 1
@@ -109,17 +121,15 @@ def exterior(columns, n, need, root):
     for v, prev in order:
         order.extend((u, v) for u in edges[v] if u != prev)
     total = 0
-    states = []
-    for col in columns:
-        message = {}
-        for v, prev in reversed(order):
-            if v.bit_count() <= 1:
-                message[v] = col[v.bit_length()]
-            else:
-                extra, message[v] = palette(frozenset(message[u] for u in edges[v] if u != prev))
-                total += extra
-        states.append(format(message[cut], "x"))
-    return total, "".join(states)
+    tips = list(map(bytes, zip(*columns, strict=True)))
+    message = {}
+    for v, prev in reversed(order):
+        if v.bit_count() <= 1:
+            message[v] = tips[v.bit_length()]
+        else:
+            extra, message[v] = palette_vector(tuple(message[u] for u in edges[v] if u != prev))
+            total += extra
+    return total, "".join(format(x, "x") for x in message[cut])
 
 
 def cost_at(response, cost, incoming, base):
@@ -137,7 +147,7 @@ def evaluate(entries, incoming=None, base=0):
     return best, scores[best]
 
 
-def audit(archive, prior, current, tag):
+def audit(archive, prior, current, tag, *, a13=False):
     report = read(current / "disjoint.json")
     check(report["schema"] == "larch3.continuation.v2", "expected A12 continuation")
     ids = [number(x) for x in report["local_focus"].split(",")] if report["local_focus"] else []
@@ -149,7 +159,7 @@ def audit(archive, prior, current, tag):
     if not ids:
         check(next(profiles, None) is None, "unexpected profile")
         return
-    pin, boxes = live(prior)
+    pin, boxes = live(prior, a13=a13)
     check(report["premise_sha256"] == pin and set(ids) <= boxes.keys(), "foreign local box")
     check(report["source_sha256"] == read(prior / "RESULT.json")["source_sha256"], "foreign source")
     panel = "public" if tag == "d10" else "validation"
@@ -160,7 +170,7 @@ def audit(archive, prior, current, tag):
     cache = {}
     for box, local, row in zip(ids, fixed, rows):
         need, ban = (masks(boxes[box][k], n) for k in ("required", "forbidden"))
-        root = select(n, need)
+        root = select(n, need, 12 if a13 and report.get("responses") else 11)
         check(number(row["work"]) >= number(local["work"]) > 0, "missing diagnostic work")
         if not root:
             check(all(local[k] == "-" for k in LOCAL[1:-1]) and

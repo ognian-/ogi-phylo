@@ -16,9 +16,13 @@ using ways = __uint128_t;
 struct profile {
   ways trees{};
   uint64_t score{};
+  size_t head{};
 };
 struct cell {
   size_t begin{}, count{};
+};
+struct rule {
+  size_t a, b, next;
 };
 
 bool store(family_math& math, ways count, natural& out) noexcept {
@@ -49,6 +53,7 @@ struct inside_chart {
   buffer<cell> subtree{memory, true}, cells{memory, true};
   buffer<profile> rows{memory, true};
   buffer<size_t> index{memory, true};
+  buffer<rule> rules{memory, true};
 
   bool invalid(const char* msg) noexcept { return fail(err, errc::invalid_graph, tree.tips, msg); }
 
@@ -97,7 +102,14 @@ struct inside_chart {
   // Retain the minimum internal cost and every named tie at each exact
   // vector of Fitch sets. A more expensive copy has the same response
   // to every possible parent state, so it cannot attain a conditional tie.
-  bool insert(cell& out, profile p) noexcept {
+  bool link(size_t id, size_t a, size_t b) noexcept {
+    if (!cache.responses) return true;
+    if (!push(job, rules, rule{a, b, rows[id].head})) return false;
+    rows[id].head = rules.size();
+    return true;
+  }
+
+  bool insert(cell& out, profile p, size_t a, size_t b) noexcept {
     size_t begin{}, end = index.size();
     while (begin < end) {
       if (!work.take(width)) return false;
@@ -107,9 +119,12 @@ struct inside_chart {
                                         width * sizeof(uint64_t));
       if (!cmp) {
         auto& old = rows[id];
+        if (p.score > old.score) return true;
+        // A better fit replaces the entire list of more costly joins.
+        // No subsequent cell can refer to this one before it is final.
         if (p.score < old.score) old = p;
-        else if (p.score == old.score) old.trees += p.trees;
-        return true;
+        else old.trees += p.trees;
+        return link(id, a, b);
       }
       if (cmp < 0) begin = mid + 1;
       else end = mid;
@@ -121,7 +136,7 @@ struct inside_chart {
     for (auto v : candidate)
       if (!push(job, packed, v)) return false;
     ++out.count;
-    return true;
+    return link(id, a, b);
   }
 
   bool join(cell& out, size_t a, size_t b) noexcept {
@@ -138,12 +153,13 @@ struct inside_chart {
       candidate[w] = common | ((x | y) & ((changed >> 3) * 15));
       cost += __builtin_popcountll(changed);
     }
-    return insert(out, {rows[a].trees * rows[b].trees, cost});
+    return insert(out, {rows[a].trees * rows[b].trees, cost}, a, b);
   }
 
   bool region(size_t r) noexcept {
     const auto [begin, count] = tree.regions[r];
-    if (count > 11) return invalid("conditional junction exceeds local arity limit");
+    if (count > (cache.responses ? 12u : 11u))
+      return invalid("conditional junction exceeds local arity limit");
     const auto extent = size_t{1} << count;
     cells.clear();
     labels.clear();
@@ -177,6 +193,72 @@ struct inside_chart {
     return true;
   }
 
+  // Each emitted node is one (named subset, Fitch vector) at its
+  // cheapest score. A binary tree uniquely determines its unordered
+  // split and the two child vectors, so alternatives are disjoint.
+  // The root profile index links to inside.tsv and the parent witness.
+  bool grammar(cell root, const conditional_cache::entry& entry) noexcept {
+    struct node {
+      uint64_t mask{};
+      size_t id{};
+    };
+    buffer<node> nodes{memory, true};
+    buffer<char> digits{memory, true};
+    if (!work.take(rows.size()) || !nodes.resize(rows.size(), err)) return false;
+    // Drop unused intermediate responses, including any deriving only
+    // superseded scores. Preserve all root responses for the audit.
+    for (size_t i = rows.size(); i--;) {
+      if (i < root.begin && !nodes[i].id) continue;
+      nodes[i].id = 1;
+      for (auto k = rows[i].head; k; k = rules[k - 1].next) {
+        if (!work.take()) return false;
+        const auto& r = rules[k - 1];
+        if (r.a >= i || r.b >= i) return invalid("noncausal conditional production");
+        nodes[r.a].id = nodes[r.b].id = 1;
+      }
+    }
+    auto sink = cache.grammar;
+    auto number = [&](uint64_t n) noexcept { return sink.write("\t") && write_uint(sink, n); };
+    size_t emitted{};
+    if (!work.take(rows.size())) return false;
+    for (size_t i = 0; i < rows.size(); ++i) {
+      auto& out = nodes[i];
+      if (!out.id) continue;
+      out.id = ++emitted;
+      const auto root_id = i >= root.begin ? i - root.begin + 1 : 0;
+      if (root_id) cache.rows[entry.begin + root_id - 1].node = out.id;
+      const auto mark = math.checkpoint();
+      natural n{};
+      digits.clear();
+      if (!store(math, rows[i].trees, n) || !math.decimal(n, digits) || !math.rewind(mark)) return false;
+      auto write = [&](size_t left, size_t right) noexcept {
+        return work.take(8) && write_uint(sink, entry.box) && number(out.id) && sink.write("\t") &&
+               write_mask(sink, &out.mask, 1) && number(rows[i].score) && sink.write("\t") &&
+               sink.write({digits.data(), digits.size()}) && number(root_id) &&
+               number(left) && number(right) && sink.write("\n");
+      };
+      if (i < tree.tips) {
+        out.mask = uint64_t{1} << i;
+        if (!write(0, 0)) return false;
+        continue;
+      }
+      ways count{};
+      for (auto k = rows[i].head; k; k = rules[k - 1].next) {
+        const auto& r = rules[k - 1];
+        const auto a = nodes[r.a], b = nodes[r.b];
+        const auto parent = a.mask | b.mask;
+        if (!a.mask || !b.mask || (a.mask & b.mask) || (out.mask && parent != out.mask))
+          return invalid("inconsistent conditional production");
+        out.mask = parent;
+        count += rows[r.a].trees * rows[r.b].trees;
+        if (!write(a.id, b.id)) return false;
+      }
+      if (count != rows[i].trees || (root_id && out.mask != (uint64_t{1} << tree.tips) - 1))
+        return invalid("inconsistent conditional subtree count");
+    }
+    return true;
+  }
+
   bool solve(symbolic_masks required, conditional_cache::entry& entry) noexcept {
     if (input.leaves < 2 || input.leaves > 20 || input.sites > UINT64_MAX / 20)
       return invalid("invalid local profile dimensions");
@@ -202,7 +284,7 @@ struct inside_chart {
         if (!push(job, cache.states, v)) return false;
       }
     }
-    return true;
+    return !cache.responses || (grammar(root, entry) && parent_witnesses(cache, entry));
   }
 };
 
@@ -246,8 +328,11 @@ struct exterior_chart {
     return true;
   }
 
-  bool solve(topology_bound_input input, size_t region, buffer<uint8_t>& states, uint64_t& base) noexcept {
+  bool solve(topology_bound_input input, size_t region, buffer<uint8_t>& states, uint64_t& base,
+             bool interior = false) noexcept {
     auto& work = job.work;
+    if (region >= tree.regions.size())
+      return fail(job.err, errc::invalid_graph, region, "invalid response region");
     if (!work.take(225)) return false;
     for (unsigned s = 1; s < 16; ++s)
       for (unsigned p = 1; p < 16; ++p)
@@ -257,7 +342,7 @@ struct exterior_chart {
         !nodes.resize(tree.tips + tree.regions.size(), job.err)) return false;
 
     const auto* key = tree.masks.data() + region * tree.words;
-    for (size_t r = region; r < tree.regions.size(); ++r) {
+    for (size_t r = region; !interior && r < tree.regions.size(); ++r) {
       if (!work.take(tree.words)) return false;
       uint64_t extra{};
       for (size_t w = 0; w < tree.words; ++w) extra |= key[w] & ~tree.masks[r * tree.words + w];
@@ -275,7 +360,8 @@ struct exterior_chart {
           return fail(job.err, errc::invalid_graph, s, "invalid exterior tip");
         nodes[d.leaf].states = d.mask;
       }
-      for (size_t j = tree.tips; j < nodes.size(); ++j) {
+      const auto end = interior ? tree.tips + region + 1 : nodes.size();
+      for (size_t j = tree.tips; j < end; ++j) {
         nodes[j] = {};
         if (!combine(j, SIZE_MAX, nodes[j])) return false;
       }
@@ -283,8 +369,10 @@ struct exterior_chart {
       // remove the path child and include the message from above. The
       // final vertex is the exterior endpoint. No stem is charged here.
       message above{0, col.reference_mask};
-      for (size_t i = path.size(); i-- > 1;)
-        if (!combine(path[i], path[i - 1], above)) return false;
+      if (interior) above = nodes[tree.tips + region];
+      else
+        for (size_t i = path.size(); i-- > 1;)
+          if (!combine(path[i], path[i - 1], above)) return false;
       states[s] = uint8_t(above.states);
       if (!checked_add(base, above.cost, base))
         return fail(job.err, errc::overflow, s, "exterior score overflow");
@@ -305,6 +393,12 @@ bool exterior_response(run& job, topology_bound_input input, const symbolic_resu
                        buffer<uint8_t>& states, uint64_t& base) noexcept {
   exterior_chart chart{job, tree};
   return chart.solve(input, region, states, base);
+}
+
+bool clade_response(run& job, topology_bound_input input, const symbolic_result& tree, size_t region,
+                    buffer<uint8_t>& states, uint64_t& base) noexcept {
+  exterior_chart chart{job, tree};
+  return chart.solve(input, region, states, base, true);
 }
 
 }  // namespace matsen::larch3::family_commands

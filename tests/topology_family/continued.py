@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Replay A12 counts, question ordering and two-pass scheduling on verified A11 families.
+"""Replay counts, question ordering and two-pass scheduling on verified families.
 
-Run python3 -B tests/topology_family/continued.py R21_ARCHIVE A7_RUN A11_RUN A12_RUN
-[--case d2] --output DIR. Each <case>-continued.tsv links the A11 box to
+Run python3 -B tests/topology_family/continued.py R21_ARCHIVE A7_RUN PRIOR_RUN CURRENT_RUN
+[--case d2] [--a13] --output DIR. Default checks A12 against A11, --a13
+checks A13 against A12. Each <case>-continued.tsv links the input box to
 the original A7 seed. Costs for menu construction, ranking, individual
 trials and finishing are measured inputs. Rebuild both pass boundaries,
 budget balances and retained counts. Other audits check the bound receipts,
@@ -16,7 +17,9 @@ from pathlib import Path
 import resumed
 from boxes import BOXES, TRIALS, VISITS
 from grammar import PUBLICATION
+from joint import read
 from optimal import check
+from pair_residual import count
 from profiles import CASES, compare
 from projections import records
 from propagate import CELLS
@@ -25,30 +28,55 @@ from target import number
 
 
 PINS = resumed.PINS + ("schedule.tsv", "local.tsv")
+A12_PINS = PINS + ("passes.tsv", "conditional.tsv", "inside.tsv")
+V1 = "larch3.continuation.v1"
+V2 = "larch3.continuation.v2"
 PASSES = "box menu order first first_work available deficit share extra extra_work".split()
+ABSENCE = ("box questions prefix last_site last_states minimum maximum rejected winner "
+           "n0 d0 n1 d1 n2 d2 n3 d3 work").split()
 
 
-def source(a11, case):
+def add_generation_options(parser):
+    """Keep A11 and A12 audit commands valid, requiring explicit opt-in to A13."""
+    opts = parser.add_mutually_exclusive_group()
+    opts.add_argument("--continued", action="store_true", help="check A12 against pinned A11")
+    opts.add_argument("--a13", action="store_true", help="check A13 against pinned A12")
+
+
+def generations(continued, a13):
+    """Return filename prefix and the exact names of predecessor and current ledgers."""
+    if a13:
+        return "continued", "a12", "a13"
+    return ("continued", "a11", "a12") if continued else ("resumed", "a10", "a11")
+
+
+def source(prior, case, a13=False):
     if case == "d2":
-        return a11 / "full" / "plan-d2"
+        return prior / ("joint" if a13 else "full") / "plan-d2"
     if case == "d10":
-        return a11 / "early" / "target-d10"
-    return a11 / f"plan-{case}"
+        return prior / ("fixed" if a13 else "early") / "target-d10"
+    return prior / f"plan-{case}"
 
 
-def pin(folder):
+def pin(folder, a13=False):
     case = folder.name.split("-")[-1]
-    label = source(Path(), case)
+    label = source(Path(), case, a13)
+    if a13:
+        return checked_digest(folder, A12_PINS, PUBLICATION / "benchmark-a12-b12.sha256", label)
     return checked_digest(folder, PINS, PUBLICATION / "benchmark-a11-b11.sha256", label)
 
 
-def live(folder):
-    """Return digest and A11 boxes by ID, substituting the original A7 seed for their A10 ID."""
-    digest = pin(folder)
+def live(folder, a13=False):
+    """Keep distinct box IDs while tracing their immediately prior IDs to A7 seeds."""
+    digest = pin(folder, a13)
+    report = read(folder / "disjoint.json")
+    check(report["schema"] == (V2 if a13 else V1), "wrong continuation premise")
     origins = {}
-    for row in records(folder / "schedule.tsv", SCHEDULE):
+    for row, visit in zip(records(folder / "schedule.tsv", SCHEDULE),
+                          records(folder / "visits.tsv", VISITS), strict=True):
         box = number(row["box"])
-        check(box not in origins and number(row["seed"]) > 0, "invalid A11 origin")
+        check(box not in origins and number(row["seed"]) > 0 and visit["seed"] == row["box"] and
+              visit["mode"] == row["mode"], "invalid input origin")
         origins[box] = row["seed"]
     roots = terminals(folder)
     for row in roots.values():
@@ -96,8 +124,8 @@ LEDGER = resumed.LEDGER + PASSES[1:] + CHART
 
 class Audit(resumed.Continuation):
     premise = staticmethod(live)
-    input_schema = "larch3.continuation.v1"
-    output_schema = "larch3.continuation.v2"
+    input_schema = V1
+    output_schema = V2
 
     def __init__(self, archive, prior, ancestor, folder, case):
         super().__init__(archive, prior, ancestor, folder, case)
@@ -139,7 +167,7 @@ class Audit(resumed.Continuation):
 
     def probe(self, box, root, choices, mode, setup, finish):
         row = next(self.passes, None)
-        label = f"passes at A11 box {box}"
+        label = f"passes at input box {box}"
         check(row is not None, f"missing {label}")
         menu, order = number(row["menu"]), number(row["order"])
         check(menu + order == setup and (not choices or menu and order), f"invalid setup at {label}")
@@ -186,9 +214,72 @@ class Audit(resumed.Continuation):
                   "unbalanced second pass")
 
 
-def audit(archive, prior, ancestor, current, case, output):
+def chain_hits(folder, report, modes):
+    """Map split targets to first-present partitions and collect their stopping prefixes.
+
+    The separate absence audit verifies the prices of these prefixes. No
+    mass is removed here until a child price is verified in best.tsv.
+    """
+    limit = report.get("absence_prefix")
+    if limit is None or "split" not in modes.values():
+        return {}
+    check(type(limit) is int and 0 < limit <= 32 and not report["chart_split"] and
+          set(modes.values()) == {"split"}, "invalid chain policy")
+    hits = {}
+    for i in modes:
+        modes[i] = "chain"
+    for row in records(folder / "absence.tsv", ABSENCE):
+        i = number(row["box"])
+        check(i in modes and i not in hits and row["rejected"] in ("0", "1"), "invalid chain record")
+        if row["rejected"] == "1":
+            hits[i] = row
+    return hits
+
+
+class Audit13(Audit):
+    input_schema = V2
+
+    def __init__(self, archive, prior, ancestor, folder, case):
+        super().__init__(archive, prior, ancestor, folder, case)
+        self.chains = chain_hits(folder, self.report, self.modes)
+
+    @staticmethod
+    def premise(folder):
+        return live(folder, a13=True)
+
+    def sweep(self, root, choices, mode, budget):
+        if mode == "chain":
+            return 0, 0, 0, 0, set()  # Prefix prices are not individual trial cells.
+        return super().sweep(root, choices, mode, budget)
+
+    def replacement(self, box, root, mode, choices, fresh):
+        if mode != "chain":
+            return super().replacement(box, root, mode, choices, fresh)
+        if box not in self.chains:
+            return None
+        hit = self.chains[box]
+        end = number(hit["prefix"])
+        check(0 < end <= min(len(choices), self.report["absence_prefix"]), "bad chain length")
+        ordered = [first[0] for first, _ in resumed.ordered(choices, "single", self.priority)]
+        compare(hit, dict(questions=str(len(choices)), last_site=str(ordered[end-1].site),
+                          last_states=str(ordered[end-1].states)), "chain stopping question")
+        need, ban, parts = root.need, root.ban, []
+        for q in ordered[:end]:
+            yes = count(self.n, need | {q.mask}, ban)
+            if yes:
+                parts.append((need | {q.mask}, ban, yes))
+            ban = ban | {q.mask}
+        no = count(self.n, need, ban)
+        if no:
+            parts.append((need, ban, no))
+        check(sum(m for _, _, m in parts) == root.mass, f"incomplete chain at box {box}")
+        return parts
+
+
+def audit(archive, prior, ancestor, current, case, output, a13=False):
     folder = current / ("target-d10" if case == "d10" else f"plan-{case}")
-    replay = Audit(archive, prior, source(ancestor, case), folder, case)
+    runner = Audit13 if a13 else Audit
+    replay = runner(archive, prior, source(ancestor, case, a13), folder, case)
     replay.verify()
     output.mkdir(parents=True, exist_ok=True)
     with (output / f"{case}-continued.tsv").open("w") as stream:
@@ -206,13 +297,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("a7", type=Path)
-    parser.add_argument("a11", type=Path)
-    parser.add_argument("a12", type=Path)
+    parser.add_argument("prior", type=Path)
+    parser.add_argument("current", type=Path)
+    parser.add_argument("--a13", action="store_true", help="check A13 against pinned A12")
     parser.add_argument("--case", choices=CASES)
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     for case in [args.case] if args.case else CASES:
-        audit(args.archive, args.a7, args.a11, args.a12, case, args.output)
+        audit(args.archive, args.a7, args.prior, args.current, case, args.output, args.a13)
 
 
 if __name__ == "__main__":

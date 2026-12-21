@@ -7,18 +7,24 @@
 
 namespace matsen::larch3::family_commands::premise {
 
+constexpr string_view continuation_v2 = "{\"schema\":\"larch3.continuation.v2\",\"source_sha256\":\"";
+
 // The external pin attests to the preceding search and its proofs. Read
 // each file once so that extraction sees exactly the bytes that were pinned.
 template<size_t N>
 bool pinned(run& job, bool disjoint, string_view (&data)[N + 1], buffer<uint8_t> (&raw)[N]) noexcept {
-  static_assert(N == 7 || N == 9);
+  static_assert(N == 7 || N == 12);
   const char* names[]{disjoint ? "/disjoint.json" : "/propagation.json",
                       disjoint ? "/boxes.tsv" : "/rounds.tsv",
                       disjoint ? "/trials.tsv" : "/deductions.tsv",
                       disjoint ? "/visits.tsv" : "/cross.tsv",
-                      "/best.tsv", "/variants.tsv", "/common.tsv", "/schedule.tsv", "/local.tsv"};
+                      "/best.tsv", "/variants.tsv", "/common.tsv", "/schedule.tsv", "/local.tsv",
+                      "/passes.tsv", "/conditional.tsv", "/inside.tsv"};
   size_t total = data[0].size();
   for (size_t i = 0; i < N; ++i) {
+    // Choose the manifest from the exact bytes included in the hash.
+    // Retain the ten-file v1 digest for established continuations.
+    if (i == 9 && !data[1].starts_with(continuation_v2)) break;
     raw[i] = buffer<uint8_t>{job.memory, true};
     if (!job.premise(names[i], raw[i], data[i + 1])) return false;
     const auto n = data[i + 1].size();
@@ -72,6 +78,8 @@ struct tables {
   adaptive_inputs live{job.memory};
   buffer<uint64_t> scratch{job.memory, true};
   uint64_t round{}, proofs{}, ceiling{};
+  bool check_modes{};
+  uint64_t price_work{};
 
   bool invalid(const char* explanation) noexcept {
     return fail(err, errc::invalid_graph, round, explanation);
@@ -144,6 +152,42 @@ struct tables {
     return true;
   }
 
+  // The verifier that established the pin replayed the packing witnesses.
+  // Here check the exact mode comparison and its link to the winning
+  // fraction, including ties on the original (unreduced) direct price.
+  bool mode(const string_view* p, const string_view* v, uint64_t winner,
+            uint64_t cost, bool rejected) noexcept {
+    uint64_t direct{}, den{}, packed{}, divisor{}, effort{};
+    if (!number(p[5], direct) || !number(p[6], den) || !number(p[7], packed) ||
+        !number(p[8], divisor) || !number(p[10], effort) ||
+        !checked_add(price_work, cost, price_work)) return invalid("invalid continuation price");
+    if (!work.take(p[11].size())) return false;
+    for (char c : p[11])
+      if (c == '=' && !checked_add(effort, 1, effort)) return invalid("price work overflow");
+    if (effort != cost) return invalid("incorrect continuation price work");
+    const bool impossible = p[11].starts_with("!");
+    if (!impossible && (!den || !divisor)) return invalid("missing continuation denominator");
+    using wide = __uint128_t;
+    uint64_t best_n{}, best_d{}, selected{};
+    for (size_t i = 0; i < 4; ++i) {
+      uint64_t n{}, d{};
+      if (!number(v[2 + 2*i], n) || !number(v[3 + 2*i], d) ||
+          (impossible ? bool(n || d) :
+           !d || ((n != direct || d != den) && wide(n) * den <= wide(direct) * d)))
+        return invalid("invalid continuation mode");
+      if (!i || wide(n) * best_d > wide(best_n) * d) {
+        best_n = n;
+        best_d = d;
+        selected = i;
+      }
+    }
+    const bool use_pack = wide(packed) * den > wide(direct) * divisor;
+    return (selected == winner && rejected == (impossible || best_n > wide(ceiling) * best_d) &&
+            (impossible || (best_n == (use_pack ? packed : direct) &&
+                            best_d == (use_pack ? divisor : den)))) ||
+           invalid("incorrect continuation mode winner");
+  }
+
   // Every nonempty branch has exactly one price row and one mode row,
   // in the writer's traversal order. The pinned pricing audit supplies
   // the arithmetic justification for each exclusion.
@@ -155,7 +199,7 @@ struct tables {
         !number(v[10], cost) || !cost || p[0] != "partition" || !equals(p[1], ceiling) ||
         !equals(p[9], rejected))
       return invalid(disjoint ? "mislinked disjoint proof" : "mislinked propagation proof");
-    return true;
+    return !check_modes || mode(p, v, winner, cost, rejected);
   }
 
   bool key(const string_view* f, uint64_t& site, uint64_t& states) noexcept {

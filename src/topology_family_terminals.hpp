@@ -10,7 +10,8 @@ namespace matsen::larch3::family_commands {
 bool read_terminals(run&, string_view result_json, size_t tips, uint64_t ceiling,
                     adaptive_inputs& seeds, buffer<size_t>& origins) noexcept;
 
-// A verified continuation adds schedule.tsv and local.tsv to the pin.
+// Both continuations include schedule.tsv and local.tsv in the pin.
+// Version 2 also authenticates passes.tsv, conditional.tsv and inside.tsv.
 // The schedule maps each inherited box back to its original A7 seed.
 bool read_continuation(run&, string_view result_json, size_t tips, uint64_t ceiling,
                        adaptive_inputs& seeds, buffer<size_t>& origins) noexcept;

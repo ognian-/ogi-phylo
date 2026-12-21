@@ -30,6 +30,8 @@
 
 [A12 and B12](../../publication/A12-B12.md) reduce the d2 candidate count by a factor of 50,081 and the maximum chart by 2.25. For the shared d6 subtree the fixed reference and a relaxed exterior each give 2,027,025 tied trees. The two sets are disjoint. The conditional chart keeps the full vector of root states so both sets can be recovered.
 
+[A13 and B13](../../publication/A13-B13.md) recount the exterior after contracting a subtree and check both factors of the count through a second cut on d6. The conditional optimum upper bound is distinct from the ledger of all surviving candidates. Disjoint partitions by the first present clade reduce the d10 candidate count 904-fold at the hypothetical ceiling 628.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

@@ -39,7 +39,8 @@ constexpr char usage[] =
     "[--if-better] [--partitioned] [--multiset]\n"
     "larch3 plan-topologies --source TREE.pb --out NEW_DIR --certificate DIR --frontier "
     "--reuse PLAN_DIR --extend SHA256 (--disjoint | --resume-boxes | --continue-boxes) "
-    "[--early-stop [--recycle | --reserve-tests K]] [--priority SITE/BITS,...] [--local-focus IDS] "
+    "[--early-stop [--recycle | --reserve-tests K]] [--priority SITE/BITS,...] [--absence-prefix K] "
+    "[--local-focus IDS [--responses]] "
     "[--focus IDS] [--pair-focus IDS] [--split-focus IDS [--chart-split]] "
     "[--limited-focus IDS] [--probe-work N] [--if-better] [--partitioned] [--multiset]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR [--union TREE.pb]... [queries] [--probes K]\n"
@@ -71,6 +72,10 @@ constexpr char usage[] =
     "rounds.tsv, deductions.tsv, cross.tsv, best.tsv, variants.tsv and common.tsv in order.\n"
     "Use separate seed lists for individual questions, pairs, one split and limited individual questions. "
     "Probe-work stops pairs and limited questions between trials per seed.\n"
+    "Continue-boxes accepts pinned continuation v1 and v2 plans. With a proved minimum,\n"
+    "--responses saves tied local grammars and bounds the optimum count on --local-focus boxes.\n"
+    "With --focus or --limited-focus, --absence-prefix K prices all-absent prefixes separately.\n"
+    "With only --split-focus, it partitions at the first strict rejection (K <= 32).\n"
     "Direct frontier construction excludes forbidden clades from the chart.\n"
     "Default and conditional modes replay all remaining refinements.\n"
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
@@ -142,6 +147,10 @@ bool options::parse(int argc, char** argv) noexcept {
     }
     if (arg == "--continue-boxes" && plan && !continue_boxes) {
       continue_boxes = true;
+      continue;
+    }
+    if (arg == "--responses" && plan && !responses) {
+      responses = true;
       continue;
     }
     if (arg == "--chart-split" && plan && !chart_split) {
@@ -268,6 +277,8 @@ bool options::parse(int argc, char** argv) noexcept {
         if (!numeric(1024, probe_work)) return false;
       } else if (arg == "--reserve-tests" && plan) {
         if (!numeric(2048, reserve_tests)) return false;
+      } else if (arg == "--absence-prefix" && plan) {
+        if (!numeric(4096, absence_prefix) || absence_prefix > SIZE_MAX) return false;
       } else if (arg == "--adaptive" && plan) {
         if (!numeric(512, adaptive)) return false;
       } else if (arg == "--release" && symbolic) {
@@ -292,6 +303,10 @@ bool options::parse(int argc, char** argv) noexcept {
          (!propagate || extend) && (!pair_focus || boxes || (propagate && focus)) &&
          (!boxes || (extend && !propagate && disjoint + resume_boxes + continue_boxes == 1)) &&
          (!split_focus || boxes) && (!chart_split || (continue_boxes && split_focus)) &&
+         (!responses || (continue_boxes && local_focus && !if_better)) &&
+         (!absence_prefix || (continue_boxes && !responses && !pair_focus &&
+             (split_focus ? (!focus && !limited_focus && !chart_split && absence_prefix <= 32)
+                          : (focus || limited_focus)))) &&
          (!limited_focus || (boxes && probe_work)) &&
          (!probe_work || (boxes && (limited_focus || pair_focus))) &&
          (!(early_stop || priority || local_focus) || continuation()) &&
@@ -340,7 +355,9 @@ run::~run() {
                       "families.tsv", "questions.tsv", "wide.tsv", "triangles.tsv", "pooled.tsv", "extension.json",
                       "rounds.tsv", "deductions.tsv", "cross.tsv", "common.tsv", "best.tsv", "variants.tsv",
                       "propagation.json", "visits.tsv", "boxes.tsv", "trials.tsv", "disjoint.json",
-                      "schedule.tsv", "local.tsv", "passes.tsv", "conditional.tsv", "inside.tsv"};
+                      "schedule.tsv", "local.tsv", "passes.tsv", "conditional.tsv", "inside.tsv",
+                      "response.tsv", "parents.tsv", "junction.tsv", "optimal.tsv",
+                      "absence.tsv", "absence-best.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
 }
 

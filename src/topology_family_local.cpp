@@ -1,7 +1,9 @@
 #include "topology_family_local.hpp"
 
 #include "topology_family_incoming.hpp"
+#include "topology_family_junction.hpp"
 #include "topology_family_multiset.hpp"
+#include "topology_family_residual.hpp"
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -35,7 +37,7 @@ struct diagnostic {
     for (size_t r = 0; r + 1 < tree.regions.size(); ++r) {
       const auto [begin, count] = tree.regions[r];
       if (!work.take()) return false;
-      if (count > arity_limit) continue;
+      if (count > (job.opts.responses ? 12 : arity_limit)) continue;
       if (!work.take(count) || !work.take(tree.words)) return false;
       bool fits = true;
       for (size_t j = 0; j < count; ++j) {
@@ -302,6 +304,119 @@ struct report {
     return sink.write("\t") && (!n || sink.write({text.data(), n})) && sink.write("\n");
   }
 
+  // Recount the complementary factors independently. A required clade
+  // behaves as one atomic tip in its exterior. A crossing ban is already
+  // satisfied and must never be truncated into a smaller ban.
+  bool factor(symbolic_masks bans, size_t inside_region, size_t atom_a, size_t atom_b,
+              natural& ways) noexcept {
+    const auto& tree = d.tree;
+    const auto n = tree.tips, words = tree.words;
+    const auto mask = [&](size_t i) noexcept { return tree.masks.data() + i * words; };
+    const auto bit = [&](size_t r, size_t t) noexcept {
+      return r != SIZE_MAX && (mask(r)[t / 64] >> (t % 64) & 1);
+    };
+    buffer<size_t> rank{job.memory, true};
+    if (!work.take(n) || !rank.resize(n, err)) return false;
+    size_t tips = size_t(atom_a != SIZE_MAX) + size_t(atom_b != SIZE_MAX);
+    for (size_t t = 0; t < n; ++t) {
+      if (inside_region != SIZE_MAX && !bit(inside_region, t)) rank[t] = SIZE_MAX;
+      else if (bit(atom_a, t)) rank[t] = 0;
+      else if (bit(atom_b, t)) rank[t] = 1;
+      else rank[t] = tips++;
+    }
+    if (tips < 2 || tips > n) return d.invalid("invalid size of complementary hierarchy");
+    const size_t width = (tips - 1) / 64 + 1;
+    auto project = [&](symbolic_masks input, buffer<uint64_t>& out, bool required) noexcept {
+      for (size_t i = 0; i < input.count; ++i) {
+        const auto* row = input.data + i * words;
+        if (!work.take(3 * words)) return false;
+        bool outside{}, a{}, b{}, missing_a{}, missing_b{};
+        for (size_t w = 0; w < words; ++w) {
+          if (inside_region != SIZE_MAX) outside |= bool(row[w] & ~mask(inside_region)[w]);
+          if (atom_a != SIZE_MAX) {
+            a |= bool(mask(atom_a)[w] & row[w]);
+            missing_a |= bool(mask(atom_a)[w] & ~row[w]);
+          }
+          if (atom_b != SIZE_MAX) {
+            b |= bool(mask(atom_b)[w] & row[w]);
+            missing_b |= bool(mask(atom_b)[w] & ~row[w]);
+          }
+        }
+        if (outside || (a && missing_a) || (b && missing_b)) continue;
+        const auto first = out.size();
+        if (first > SIZE_MAX - width || !work.take(n) || !work.take(width) ||
+            (out.capacity() < first + width && !work.take(first)) ||
+            !out.resize(first + width, err)) return false;
+        auto* reduced = out.data() + first;
+        for (size_t w = 0; w < width; ++w) reduced[w] = 0;
+        for (size_t t = 0; t < n; ++t)
+          if (row[t / 64] >> (t % 64) & 1)
+            reduced[rank[t] / 64] |= uint64_t{1} << (rank[t] % 64);
+        size_t count{};
+        for (size_t w = 0; w < width; ++w) count += size_t(__builtin_popcountll(reduced[w]));
+        if (count < 2 || count == tips) {
+          if (!required) return d.invalid("forbidden complementary boundary");
+          if (!out.resize(first, err)) return false;
+        }
+      }
+      return true;
+    };
+    buffer<uint64_t> need{job.memory, true}, avoid{job.memory, true};
+    if (!project({tree.masks.data(), tree.regions.size() - 1}, need, true) ||
+        !project(bans, avoid, false)) return false;
+    const symbolic_masks positive{need.data(), need.size() / width};
+    symbolic_result reduced{job.memory};
+    return symbolic(tips, &positive, 1, {}, math, job.memory, work, reduced, err) &&
+           residual_count(reduced, {avoid.data(), avoid.size() / width}, math,
+                          job.memory, work, ways, err);
+  }
+
+  bool restrict_optima(symbolic_masks bans, conditional_cache::bounds& result) noexcept {
+    auto sink = cache.optimal;
+    natural candidates{}, exterior{}, product{}, upper{}, profile_upper{};
+    int cmp{};
+    if (!math.import_count(result.owner, result.candidates, candidates) ||
+        !factor(bans, SIZE_MAX, d.best, SIZE_MAX, exterior) ||
+        !math.mul(exterior, row.refinements, product) ||
+        !math.compare(product, candidates, cmp)) return false;
+    if (cmp || !row.possible.count) return d.invalid("local subtree mass does not factor");
+    if (!math.mul(exterior, row.possible, profile_upper) ||
+        !math.compare(profile_upper, candidates, cmp)) return false;
+    if (cmp > 0) return d.invalid("response union exceeds input count");
+    if (!write_uint(sink, d.box) || !sink.write("\t") || !write_uint(sink, row.box) ||
+        !count(sink, candidates) || !count(sink, exterior) || !count(sink, row.refinements) ||
+        !count(sink, row.possible) || !count(sink, profile_upper)) return false;
+    size_t cut = SIZE_MAX;
+    uint64_t all{}, kept{};
+    if (!coupled_junction(cache, row, d.tree, d.best, bans, d.box, cache.junction, cut, all, kept))
+      return false;
+    if (cut == SIZE_MAX) {
+      if (!sink.write("\t-\t-\t-\t-\t-")) return false;
+      upper = profile_upper;
+    } else {
+      if (cut + 1 >= d.tree.regions.size() || !kept || kept > all)
+        return d.invalid("invalid coupled subtree multiplicity");
+      natural cut_count{}, contexts{}, joined{}, remaining{};
+      if (!factor(bans, cut, SIZE_MAX, SIZE_MAX, cut_count) ||
+          !factor(bans, SIZE_MAX, d.best, cut, contexts) ||
+          !math.literal(all, joined) || !math.literal(kept, remaining) ||
+          !math.mul(row.refinements, contexts, product) || !math.compare(product, joined, cmp))
+        return false;
+      if (cmp) return d.invalid("incorrect coupled context count");
+      if (!math.mul(joined, cut_count, product) || !math.compare(product, candidates, cmp)) return false;
+      if (cmp) return d.invalid("coupled subtree mass does not factor");
+      if (!math.mul(remaining, cut_count, upper) || !math.compare(upper, profile_upper, cmp)) return false;
+      if (cmp > 0) return d.invalid("coupling loosened local bound");
+      if (!work.take(d.tree.words) || !sink.write("\t") ||
+          !write_mask(sink, d.tree.masks.data() + cut * d.tree.words, d.tree.words) ||
+          !count(sink, cut_count) || !count(sink, contexts) ||
+          !count(sink, joined) || !count(sink, remaining)) return false;
+    }
+    return count(sink, upper) && sink.write("\n") &&
+           result.owner.import_count(math, profile_upper, result.profile_upper) &&
+           result.owner.import_count(math, upper, result.upper);
+  }
+
   bool emit(uint64_t total) noexcept {
     auto prefix = [&](byte_sink sink) noexcept {
       return work.take(d.tree.words) && write_uint(sink, d.box) && sink.write("\t") &&
@@ -333,7 +448,8 @@ struct report {
 }  // namespace
 
 bool conditional_cache::chart(topology_bound_input input, symbolic_masks required, symbolic_masks banned,
-                              size_t box, byte_sink local, byte_sink conditional, byte_sink inside) noexcept {
+                              size_t box, byte_sink local, byte_sink conditional, byte_sink inside,
+                              bounds& result) noexcept {
   diagnostic d{job, input, box, local};
   if (entries.empty()) basis = input;
   if (input.columns != basis.columns || input.sites != basis.sites || input.leaves != basis.leaves)
@@ -355,7 +471,8 @@ bool conditional_cache::chart(topology_bound_input input, symbolic_masks require
   if (r.hit) r.fixed_work = job.work.used - start;
   else if (!r.populate(start)) return false;
   const auto mark = math.checkpoint();
-  return r.compare() && r.emit(job.work.used - start) && math.rewind(mark) && job.work.take(0);
+  return r.compare() && (!responses || r.restrict_optima(banned, result)) &&
+         r.emit(job.work.used - start) && math.rewind(mark) && job.work.take(0);
 }
 
 }  // namespace matsen::larch3::family_commands

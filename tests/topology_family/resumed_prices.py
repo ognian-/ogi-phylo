@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Check A11 and A12 winning witnesses and exact mode choices on resumed boxes.
+"""Check A11 through A13 winning witnesses and exact mode choices on resumed boxes.
 
 Run python3 -B tests/topology_family/resumed_prices.py R21_ARCHIVE A7_RUN
-PRIOR_RUN CURRENT_RUN [--continued] [--case d2] [--output DIR]. By default
-check A11 against A10. Use --continued to check A12 against A11, including
+PRIOR_RUN CURRENT_RUN [--continued | --a13] [--case d2] [--output DIR]. By default
+check A11 against A10. Use --continued for A12 or --a13 for A13, including
 the protected and extra trial costs. For each inherited root, compare all
 four mode fractions and both winning price components with its pinned source.
 For new proofs only the chosen mode has a witness. Use resumed.py or continued.py
@@ -16,6 +16,7 @@ from pathlib import Path
 
 from best import COMMON, VARIANTS, common_price, ratio, select
 from box_prices import Replay, stage_map
+from continued import add_generation_options, generations
 from joint import read
 from optimal import check
 from pair_residual import natural
@@ -95,6 +96,7 @@ class Continuation(Replay):
         if mode == "carry":
             check(available == tests == 0, "questions on a carried box")
         maximum = (available * (available - 1) // 2 if mode == "pair" else
+                   0 if mode == "chain" else
                    min(1, available) if mode == "split" else available)
         check(tests <= maximum, "too many trials")
         allowance = number(schedule["allowance"])
@@ -102,7 +104,8 @@ class Continuation(Replay):
         limited = bool(self.budget) and mode in ("limited", "pair")
         protected = min(self.reserve, maximum) if mode == "limited" else 0
         work = first_work = 0
-        closed = replace = False
+        closed = False
+        replace = mode == "chain" and number(visit["seed"]) in self.chains
         marginals = {}
         start = self.audit.total.proofs
         flags = 0
@@ -178,16 +181,17 @@ class Continuation(Replay):
         self.residual += mass
 
 
-def check_case(archive, a7, prior_run, current, case, continued=False):
+def check_case(archive, a7, prior_run, current, case, continued=False, a13=False):
     folder = "target-d10" if case == "d10" else f"plan-{case}"
     before, after = a7 / folder, current / folder
-    if continued:
+    if continued or a13:
         import continued as inputs
-        prior = inputs.source(prior_run, case)
+        prior = inputs.source(prior_run, case, a13)
+        digest, roots = inputs.live(prior, a13)
     else:
         import resumed as inputs
         prior = prior_run / folder
-    digest, roots = inputs.live(prior)
+        digest, roots = inputs.live(prior)
     previous = read(prior / "disjoint.json")
     report = read(after / "disjoint.json")
     plan, _, _, questions, _ = families(archive, a7, case, previous["partitioned"])
@@ -197,8 +201,9 @@ def check_case(archive, a7, prior_run, current, case, continued=False):
               f"changed pricing premise {name}")
     menu = {(q.site, q.states): q for q in questions}
     stages = stage_map(report, roots.keys())
-    passes = records(after / "passes.tsv", inputs.PASSES) if continued else None
+    passes = records(after / "passes.tsv", inputs.PASSES) if continued or a13 else None
     replay = Continuation(archive, before, after, case, menu, report, passes)
+    replay.chains = inputs.chain_hits(after, report, stages) if a13 else {}
     visits = records(after / "visits.tsv", inputs.VISITS)
     schedule = records(after / "schedule.tsv", inputs.SCHEDULE)
     for seed, source in roots.items():
@@ -214,7 +219,7 @@ def check_case(archive, a7, prior_run, current, case, continued=False):
     inherited = compare_inherited(prior, after, replay.proofs)
     check(inherited == len(roots) == audit.stages["inherited"].proofs, "incomplete root price replay")
     check(str(replay.initial) == previous["residual"], "initial mass differs from prior survivors")
-    schema = "larch3.continuation.v2" if continued else "larch3.continuation.v1"
+    schema = "larch3.continuation.v2" if continued or a13 else "larch3.continuation.v1"
     expected = dict(schema=schema, source_sha256=plan["source_sha256"],
                     ceiling=audit.pricing.target, conditional=case == "d10",
                     premise_sha256=digest, roots=len(roots), boxes=replay.box_count, clauses=0,
@@ -231,7 +236,7 @@ def check_case(archive, a7, prior_run, current, case, continued=False):
         check(not any(k.startswith("common_") for k in report), "common price without survivors")
         check(next(records(after / "common.tsv", COMMON), None) is None, "unexpected common decision")
     compare(report, expected, "continuation pricing")
-    matched = "a11_prices_matched" if continued else "a10_prices_matched"
+    matched = generations(continued, a13)[1] + "_prices_matched"
     return dict({matched: inherited}, case=case, target=audit.pricing.target, total=audit.total.report(),
                 stages={k: v.report() for k, v in audit.stages.items()},
                 trials=replay.trial_count, trial_work=replay.trial_work, selected=replay.selected,
@@ -244,15 +249,15 @@ def main():
     parser.add_argument("a7", type=Path)
     parser.add_argument("prior", type=Path)
     parser.add_argument("current", type=Path)
-    parser.add_argument("--continued", action="store_true", help="check A12 against pinned A11")
+    add_generation_options(parser)
     parser.add_argument("--case", choices=CASES)
     parser.add_argument("--output", type=Path,
                         help="write resumed-prices-CASE.json or continued-prices-CASE.json")
     args = parser.parse_args()
-    prefix = "continued" if args.continued else "resumed"
-    matched = "a11_prices_matched" if args.continued else "a10_prices_matched"
+    prefix, old, _ = generations(args.continued, args.a13)
+    matched = old + "_prices_matched"
     for case in [args.case] if args.case else CASES:
-        result = check_case(args.archive, args.a7, args.prior, args.current, case, args.continued)
+        result = check_case(args.archive, args.a7, args.prior, args.current, case, args.continued, args.a13)
         stats = result["total"]
         print(f"{case} {result[matched]} inherited prices matched, "
               f"{stats['proofs']} prices, {stats['rejected']} rejected, {stats['ties']} tied maxima, "

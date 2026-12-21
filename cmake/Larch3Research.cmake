@@ -38,6 +38,8 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_terminals.cpp
   src/topology_family_local.cpp
   src/topology_family_incoming.cpp
+  src/topology_family_response.cpp
+  src/topology_family_junction.cpp
   src/topology_family_stars.cpp
   src/topology_family_grammar_query.cpp
   src/topology_family_project.cpp
@@ -85,6 +87,9 @@ if(BUILD_TESTING)
     "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/topology-family"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_family/native.cmake")
   set_tests_properties(TopologyFamily_roundtrip PROPERTIES TIMEOUT 60)
+  add_executable(test_topology_family_responses tests/topology_family/responses.cpp)
+  target_link_libraries(test_topology_family_responses PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_responses COMMAND test_topology_family_responses)
   add_executable(test_production_attribution tests/topology_certify/production_attribution.cpp)
   target_link_libraries(test_production_attribution PRIVATE larch3_runtime)
   add_test(NAME Production_kernel_attribution COMMAND test_production_attribution)

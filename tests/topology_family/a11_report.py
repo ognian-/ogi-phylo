@@ -1,9 +1,11 @@
-"""Summarize A11 or A12 policies and intersect surviving named tree families.
+"""Summarize A11 through A13 policies and intersect surviving named tree families.
 
 Run after a11_audit.sh with A10_RUN A11_RUN AUDIT_DIR REPORT_DIR.
 Each policy continues the same pinned A10 input independently. Compare the
 resulting disjoint unions by mask intersection within each original box.
 For a12_audit.sh use --continued A11_RUN A12_RUN AUDIT_DIR REPORT_DIR.
+For A13 use --a13 A12_RUN A13_RUN AUDIT_DIR REPORT_DIR. Put a13_audit.sh
+under AUDIT_DIR/common and the d6 audits under AUDIT_DIR/{main,all}/d6.
 """
 
 import argparse
@@ -26,6 +28,13 @@ CAPS = dict(d2=8, d5=1, d6=6, d7=2, d8=1, d10=20)
 CONTINUED = {"main": CASES, "sample": ("d2",), "support": ("d2",), "joint": ("d2",),
              **{p: ("d10",) for p in ("first", "second", "balanced", "fixed", "split", "chart")}}
 CONTINUED_CAPS = dict(d2=25, d5=1, d6=8, d7=2, d8=1, d10=26)
+A13 = {"main": CASES, "all": ("d6",), "chain": ("d2", "d10"), "targeted": ("d2", "d10"),
+       **{p: ("d2",) for p in ("sample", "one", "chart", "short")},
+       **{p: ("d10",) for p in ("priority", "pairs", "full", "absence", "narrow", "broad")}}
+A13_CAPS = dict(d2=10, d5=1, d6=8, d7=2, d8=1, d10=26)
+A13_OVERRIDES = {("d2", "main"): 64, ("d2", "chart"): 4, ("d2", "chain"): 8, ("d2", "short"): 8,
+                 ("d6", "all"): 95, ("d10", "chain"): 55, ("d10", "narrow"): 55,
+                 ("d10", "full"): 80, ("d10", "broad"): 185}
 
 
 def overlap(n, left, right):
@@ -129,13 +138,15 @@ def reductions(folder, case, policy, selected, n):
         check(amount == int(v["residual"]) + int(v["children_rejected"]), "wrong trial intersection")
 
 
-def main(prior, run, audits, dest, continued=False):
+def main(prior, run, audits, dest, continued=False, a13=False):
     policies, caps = POLICIES, CAPS
     old_id, new_id, prefix = "a10", "a11", "resumed"
+    continued = continued or a13
     if continued:
-        from continued import PASSES, source
-        policies, caps = CONTINUED, CONTINUED_CAPS
-        old_id, new_id, prefix = "a11", "a12", "continued"
+        from continued import PASSES, generations, source
+        policies, caps = (A13, A13_CAPS) if a13 else (CONTINUED, CONTINUED_CAPS)
+        prefix, old_id, new_id = generations(continued, a13)
+    receipts_root = audits / "common" if a13 else audits
     dest.mkdir(parents=True, exist_ok=True)
     stats, targets, leaders, metrics, comparisons, modes = [], [], [], [], [], []
     outputs, merged, receipts = {}, defaultdict(list), []
@@ -146,8 +157,8 @@ def main(prior, run, audits, dest, continued=False):
         check(set(costs_by_name) == set(map(name, cases)), f"missing metrics for {policy}")
         for case in cases:
             tag = name(case)
-            folder, before = current / tag, source(prior, case) if continued else prior / tag
-            audit = audits / policy / case
+            folder, before = current / tag, source(prior, case, a13) if continued else prior / tag
+            audit = receipts_root / policy / case
             for file in ("RESULT.json", "binary.tsv", "joint.tsv", "hierarchy.tsv", "profiles.tsv"):
                 check((folder / file).read_bytes() == (before / file).read_bytes(), f"changed {tag} {file}")
             n = data(folder / "RESULT.json")["leaves"]
@@ -164,6 +175,8 @@ def main(prior, run, audits, dest, continued=False):
                   prices["total"]["proofs"] == result["proofs"], f"{policy} {case} totals")
             actual = costs_by_name[tag]
             cap = {"full": 15, "joint": 33}.get(policy, caps[case]) * 10**9
+            if a13:
+                cap = A13_OVERRIDES.get((case, policy), caps[case]) * 10**9
             check(max(actual[0], actual[3]) <= cap, f"above hard cap at {policy} {case}")
             metrics.append([case, policy, cap, *actual])
             selected = [v for v in visits if v["mode"] != "carry"]
@@ -179,7 +192,9 @@ def main(prior, run, audits, dest, continued=False):
                           sum(int(v["finish"]) for v in selected), spent, actual[0],
                           len(timed) * result["probe_work"], result["common_required"], result["common_forbidden"],
                           ratio(remaining, initial), ratio(old["max_cells"], result["max_cells"]),
-                          result["max_cells"], result.get("score", "-"), result.get("trees", "-"), remaining])
+                          result["max_cells"], result.get("score", "-"), result.get("trees", "-"), remaining,
+                          *([len(records(folder / "absence.tsv")) if "absence_prefix" in result else 0,
+                             result.get("profile_upper", "-"), result.get("optimal_upper", "-")] if a13 else [])])
             for v in selected:
                 targets.append([case, policy, *[v[k] for k in (
                     "box", "seed", "mode", "questions", "tests", "stopped", "closed", "fresh_clauses", "final",
@@ -197,7 +212,7 @@ def main(prior, run, audits, dest, continued=False):
             for box in live.values():
                 groups[box["seed"]].append((*constraints(box, n), int(box["mass"])))
             outputs[case, policy] = remaining, groups
-            if case == "d10" and policy in ("priority", "early"):
+            if not a13 and case == "d10" and policy in ("priority", "early"):
                 check(outputs[case, policy] == outputs[case, "fixed"], "changed fixed-credit language")
             if policy != "main":
                 base, other = outputs[case, "main"]
@@ -235,11 +250,17 @@ def main(prior, run, audits, dest, continued=False):
                     shutil.copytree(tracking, dest / "d10", dirs_exist_ok=True)
                 for kind in ("stages", "closures", "priority"):
                     merged["d10-" + kind].append((policy, tracking / f"{kind}.tsv"))
-            if policy in ("main", "full", "early", "joint"):
+            if policy in ("main", "full", "early", "joint", "broad", "all"):
                 shutil.copyfile(folder / "disjoint.json", dest / f"{case}-{policy}.json")
     local = "conditional-audit.tsv" if continued else "local-audit.tsv"
     shutil.copyfile(audits / "main/d6" / local, dest / local)
-    if continued:
+    if a13:
+        for kind in ("optimization", "grammar", "junction-audit"):
+            combine(dest / f"d6-{kind}.tsv",
+                    [(p, audits / p / "d6" / f"{kind}.tsv") for p in ("main", "all")], True)
+        compact(dest / "counterexamples.tsv", counters,
+                lambda r: min(int(r["a12_boxes"]), int(r["a13_boxes"])) <= (3 if r["case"] == "d2" else 2))
+    elif continued:
         from parent_profiles import optimization_bound
         shutil.copyfile(run / "plan-d6/inside.tsv", dest / "inside.tsv")
         optimization_bound(run / "plan-d6", dest)
@@ -255,7 +276,8 @@ def main(prior, run, audits, dest, continued=False):
             return [[row[k] for k in ranking.split()] for row in rows]
         check(balanced and chart_rows(balanced) == chart_rows(directed), "different d10 split menus")
         table(dest / "d10-ranking.tsv", ranking, chart_rows(balanced))
-        table(dest / "reductions.tsv", "case policy a7_seed a11_box test first_site first_states second_site "
+    if continued:
+        table(dest / "reductions.tsv", f"case policy a7_seed {old_id}_box test first_site first_states second_site "
               "second_states rejected setup_plus_trials retained_step retained_box removed", cuts)
         table(dest / "d10-passes.tsv", "policy menu order first first_work extra extra_work finish spent "
               "after_protected after_probes after_repricing", phases)
@@ -263,7 +285,7 @@ def main(prior, run, audits, dest, continued=False):
         combine(dest / (kind + ".tsv"), inputs, any(p != "main" for p, _ in inputs))
     table(dest / "campaign.tsv", "case policy ceiling roots open a7_seeds tests direct_closures proofs setup "
           "trials finish spent work credits required forbidden retained chart_reduction max_cells score "
-          "trees residual", stats)
+          "trees residual" + (" prefix_proofs profile_upper optimal_upper" if a13 else ""), stats)
     table(dest / "targets.tsv", f"case policy {old_id}_box a7_seed mode questions tests stopped closed clauses "
           "children open allowance setup trials finish spent carry debt initial_share retained final_share "
           "max_cells initial residual" + (" " + " ".join(PASSES[1:]) if continued else ""), targets)
@@ -283,5 +305,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for arg in ("prior", "run", "audits", "dest"):
         parser.add_argument(arg, type=Path)
-    parser.add_argument("--continued", action="store_true")
+    from continued import add_generation_options
+    add_generation_options(parser)
     main(**vars(parser.parse_args()))

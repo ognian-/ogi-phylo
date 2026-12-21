@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Check A11 or A12 common clades, named R21 resolutions and exact control optima.
+"""Check A11 through A13 common clades, named R21 resolutions and exact control optima.
 
 python3 -B tests/topology_family/resumed_common.py R21_ARCHIVE A7_RUN A10_RUN A11_RUN OUT_DIR
 [--case d2]
 python3 -B tests/topology_family/resumed_common.py R21_ARCHIVE A7_RUN A11_RUN A12_RUN OUT_DIR
 --continued [--case d2]
+python3 -B tests/topology_family/resumed_common.py R21_ARCHIVE A7_RUN A12_RUN A13_RUN OUT_DIR
+--a13 [--case d2]
 
 Use resumed.py or continued.py and the price replay separately to verify
 the sweep itself. This audit checks
@@ -28,12 +30,14 @@ With --continued the prefix becomes continued-, and the input is the A11
 full policy on d2, early on d10 and main elsewhere. In counterexamples.tsv
 each proposed universal answer to a previously variable question is paired
 with the boxes admitting the opposite answer and their exact opposing mass.
-The carried IDs refer to untouched A11 inputs. A box can appear on both sides.
+The carried IDs refer to untouched inputs. A box can appear on both sides.
+With --a13 the predecessor is A12 joint for d2, fixed for d10 and main elsewhere.
 """
 
 import argparse
 from collections import Counter, defaultdict
 from fractions import Fraction
+from functools import lru_cache
 from math import prod
 from pathlib import Path
 
@@ -41,6 +45,7 @@ from box_common import (SUPPORT as A10_SUPPORT, opposite, read_boxes, replacemen
                         stages, union, verify_row)
 from campaign import table
 from common import COMMON, base, confirm
+from continued import add_generation_options, generations, live as continued_live, source
 from extension_witnesses import witness
 from grammar import PUBLICATION
 from implications import decide, family
@@ -61,6 +66,8 @@ SUPPORT = ("case site states binary tips a7 a8_joint a9 a10 carried repriced tri
            "witness_present mask")
 CONTINUED_SUPPORT = ("case site states binary tips a7 a8_joint a9 a10 a11 carried repriced trials a12 "
                      "witness_present mask")
+A13_SUPPORT = ("case site states binary tips a7 a8_joint a9 a10 a11 a12 carried repriced trials a13 "
+               "witness_present mask")
 
 
 def prices(folder, report):
@@ -87,6 +94,10 @@ def replay(folder, case, panel, prior, report, rows, key, total, known, output):
     rejected, bounds = prices(folder, report)
     boxes, groups = read_boxes(folder, case, panel, roots, key, known, rejected, checks)
     tried, cut = replacements(folder, panel, boxes, key, rejected)
+    # A first-present partition replaces the whole parent before its
+    # children are priced, with no individual trial cells.
+    cut.update(number(v["parent"]) for v in records(folder / "visits.tsv", VISITS)
+               if v["mode"] == "chain" and number(v["final"]))
     phases, terminals = stages(folder, panel, roots, boxes, groups, tried, cut, report)
     # The A10 stage reader labels its input "a9" and output "a10".
     # On a continuation there must be exactly one unmodified input per visit.
@@ -124,27 +135,32 @@ def replay(folder, case, panel, prior, report, rows, key, total, known, output):
     return roots, groups, carried, (phases["repriced"], phases["trials"], phases["a10"]), bounds, terminals
 
 
-def history(case, policy):
-    """Reconstruct the exact input policy. A11 support.tsv alone describes main."""
+def history(case, policies):
+    """Reconstruct the chosen policy path. Each published support.tsv covers main only."""
     published = {int(r["mask"], 16): r for r in records(
         PUBLICATION / "A10-B10/box-support.tsv", A10_SUPPORT.split()) if r["case"] == case}
-    if policy:
+    for generation, policy in enumerate(policies, 11):
+        old, new = f"a{generation-1}", f"a{generation}"
         for item in published.values():
-            item["a11"] = item["a10"]
-        fields = ("policy " + SUPPORT + " first_decided opposite_a7_seeds opposite_a10_boxes opposite_before")
-        for row in records(PUBLICATION / "A11-B11/changes.tsv", fields.split()):
+            item[new] = item[old]
+        fields = SUPPORT if generation == 11 else CONTINUED_SUPPORT
+        fields = f"policy {fields} first_decided opposite_a7_seeds opposite_{old}_boxes opposite_before"
+        path = PUBLICATION / f"A{generation}-B{generation}/changes.tsv"
+        for row in records(path, fields.split()):
             if row["case"] == case and row["policy"] == policy:
                 item = published[int(row["mask"], 16)]
-                compare(item, dict(site=row["site"], states=row["states"], a10="variable",
-                                   a11="variable"), "new A11 decision")
-                check(row["a11"] in ("required", "forbidden"), "unexpected A11 decision")
-                item["a11"] = row["a11"]
+                compare(item, {"site": row["site"], "states": row["states"], old: "variable",
+                               new: "variable"}, f"new {new} decision")
+                check(row[old] == "variable" and row[new] in ("required", "forbidden"),
+                      f"unexpected {new} decision")
+                item[new] = row[new]
     return published
 
 
 def support(case, panel, original, menu, old, folder, prior, report, roots, carried, phases,
-            key, total, known, output, policy):
-    published = history(case, policy)
+            key, total, known, output, policies):
+    published = history(case, policies)
+    last = 10 + len(policies)
     before = records(old / "common.tsv", COMMON)
     after = records(folder / "common.tsv", COMMON)
     changes = []
@@ -162,7 +178,7 @@ def support(case, panel, original, menu, old, folder, prior, report, roots, carr
         present = str(int(m in key)) if key else "-"
         compare(row, dict(site=str(q.site), states=str(q.states), binary=str(int(q.binary)),
                           tips=str(m.bit_count()), witness_present=present), "published question")
-        check(row["a11" if policy else "a10"] == earlier, "changed input decision")
+        check(row[f"a{last}"] == earlier, "changed input decision")
         unchanged = decide(panel.n, carried.values(), m) if carried else "empty"
         labels = [decide(panel.n, d, m) if d else "empty" for d in phases]
         if earlier == "variable":
@@ -178,12 +194,11 @@ def support(case, panel, original, menu, old, folder, prior, report, roots, carr
                 confirm(panel.n, live_boxes, m, final)
         values = [case, q.site, q.states, int(q.binary), m.bit_count(), row["a7"], row["a8_joint"],
                   row["a9"], row["a10"]]
-        if policy:
-            values.append(earlier)
+        values.extend(row[f"a{j}"] for j in range(11, last + 1))
         values.extend([unchanged, *labels, present, hex(m)])
         output["support"].append(values)
         if earlier == "variable" and final in ("required", "forbidden"):
-            first = ("repriced", "trials", "a12" if policy else "a11")[labels.index(final)]
+            first = ("repriced", "trials", f"a{last+1}")[labels.index(final)]
             changes.append((q, final, [*values, first]))
     check(not published and next(before, None) is None and next(after, None) is None, "foreign common menu")
 
@@ -281,12 +296,12 @@ def evidence(case, folder, panel, rows, groups, changes, bounds, output):
         output["changes"].append([*values, ",".join(map(str, sorted(seeds))), ",".join(map(str, inputs)), opposed])
 
 
-def marginals(n, domain, questions):
+def marginals(n, domain, masks):
     """Count trees displaying each mask using one factorization per box.
 
-    An optional clade is a union of siblings. Forbidding this union only
-    changes the count at their joint parent. Multiply by all other factors
-    to count the complement, then subtract from the verified box mass.
+    An optional clade is a union of siblings. Requiring it changes the
+    count at their joint parent. Multiply by all other factors to obtain
+    the exact supporting mass.
     """
     need, ban, mass = domain
     parts = hierarchy(n, sorted(need))
@@ -305,24 +320,48 @@ def marginals(n, domain, questions):
             bans[root].add(units)
     factors = {x: remaining(len(ch), frozenset(bans[x])) for x, ch in parts.items()}
     check(prod(factors.values()) == mass > 0, "wrong local factors")
-    for q, _ in questions:
-        if q.mask in need:
+    for mask in masks:
+        if mask in need:
             yield mass
             continue
-        root, units = project(q.mask)
+        root, units = project(mask)
         if not units or units in bans[root]:
             yield 0
             continue
-        free = remaining(len(parts[root]), frozenset(bans[root] | {units}))
-        check(0 <= free <= factors[root], "invalid optional clade count")
-        yield mass - free * (mass // factors[root])
+        # Requiring this clade splits the junction into inside and outside.
+        # Contract the clade to its least tip outside and discard any ban
+        # crossing it. Both calls reuse subgraphs of the original bans.
+        degree = units.bit_count()
+        inner, outer = set(), set()
+        for b in bans[root]:
+            shared = b & units
+            if not shared:
+                outer.add(b)
+            elif shared == b:
+                inner.add(b)
+            elif shared == units:
+                outer.add((b ^ units) | (units & -units))
+        yes = remaining(degree, frozenset(inner)) * remaining(len(parts[root]) - degree + 1, frozenset(outer))
+        check(0 <= yes <= factors[root], "invalid optional clade count")
+        yield yes * (mass // factors[root])
+
+
+@lru_cache(maxsize=512)
+def support_masses(n, need, ban, mass, masks):
+    """Share exact counts across policies only for identical domains and queries."""
+    return tuple(marginals(n, (need, ban, mass), masks))
 
 
 def counterexamples(case, n, questions, roots, carried, terminals, output):
-    """For both directions, trace the remaining opposite resolutions per A11 input."""
-    initial = {i: list(marginals(n, domain, questions)) for i, domain in roots.items()}
-    kept = {b.id: list(marginals(n, b.domain, questions)) if b.parent else initial[b.seed]
-            for b in terminals}
+    """For both directions, trace the remaining opposite resolutions per input."""
+    masks = tuple(q.mask for q, _ in questions)
+
+    def counts(domain):
+        need, ban, mass = domain
+        return support_masses(n, frozenset(need), frozenset(ban), mass, masks)
+
+    initial = {i: counts(domain) for i, domain in roots.items()}
+    kept = {b.id: counts(b.domain) if b.parent else initial[b.seed] for b in terminals}
 
     def listing(ids):
         return ",".join(map(str, ids)) or "-"
@@ -348,26 +387,26 @@ def counterexamples(case, n, questions, roots, carried, terminals, output):
                 listing(before), listing(unchanged), listing(after)])
 
 
-def audit(archive, a7, previous, current, case, output, continued=False):
+def audit(archive, a7, previous, current, case, output, continued=False, a13=False):
     name = "target-d10" if case == "d10" else f"plan-{case}"
     folder = current / name
-    if continued:
-        from continued import live as continued_live, source
-        old = source(previous, case)
-        digest, rows = continued_live(old)
-        policy = "main" if old.parent == previous else old.parent.name
+    if continued or a13:
+        old = source(previous, case, a13)
+        digest, rows = continued_live(old, a13)
+        lineage = (False, True) if a13 else (False,)
+        policies = [source(Path(), case, flag).parent.name or "main" for flag in lineage]
     else:
         old = previous / name
         digest, rows = live(old)
-        policy = None
+        policies = []
     scored = case in ("d5", "d7", "d8")
     plan, panel, seeds, menu, _ = families(archive, a7, case, scored)
     expected = dict(source_sha256=plan["source_sha256"], ceiling=plan.get("conditional_upper", plan["upper"]),
                     conditional=case == "d10", partitioned=scored)
     prior = read(old / "disjoint.json")
     report = read(folder / "disjoint.json")
-    before = "larch3.continuation.v1" if continued else "larch3.disjoint.v1"
-    after = "larch3.continuation.v2" if continued else "larch3.continuation.v1"
+    before = ("larch3.disjoint.v1", "larch3.continuation.v1", "larch3.continuation.v2")[len(policies)]
+    after = "larch3.continuation.v2" if policies else "larch3.continuation.v1"
     compare(prior, dict(**expected, schema=before), "input identity")
     compare(report, dict(**expected, schema=after, premise_sha256=digest), "output identity")
     for row in rows.values():
@@ -381,9 +420,9 @@ def audit(archive, a7, previous, current, case, output, continued=False):
     roots, groups, carried, phases, bounds, terminals = replay(
         folder, case, panel, prior, report, rows, key, total, known, output)
     changes, variable = support(case, panel, base(a7 / name, panel), menu, old, folder, prior, report,
-                               roots, carried, phases, key, total, known, output, policy)
+                               roots, carried, phases, key, total, known, output, policies)
     evidence(case, folder, panel, rows, groups, changes, bounds, output)
-    if continued:
+    if policies:
         counterexamples(case, panel.n, variable, roots, carried, terminals, output)
     print(f"{case} inputs={len(roots)} open={len(phases[-1])} new_decisions={len(changes)}", flush=True)
 
@@ -393,18 +432,25 @@ def main():
     for name in ("archive", "a7", "previous", "current", "output"):
         parser.add_argument(name, type=Path)
     parser.add_argument("--case", choices=CASES)
-    parser.add_argument("--continued", action="store_true", help="check the A11 to A12 continuation")
+    parser.add_argument("--also", nargs=2, type=Path, action="append", default=[],
+                        metavar=("CURRENT", "OUTPUT"), help="audit another run sharing the same inputs")
+    add_generation_options(parser)
     args = parser.parse_args()
+    for args.current, args.output in [(args.current, args.output), *args.also]:
+        run(args)
+
+
+def run(args):
     output = defaultdict(list)
     for case in [args.case] if args.case else CASES:
-        audit(args.archive, args.a7, args.previous, args.current, case, output, args.continued)
+        audit(args.archive, args.a7, args.previous, args.current, case, output, args.continued, args.a13)
     args.output.mkdir(parents=True, exist_ok=True)
-    prefix, old, new = ("continued", "a11", "a12") if args.continued else ("resumed", "a10", "a11")
+    prefix, old, new = generations(args.continued, args.a13)
 
     def write(name, fields):
         table(args.output / f"{prefix}-{name}.tsv", fields, output[name])
 
-    labels = CONTINUED_SUPPORT if args.continued else SUPPORT
+    labels = A13_SUPPORT if args.a13 else CONTINUED_SUPPORT if args.continued else SUPPORT
     write("summary", f"case ceiling eligible {old}_required {old}_forbidden "
           f"possible_required possible_forbidden new_required new_forbidden {new}_required {new}_forbidden "
           f"variable {old}_open {new}_open original_mass {old}_common_mass {new}_common_mass "
@@ -417,9 +463,9 @@ def main():
     write("witnesses", f"case score tips proper_clades refinements a7_seed {old}_box {new}_box "
           "retained_boxes prior_optima")
     write("controls", f"case a7_seed {old}_box {new}_box score minimizers witness_refinements mass")
-    if args.continued:
-        write("counterexamples", "case site states proposal a12 a11_boxes carried_boxes a12_boxes "
-              "a11_mass carried_mass a12_mass a11_ids carried_ids a12_ids")
+    if args.continued or args.a13:
+        write("counterexamples", f"case site states proposal {new} {old}_boxes carried_boxes {new}_boxes "
+              f"{old}_mass carried_mass {new}_mass {old}_ids carried_ids {new}_ids")
 
 
 if __name__ == "__main__":

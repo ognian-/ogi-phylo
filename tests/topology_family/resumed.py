@@ -76,13 +76,13 @@ def terminals(folder):
         if number(row["rejected"]):
             cuts.add(parent)
 
-    # A split with a question always replaces its parent. In every other
-    # mode even one rejected cell requires recomputing the whole partition.
+    # A split with a question always replaces its parent. A first-present
+    # partition has no trials and replaces its parent iff it emits children.
     replaced = set(cuts)
     for row in visits.values():
         parent = number(row["parent"])
         check(number(row["tests"]) == trials[parent], "trial count")
-        if row["mode"] == "split" and trials[parent]:
+        if (row["mode"] == "split" and trials[parent]) or (row["mode"] == "chain" and number(row["final"])):
             replaced.add(parent)
     survivors = {}
     domains = []
@@ -234,6 +234,19 @@ class Continuation(Audit):
             self.balance += self.limit - setup - outcome[1] - finish
         return allowance, outcome
 
+    def replacement(self, box, root, mode, choices, fresh):
+        need, ban, mass = root.need, root.ban, root.mass
+        if mode == "split" and choices:
+            q, yes = choices[0]
+            parts = [(need | {q.mask}, ban, yes), (need, ban | {q.mask}, mass - yes)]
+            check(all(count(self.n, a, b) == m for a, b, m in parts), f"noncomplementary split at box {box}")
+        elif fresh:
+            parts = partition(self.n, need, ban, mass, fresh)
+            check(sum(m for _, _, m in parts) < mass, f"ineffective clauses at box {box}")
+        else:
+            parts = None
+        return parts
+
     def seed(self, box, source):
         mode = self.modes.get(box, "carry")
         label = f"input box {box}"
@@ -255,15 +268,7 @@ class Continuation(Audit):
                       debt=max(0, -self.balance), closed=closed)
         compare(schedule, {k: str(v) for k, v in timing.items()}, label)
 
-        if mode == "split" and choices:
-            q, yes = choices[0]
-            parts = [(need | {q.mask}, ban, yes), (need, ban | {q.mask}, mass - yes)]
-            check(all(count(self.n, a, b) == m for a, b, m in parts), f"noncomplementary {label}")
-        elif fresh:
-            parts = partition(self.n, need, ban, mass, fresh)
-            check(sum(m for _, _, m in parts) < mass, f"ineffective clauses at {label}")
-        else:
-            parts = None
+        parts = self.replacement(box, root, mode, choices, fresh)
         # An empty replacement eliminates its parent entirely. With no
         # replacement, the original box survives unless its price failed.
         children = [self.box(box, root.index, *x) for x in parts or ()]

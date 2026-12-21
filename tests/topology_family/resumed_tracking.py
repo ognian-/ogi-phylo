@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Compare A11 or A12 d10 visits on pinned boxes and archived A4 searches.
+"""Compare A11 through A13 d10 visits on pinned boxes and archived A4 searches.
 
 python3 -B tests/topology_family/resumed_tracking.py A4_RUN A7_RUN A10_RUN A11_RUN OUT_DIR
 python3 -B tests/topology_family/resumed_tracking.py A4_RUN A7_RUN A11_RUN A12_RUN OUT_DIR --continued
+python3 -B tests/topology_family/resumed_tracking.py A4_RUN A7_RUN A12_RUN A13_RUN OUT_DIR --a13
 
 Run once per variant. Check the schedule and proof receipts separately.
 Candidate counts are named binary refinements conditional on score 628.
@@ -14,8 +15,9 @@ Priority eligibility requires positive counts on both sides. The A10
 direct closure question 525/2 is always included as a control, as is 319/2
 on A12 with or without a priority flag. Trial ranks count the first test
 involving the question, so they can differ from question ranks for pairs.
+A13 also tracks 413/9, 376/2, 654/8 and 359/4 independently of priority.
 
-On A12, split.tsv ranks every eligible split by balance and chart size.
+On A12 and A13, split.tsv ranks every eligible split by balance and chart size.
 Only the selected question has actual branch prices. protection.tsv counts
 the intersection after the protected prefix and after all individual tests.
 The final count also includes repricing of the resulting boxes.
@@ -28,6 +30,7 @@ from pathlib import Path
 from box_tracking import Box, Visit, control_overlap, leaders, mass
 from boxes import BOXES, TRIALS, VISITS, Box as RankBox, ranked
 from campaign import data, table
+from continued import PASSES, add_generation_options, generations, live as continued_live, source as prior_source
 from followthrough import observations, tally
 from independent import dataset
 from lineage import Family, count
@@ -69,7 +72,8 @@ def load(panel, prior, folder):
         work = sum(int(t["work"]) for t in trials)
         check(len(trials) == int(row["tests"]) and work == int(schedule["trials"]) == int(row["work"]),
               "wrong trial work")
-        replaced = (row["mode"] == "split" and trials) or any(int(t["rejected"]) for t in trials)
+        replaced = ((row["mode"] == "split" and trials) or (row["mode"] == "chain" and children)
+                    or any(int(t["rejected"]) for t in trials))
         candidates = children if replaced or new.rejected else [root]
         final = [b for b in candidates if not b.family.rejected]
         check(all(b.id in retained for b in final) and len(final) == int(row["open"]) and
@@ -218,9 +222,8 @@ def splits(panel, seed, i, v, trials, choices, by_chart, rows):
     return [choices[winner]]
 
 
-def protection(panel, folder, report, visits, timing, tests, output):
+def protection(panel, folder, report, visits, timing, tests, output, src):
     """Separate the protected tests from extra tests and final repricing."""
-    from continued import PASSES
 
     def intersect(f, prefix):
         # A failed yes side bans the clade. A failed no side requires it.
@@ -254,7 +257,7 @@ def protection(panel, folder, report, visits, timing, tests, output):
                      v.stopped, s["closed"], initial, protected, probed, final])
         print("Input box", i, "protected/extra trials", first, p["extra"], "shares after each pass",
               [value / initial for value in (protected, probed)] if initial else "-")
-    table(output / "protection.tsv", "a7_node a11_box mode " + " ".join(PASSES[1:]) +
+    table(output / "protection.tsv", f"a7_node {src}_box mode " + " ".join(PASSES[1:]) +
           " finish spent stopped closed repriced protected probed final", rows)
 
 
@@ -264,7 +267,11 @@ def eligibility(panel, source, report, visits, timing, tests, direct, output, ve
     priority = priorities(report["priority"], len(panel.columns))
     questions = menu(source, panel)
     by_key = {(q.site, q.states): q for q in questions}
-    controls = {(525, 2), (319, 2)} if dst == "a12" else {(525, 2)}
+    controls = {(525, 2)}
+    if dst != "a11":
+        controls.add((319, 2))
+    if dst == "a13":
+        controls.update({(413, 9), (376, 2), (654, 8), (359, 4)})
     tracked = sorted(priority.keys() | controls)
     rows, chart_rows = [], []
     for i, v in visits.items():
@@ -272,16 +279,17 @@ def eligibility(panel, source, report, visits, timing, tests, direct, output, ve
         answers = {k: support(panel.n, f, by_key[k]) for k in tracked if k in by_key}
         eligible = {k for k, yes in answers.items() if 0 < yes < f.size}
         ranks, balanced, scheduled = {}, {}, {}
-        split = dst == "a12" and v.mode == "split" and v.tests
+        split = dst != "a11" and v.mode == "split" and v.tests
         if (eligible or split) and v.mode != "carry" and not f.rejected:
             choices = ranked(panel.n, questions, RankBox(i, f.need - {panel.full}, f.ban,
                                                         f.size, v.initial.cells, False))
             ranks = {(q.site, q.states): j for j, (q, _) in enumerate(choices, 1)}
             check(len(choices) == v.question_count and eligible <= ranks.keys(), "wrong conditional menu")
-            balanced = first_tests(choices, v.mode, {})
-            if split:
-                choices = splits(panel, timing[i]["seed"], i, v, tests[i], choices, report["chart_split"], chart_rows)
-            scheduled = first_tests(choices, v.mode, priority)
+            if v.mode != "chain":
+                balanced = first_tests(choices, v.mode, {})
+                if split:
+                    choices = splits(panel, timing[i]["seed"], i, v, tests[i], choices, report["chart_split"], chart_rows)
+                scheduled = first_tests(choices, v.mode, priority)
         for k in tracked:
             seen = [j for j, r in enumerate(tests[i], 1) if k in test_keys(r)]
             first = scheduled.get(k)
@@ -298,8 +306,8 @@ def eligibility(panel, source, report, visits, timing, tests, direct, output, ve
             rows.append([timing[i]["seed"], i, v.mode, *k, priority[k] + 1 if k in priority else "",
                          status, ranks.get(k, ""), balanced.get(k, ""), first or "", seen[0] if seen else "",
                          len(seen), int(direct.get(i) in seen), *counts])
-    if dst == "a12":
-        table(output / "split.tsv", "a7_node a11_box a12_root site states binary balance_rank chart_rank selected "
+    if dst != "a11":
+        table(output / "split.tsv", f"a7_node {src}_box {dst}_root site states binary balance_rank chart_rank selected "
               "parent_cells yes_cells no_cells yes_mass no_mass yes_box no_box yes_rejected no_rejected", chart_rows)
     table(output / "priority.tsv", f"a7_node {src}_box mode site states priority status balance_rank "
           "balanced_first scheduled_first observed_first tested closes initial_yes initial_no final_yes final_no",
@@ -314,16 +322,16 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     for key in ("run", "a7", "prior", "current", "output"):
         parser.add_argument(key, type=Path)
-    parser.add_argument("--continued", action="store_true", help="use A11 early as the premise and track A12")
+    add_generation_options(parser)
     args = parser.parse_args()
     source, folder = args.a7 / "target-d10", args.current / "target-d10"
-    if args.continued:
-        import continued
-        digest, prior = continued.live(continued.source(args.prior, "d10"))
-        versions, schema = ("a11", "a12"), "larch3.continuation.v2"
+    versions = generations(args.continued, args.a13)[1:]
+    if args.continued or args.a13:
+        digest, prior = continued_live(prior_source(args.prior, "d10", args.a13), args.a13)
+        schema = "larch3.continuation.v2"
     else:
         digest, prior = live(args.prior / "target-d10")
-        versions, schema = ("a10", "a11"), "larch3.continuation.v1"
+        schema = "larch3.continuation.v1"
     report = data(folder / "disjoint.json")
     compare(report, dict(schema=schema, source_sha256=data(source / "RESULT.json")["source_sha256"],
                          conditional=True, ceiling=628, premise_sha256=digest, roots=len(prior)), "d10 continuation")
@@ -337,8 +345,8 @@ def main():
     inside = control_overlap(panel.n, {i: family(panel, row) for i, row in prior.items()},
                              control, visits, args.output)
     summaries(visits, timing, hits, inside, args.output, versions)
-    if args.continued:
-        protection(panel, folder, report, visits, timing, tests, args.output)
+    if args.continued or args.a13:
+        protection(panel, folder, report, visits, timing, tests, args.output, versions[0])
     eligibility(panel, source, report, visits, timing, tests, direct, args.output, versions)
     leaders(panel, source, folder, visits, hits, inside, args.output)
 

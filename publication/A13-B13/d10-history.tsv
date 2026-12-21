@@ -1,0 +1,5 @@
+a7_node	a12_box	visited_by	live_a13_boxes	family_share	matched_a13_box	starts	starts_at629	outcomes	outcomes_at629
+29	26	chain	32,33	1.59535523997e-05	32	4	0	0	0
+31	28	chain	37,38	1.58938023228e-05	37	1	0	0	0
+36	31	carry	42	1.20275531063e-29	42	49	9	75	23
+38	32	carry	43	6.55418646462e-10	43	4	0	6	0

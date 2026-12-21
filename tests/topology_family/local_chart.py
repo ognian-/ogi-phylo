@@ -25,11 +25,11 @@ from target import number
 LOCAL = "box mask tips arity required forbidden active score trees refinements cells profiles joins work".split()
 
 
-def select(n, required):
+def select(n, required, max_arity=11):
     """Independently check the size and arity of each whole candidate subtree."""
     parts = hierarchy(n, sorted(required | {(1 << n) - 1}))
     eligible = [m for m in required if m.bit_count() <= 20 and
-                all(len(children) <= 11 for x, children in parts.items() if x & m == x)]
+                all(len(children) <= max_arity for x, children in parts.items() if x & m == x)]
     return min(eligible, key=lambda x: (-len(parts[x]), -x.bit_count(), x), default=0)
 
 

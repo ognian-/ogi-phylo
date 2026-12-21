@@ -28,6 +28,8 @@
 
 [A12 and B12](../../publication/A12-B12.md) prove three new shared d2 decisions by targeting the last counterexamples. On d6, 45 of 50 subtree responses minimize cost for at least one parent sequence. This bounds the number of global optima by 11.2011% of the surviving candidate count. On d10, balanced order removes 53.64% of candidates in two tests per target. Promoting both historical questions removes 0.06% over the same prefix. The final families coincide and the interval stays at 628–629.
 
+[A13 and B13](../../publication/A13-B13.md) preserve tied Fitch response grammars and couple them to the adjoining hierarchy. On d6, at most 0.007992% of the candidates can be globally optimal. On d2, a pair sweep proves four further clade decisions. On d10, joint absence cuts leave 0.1106% of the conditional candidates. The interval stays at 628–629.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

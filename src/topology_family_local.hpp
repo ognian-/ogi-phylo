@@ -17,11 +17,15 @@ struct conditional_cache {
   struct profile {
     uint64_t score{};
     natural ways{};
+    bool dominated{};
+    size_t node{};
   };
   struct entry {
     size_t box{}, key{}, required{}, banned{}, begin{}, count{}, variable{};
     uint64_t active{}, score{}, cells{}, profiles{}, joins{};
     natural trees{}, refinements{};
+    natural possible{};
+    size_t survivors{};
   };
   run& job;
   topology_bound_input basis{};
@@ -30,11 +34,28 @@ struct conditional_cache {
   buffer<uint64_t> keys;
   buffer<profile> rows;
   buffer<uint8_t> states;
+  bool responses{};
+  byte_sink parents{}, grammar{}, junction{}, optimal{};
+  struct context {
+    size_t offset{}, length{}, result{};
+    uint64_t contexts{};
+  };
+  struct junction_result {
+    uint64_t lower{UINT64_MAX}, hits{}, kept{};
+  };
+  buffer<context> junction_memo;
+  buffer<uint64_t> junction_keys;
+  buffer<junction_result> junction_results;
+  struct bounds {
+    family_math& owner;
+    natural candidates, profile_upper{}, upper{};
+  };
   explicit conditional_cache(run& j) noexcept
       : job{j}, math{j.memory, j.work, j.opts.max_limbs, 0, j.err}, entries{j.memory},
-        keys{j.memory}, rows{j.memory}, states{j.memory} {}
+        keys{j.memory}, rows{j.memory}, states{j.memory}, junction_memo{j.memory},
+        junction_keys{j.memory}, junction_results{j.memory} {}
   bool chart(topology_bound_input, symbolic_masks required, symbolic_masks banned, size_t box,
-             byte_sink local, byte_sink conditional, byte_sink inside) noexcept;
+             byte_sink local, byte_sink conditional, byte_sink inside, bounds&) noexcept;
 };
 
 }  // namespace matsen::larch3::family_commands
