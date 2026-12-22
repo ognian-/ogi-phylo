@@ -110,7 +110,8 @@ struct threshold_job {
   // The aggregate credit polynomial on unmarked junctions multiplies
   // each score bin at the marked junction. Save cumulative counts in
   // panel storage before releasing the signed transform's scratch space.
-  bool price(const spectrum_anchor* mark, size_t cap, const buffer<cut_mask>& need, profile& out) noexcept {
+  template <class Solve>
+  bool price_with(const spectrum_anchor* mark, size_t cap, profile& out, Solve solve) noexcept {
     const auto start = q.math.checkpoint();
     const auto width = cap+1;
     if (!work.take(q.nodes.size()+16*width) || !out.values.resize(4*width, err)) return false;
@@ -123,8 +124,8 @@ struct threshold_job {
       signed_chart chart{{q,j}};
       if (mark && mark->owner == q.nodes[j].cut) {
         owner = j;
-        if (!chart.count(mark, cap, need, marked.data(), true)) return false;
-      } else if (!chart.count(nullptr, cap, need, plain.data())) return false;
+        if (!solve(chart,mark,marked.data())) return false;
+      } else if (!solve(chart,nullptr,plain.data())) return false;
       result.joins += chart.joins;
     }
     if (mark && owner == SIZE_MAX) return b.invalid("missing threshold owner");
@@ -143,6 +144,13 @@ struct threshold_job {
     }
     if (mark && out.at(0,0).count) return b.invalid("zero-cost two-color mark");
     return q.math.rewind(start);
+  }
+
+  bool price(const spectrum_anchor* mark, size_t cap, const buffer<cut_mask>& need, profile& out) noexcept {
+    return price_with(mark,cap,out,[&](signed_chart& chart, const spectrum_anchor* test,
+                                       natural* output) noexcept {
+      return chart.count(test, cap, need, output, test != nullptr);
+    });
   }
 
   bool pressure(paid_projection& paid, compatible_stage& row) noexcept {
@@ -302,7 +310,7 @@ struct threshold_job {
     if ((priced || schedule) && !prepare()) return false;
     if (priced && !low(prior)) return false;
     result.fixed = result.upper = result.low;
-    if (schedule && !optimize()) return false;
+    if (schedule && !panel.job.opts.single_credit && !optimize()) return false;
     result.work = work.used - begin;
     return b.push(panel.threshold_bounds, result);
   }

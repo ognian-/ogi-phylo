@@ -45,7 +45,7 @@ struct options {
       coarsen{}, spectrum{}, singleton_boxes{}, shared_sides{}, compatible{}, winning{}, lazy_probes{},
       any_probe{}, stream_suffix{}, batch_suffix{}, intersection_sums{}, separators{},
       block_ranges{}, equal_partitions{}, pivot_partitions{}, pressure_census{},
-      thresholds{}, fourth{}, update_menu{};
+      thresholds{}, single_credit{}, fourth{}, update_menu{};
   bool continuation() const noexcept { return resume_boxes || continue_boxes; }
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;

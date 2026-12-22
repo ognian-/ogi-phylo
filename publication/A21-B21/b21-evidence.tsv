@@ -1,0 +1,7 @@
+arm	alternate	packages	all_individual	cooccur
+U	1	8	8	8
+U	0	7264	13	11
+S	1	12	12	10
+S	0	7260	14	11
+distinct_probes	1	12	12	10
+distinct_probes	0	12219	17	14

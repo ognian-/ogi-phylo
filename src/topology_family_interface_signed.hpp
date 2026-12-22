@@ -19,6 +19,7 @@ struct signed_chart : cut_owner {
   struct memo_entry {
     cut_mask set{};
     range data{};
+    uint32_t keep{};
   };
   struct color {
     natural root[4][4]{};
@@ -28,6 +29,8 @@ struct signed_chart : cut_owner {
     cut_mask cut{};
     size_t credit{};
     range data{};
+    uint32_t sites{}, above{};
+    bool banned{};
   };
   edge edges[127]{};
   cut_mask neighbors[127]{};
@@ -105,15 +108,21 @@ struct signed_chart : cut_owner {
     result.end = terms.size();
     return true;
   }
-  bool insert(cut_mask m, size_t weight) noexcept {
+  bool insert(cut_mask m, size_t weight, uint32_t sites = 0, bool banned = false) noexcept {
     if (!m) return true;
     if (!work.take(length)) return false;
     size_t j = length;
     while (j && edges[j-1].cut > m) --j;
-    if (j && edges[j-1].cut == m) return true;
+    if (j && edges[j-1].cut == m) {
+      if (banned) {
+        edges[j-1].banned = true;
+        edges[j-1].credit = edges[j-1].sites = 0;
+      }
+      return true;
+    }
     if (length == 127) return b.invalid("too many signed split terms");
     for (size_t i = length; i > j; --i) edges[i] = edges[i-1];
-    edges[j] = edge{m, weight};
+    edges[j] = edge{m, weight, {}, sites, 0, banned};
     ++length;
     return true;
   }
@@ -149,7 +158,15 @@ struct signed_chart : cut_owner {
   static uint64_t key(size_t n, size_t a, size_t c, size_t cost, size_t credit) noexcept {
     return n | (a<<8) | (c<<16) | (cost<<24) | (credit<<32);
   }
-  bool times(range x, range y) noexcept {
+  // The top 24 bits hold only those site credits that could be granted
+  // again by the current enclosing cut or one of its possible ancestors.
+  // Distinct selected siblings cannot share a site after reorientation.
+  uint64_t close_sites(uint64_t k, size_t credit, uint32_t sites, uint32_t keep) const noexcept {
+    credit += size_t(__builtin_popcount(sites & ~keep));
+    return (k & 0xffffffffULL) | (uint64_t(credit < target ? credit : target)<<32) |
+           (uint64_t(sites & keep)<<40);
+  }
+  bool times(range x, range y, uint32_t keep) noexcept {
     for (size_t i = x.begin; i < x.end; ++i) {
       if (!work.take(y.end - y.begin)) return false;
       joins += y.end - y.begin;
@@ -158,7 +175,11 @@ struct signed_chart : cut_owner {
         const auto v = terms[j];
         uint64_t k = u.key + v.key;
         if (((k>>24)&255) > 3) continue;
-        if ((k>>32) > target) k = (k & 0xffffffffULL) | (uint64_t(target)<<32);
+        const uint32_t pending = uint32_t((u.key | v.key)>>40);
+        if (pending) {
+          if ((u.key & v.key)>>40) return b.invalid("shared sibling site credit");
+          k = close_sites(k, ((u.key>>32)&255) + ((v.key>>32)&255), pending, keep);
+        } else if ((k>>32) > target) k = (k & 0xffffffffULL) | (uint64_t(target)<<32);
         value product{{}, u.x.negative != v.x.negative};
         if (!math.mul(u.x.count, v.x.count, product.count) || !put(k, product)) return false;
       }
@@ -166,10 +187,10 @@ struct signed_chart : cut_owner {
     }
     return true;
   }
-  bool sets(cut_mask set, range& out) noexcept {
+  bool sets(cut_mask set, range& out, uint32_t keep) noexcept {
     if (!work.take(cache.size()+1)) return false;
     for (const auto& entry : cache)
-      if (entry.set == set) { out = entry.data; return true; }
+      if (entry.set == set && entry.keep == keep) { out = entry.data; return true; }
     if (!set) {
       out = {0, 1};
       return true;
@@ -179,9 +200,9 @@ struct signed_chart : cut_owner {
     if (!split(set, neighbors, component, pivot)) return false;
     if (component != set) {
       range a{}, c{};
-      if (!sets(component, a) || !sets(set ^ component, c)) return false;
+      if (!sets(component, a, keep) || !sets(set ^ component, c, keep)) return false;
       start();
-      if (!times(a, c)) return false;
+      if (!times(a, c, keep)) return false;
     } else if (set & must) {
       // The largest mandatory clade must lie in exactly one maximal
       // selected clade. Recurse on all admissible containers.
@@ -194,21 +215,21 @@ struct signed_chart : cut_owner {
         auto i = lowbit(bits);
         if ((edges[i].cut & m) != m) continue;
         range other{};
-        if (!sets(set & ~neighbors[i], other) || !b.push(choices, i) || !b.push(values, other)) return false;
+        if (!sets(set & ~neighbors[i], other, keep) || !b.push(choices, i) || !b.push(values, other)) return false;
       }
       start();
       for (size_t i = 0; i < choices.size(); ++i)
-        if (!times(edges[choices[i]].data, values[i])) return false;
+        if (!times(edges[choices[i]].data, values[i], keep)) return false;
     } else {
       range a{}, c{};
-      if (!sets(set ^ (cut_mask{1}<<pivot), a) || !sets(set & ~neighbors[pivot], c)) return false;
+      if (!sets(set ^ (cut_mask{1}<<pivot), a, keep) || !sets(set & ~neighbors[pivot], c, keep)) return false;
       start();
       if (!work.take(a.end - a.begin)) return false;
       for (size_t j = a.begin; j < a.end; ++j)
         if (!put(terms[j].key, terms[j].x)) return false;
-      if (!times(edges[pivot].data, c)) return false;
+      if (!times(edges[pivot].data, c, keep)) return false;
     }
-    return finish(out) && b.push(cache, memo_entry{set, out});
+    return finish(out) && b.push(cache, memo_entry{set, out, keep});
   }
 
   bool evaluate(size_t i, natural* totals, bool separate = false) noexcept {
@@ -220,7 +241,8 @@ struct signed_chart : cut_owner {
     for (size_t j = 0; j < i; ++j)
       if ((edges[j].cut & m) == edges[j].cut) inner |= cut_mask{1}<<j;
     range inputs{};
-    if (!sets(inner, inputs)) return false;
+    const auto keep = top ? 0u : (edges[i].sites | edges[i].above);
+    if (!sets(inner, inputs, keep)) return false;
     // Build the rooted profile cache before rolling back local products.
     if (!work.take(inputs.end-inputs.begin)) return false;
     for (size_t j = inputs.begin; j < inputs.end; ++j) {
@@ -262,8 +284,10 @@ struct signed_chart : cut_owner {
     for (size_t j = distribution.begin; j < distribution.end; ++j) {
       const auto t = terms[j];
       if (t.x.negative) return b.invalid("negative marked histogram");
-      const size_t state = t.key&255, cost = (t.key>>24)&255, credit = t.key>>32;
+      const size_t state = t.key&255, cost = (t.key>>24)&255, credit = (t.key>>32)&255;
+      const uint32_t pending = uint32_t(t.key>>40);
       if (top) {
+        if (pending) return b.invalid("unclosed site credit");
         const size_t ext = (first>>n)&1 ? 1 : (second>>n)&1 ? 2 : 3;
         const size_t score = cost + !(ext & state);
         if (score <= 3) {
@@ -273,9 +297,11 @@ struct signed_chart : cut_owner {
         continue;
       }
       const auto k = key(slots-1, a-(state == 1), c-(state == 2), cost, 0);
-      if (!((must>>i)&1) && !put(k | (credit<<32), {t.x.count, true})) return false;
-      const auto next = credit+edges[i].credit;
-      if (!put(k | ((next < target ? next : target)<<32), t.x)) return false;
+      const auto& edge = edges[i];
+      if (!((must>>i)&1) &&
+          !put(close_sites(k,credit,pending,edge.above), {t.x.count, true})) return false;
+      if (!edge.banned && !put(close_sites(k,credit+edge.credit,pending | edge.sites,edge.above),t.x))
+        return false;
     }
     return top || finish(edges[i].data);
   }
@@ -304,6 +330,9 @@ struct signed_chart : cut_owner {
       for (size_t j = 0; j < length; ++j)
         if (edges[i].cut & edges[j].cut) neighbors[i] |= cut_mask{1}<<j;
     }
+    return resolve(global, separate);
+  }
+  bool resolve(natural* global, bool separate) noexcept {
     natural one{};
     if (!math.one(one) || !b.push(terms, term{0,{one,false}})) return false;
     for (size_t i = 0; i < length; ++i)

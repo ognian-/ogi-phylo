@@ -914,6 +914,44 @@ bool interface_panel::report(byte_sink sink) noexcept {
       buffer<char> d{job.memory, true};
       return threshold_math.decimal(v, d) && s.write("\t") && s.write({d.data(), d.size()});
     };
+    if (job.opts.single_credit) {
+      const char* arms[]{"native","sites","absent","once"};
+      if (!job.artifact("/single-credit-cover.tsv", [&](byte_sink s) noexcept {
+            if (singles.size() != boxes ||
+                !s.write("box\tA20\tsites\tabsent\tonce\tupper\twork\tjoins\n")) return false;
+            for (const auto& r : singles)
+              if (!write_uint(s,r.box) || !digits(s,r.prior) || !digits(s,r.arms[1]) ||
+                  !digits(s,r.arms[2]) || !digits(s,r.arms[3]) || !digits(s,r.upper) ||
+                  !e.number(s,r.work) || !e.number(s,r.joins) || !s.write("\n")) return false;
+            return true;
+          }) || !job.artifact("/single-credit-paths.tsv", [&](byte_sink s) noexcept {
+            if (!s.write("arm\tbox\tprefix\tstage\ttarget\ttail\tone\ttwo\tthree\n")) return false;
+            for (const auto& item : single_paths) {
+              const auto& r = item.row;
+              if (!s.write(arms[item.arm]) || !e.number(s,r.box) || !e.number(s,r.prefix) ||
+                  !e.number(s,r.stage) || !e.number(s,r.target)) return false;
+              for (auto v : r.count) if (!digits(s,v)) return false;
+              if (!s.write("\n")) return false;
+            }
+            return true;
+          }) || !job.artifact("/single-credit-policies.tsv", [&](byte_sink s) noexcept {
+            if (!s.write("arm\tbox\torder\thigh_thresholds\tupper\tpeak_sites\twork\tjoins\n")) return false;
+            for (const auto& item : policies) {
+              const auto& r = item.row;
+              if (!s.write(arms[item.arm]) || !e.number(s,r.box) || !e.number(s,r.order) ||
+                  !e.number(s,r.thresholds) || !digits(s,r.upper) || !e.number(s,item.peak) ||
+                  !e.number(s,item.work) || !e.number(s,item.joins) || !s.write("\n")) return false;
+            }
+            return true;
+          }) || !job.artifact("/single-credit-junctions.tsv", [&](byte_sink s) noexcept {
+            if (!s.write("box\tjunction\tslots\tpivot\tfeasible\tevents\trepeated\tshared\tmass\n")) return false;
+            for (const auto& r : pivots)
+              if (!write_uint(s,r.box) || !e.number(s,r.id) || !e.number(s,r.slots) || !e.number(s,r.pivot) ||
+                  !e.number(s,r.feasible) || !e.number(s,r.events) || !e.number(s,r.repeat) ||
+                  !e.number(s,r.shared) || !e.number(s,r.mass) || !s.write("\n")) return false;
+            return true;
+          })) return false;
+    }
     if (!job.artifact("/thresholds-cover.tsv", [&](byte_sink s) noexcept {
           if (threshold_bounds.size() != boxes ||
               !s.write("box\tA19\tlow\tfixed\tupper\twork\tjoins\n")) return false;

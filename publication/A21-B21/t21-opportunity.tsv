@@ -1,0 +1,4 @@
+menu	pairs	joint	strict	required	pure	physical_equal	physical_strict	off_tree
+history	2260	368	689	86	36	0	0	0
+near	1152	24	1	0	0	10	0	14
+far	1152	17	1	0	0	0	0	17

@@ -47,6 +47,7 @@ string(ASCII
   18 5 8 5 18 1 99 18 5 8 6 18 1 100
   26 1 114 34 1 65 bytes)
 file(WRITE "${dir}/star.pb" "${bytes}")
+run(2 plan-topologies --source star.pb --out no-thresholds --single-credit)
 run(2 plan-topologies --source star.pb --out no-credit --thresholds)
 run(2 plan-topologies --source star.pb --out no-winners --fourth)
 run(2 plan-topologies --source star.pb --out mixed-source --pivot-blocks storage.in --certificate fake)

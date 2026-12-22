@@ -65,6 +65,24 @@ struct threshold_schedule {
   natural upper{};
 };
 
+struct single_box {
+  size_t box{};
+  natural prior{}, arms[4]{}, upper{};
+  uint64_t work{}, joins{};
+};
+struct single_path {
+  threshold_path row{};
+  size_t arm{};
+};
+struct single_policy {
+  threshold_schedule row{};
+  size_t arm{}, peak{};
+  uint64_t work{}, joins{};
+};
+struct single_junction {
+  size_t box{}, id{}, slots{}, pivot{}, feasible{}, events{}, repeat{}, shared{}, mass{};
+};
+
 struct interface_panel {
   priced_extension& e;
   witness_panel witnesses{};
@@ -78,6 +96,10 @@ struct interface_panel {
   buffer<threshold_low> lows{job.memory};
   buffer<threshold_path> paths{job.memory};
   buffer<threshold_schedule> schedules{job.memory};
+  buffer<single_box> singles{job.memory};
+  buffer<single_path> single_paths{job.memory};
+  buffer<single_policy> policies{job.memory};
+  buffer<single_junction> pivots{job.memory};
   buffer<spectrum_bound> bounds{job.memory};
   buffer<spectrum_anchor> anchors{job.memory};
   regional_cache cache{job, e.input};

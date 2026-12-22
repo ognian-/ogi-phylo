@@ -1,0 +1,29 @@
+A21 shared-index forecast protocol, d10, wave nine to ten.
+
+Take the top 96 wave-nine parents by mass, breaking ties by the signed
+ledger address. Use only the verified 6,007-row feasible point of each
+parent, its signs and the fixed atlas of tight event identities. Precompute
+and freeze all orders before creating child labels. Event IDs are signed
+integers, with the negative pattern ordinal for a singleton. An emitted
+triple has three distinct event IDs in increasing numeric order. Rank
+zero denotes a deliberately empty list.
+
+Enumerate every violated triple certified by hub support disjointness
+with nonempty supports and binary compatibility of the other endpoints.
+Use a common bank for each method. Rank the first 32 offers using
+a deficit adjusted by single-row capacity (primal), its adjustment by
+exact normalized disjointness (direct), a further bounded correction for
+spectral geometry unexplained by the direct measurements (modes), and
+that correction randomly reassigned in price bands (shuffle). Retain
+additional frozen diagnostic orders including raw primal deficit,
+capacity alone, support loss alone, projected loss, and fourteen further
+band reassignments. These all use the same common acquisition charge.
+
+Primary physical assessment uses the heaviest surviving child on each
+parent, all-pairs pricing with budgets 8 and 32. Independently compare
+hit counts and new violation mass on the all-pairs feasible point for
+surviving children, retaining empty lists, with within-parent signs,
+band reassignments and support for each decision. Keep descendant
+pricing distinct from the numerical ranker. Do not assign causal meaning
+to miss counts after an intervening strict exclusion. No method is a
+lower-bound certificate without a separate integer check.

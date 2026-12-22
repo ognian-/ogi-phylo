@@ -1,0 +1,15 @@
+cohort	mode	method	cases	paid	restored	all	gain	stream	residual	wins	losses	joint	strict
+fresh	adaptive	direct	12	155	133	8	25	25	0	12	0	0	0
+fresh	adaptive	joint	12	121	115	10	19	19	0	12	0	0	0
+fresh	adaptive	matched	12	155	95	3	16	16	0	9	0	0	0
+fresh	adaptive	reserve	12	157	153	11	37	37	0	12	0	0	0
+fresh	adaptive	uphill	12	48	17	1	0	0	0	0	0	2	0
+fresh	fixed	direct	12	155	22	0	14	0	14	0	0	6	1
+fresh	fixed	joint	12	121	19	0	10	0	10	0	0	8	4
+fresh	fixed	matched	12	155	21	0	9	0	9	0	0	4	0
+fresh	fixed	reserve	12	157	11	0	26	0	26	0	0	9	6
+fresh	fixed	uphill	12	48	0	0	0	0	0	0	0	5	0
+fresh	scout	uphill	12	48	38	6	-1	-1	0	0	1	0	0
+transfer	adaptive	uphill	8	32	10	0	0	0	0	0	0	0	0
+transfer	fixed	uphill	8	32	0	0	0	0	0	0	0	0	0
+transfer	scout	uphill	8	32	18	1	0	0	0	0	0	0	0

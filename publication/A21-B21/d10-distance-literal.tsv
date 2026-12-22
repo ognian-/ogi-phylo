@@ -1,0 +1,7 @@
+case	paths	strict	via_631	reference_negative	class_negative
+chain	8	1	0	1	1
+balanced	8	1	0	1	1
+uphill_chain	8	2	1	2	2
+uphill_balanced	8	2	1	2	2
+stable_chain	8	0	0	0	0
+stable_balanced	8	0	0	0	0

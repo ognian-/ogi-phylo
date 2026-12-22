@@ -113,6 +113,8 @@ if(BUILD_TESTING)
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_family/t19_native.py" --quick "$<TARGET_FILE:larch3>")
     add_test(NAME TopologyFamily_coherence COMMAND "${LARCH3_TEST_PYTHON}" -B
       "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_family/a20_guards.py")
+    add_test(NAME TopologyFamily_shared_options COMMAND "${LARCH3_TEST_PYTHON}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_family/a21_guards.py")
   endif()
   add_executable(test_topology_family_responses tests/topology_family/responses.cpp)
   target_link_libraries(test_topology_family_responses PRIVATE larch3_runtime)

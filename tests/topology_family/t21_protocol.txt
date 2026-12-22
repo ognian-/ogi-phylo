@@ -1,0 +1,21 @@
+T21 donor intervention protocol
+
+Use the frozen A20 native integration binary to acquire 24 independent
+d10 average linkage populations via seeds 38101 through 38124. Each
+passes through single-founder literal optimization, followed by eight
+one-pass TBR donations. Use consecutive groups of four. Keep two
+current donors, allow the two others only as purchase sources. Pair
+opportunities are compared at +2 and +8 on those same six groups.
+
+For each selected packet pair execute no purchase, A only, B only
+and AB with no replacement for omitted rights. Freeze offers before
+donor continuation. Respect a 16-split cap on initial purchases.
+Reprice after each physical proposal and launch the next TBR donor
+from the actual resulting minimum grammar witness. Compare also to
+holding the no-purchase donor stream fixed. Bill each stream for
+completed proposals and full native grammar checks, compare at
+common cumulative charged work and through the last scheduled wave.
+Measure work to reach lower prices, cost and named volume at equal
+price. Separate structural coexistence, optimal coexistence, strict
+cooperation and neutral-plus-uphill physical attacks. The independent
+B21 sample is a transfer control. No neural model is fitted.

@@ -91,6 +91,7 @@ constexpr char usage[] =
     "  --pressure-arm bridge|once-subsets|fixed-subsets|once|fixed selects the signed screen (default fixed).\n"
     "  --compatible extends --spectrum. --winning requires --mixed --overlaps.\n"
     "  --thresholds extends --compatible. --fourth extends --winning.\n"
+    "  --single-credit extends --thresholds using fixed orders and one credit per site.\n"
     "  plan-topologies --pivot-blocks FILE explores single-column exchanges under explicit signed premises.\n"
     "  --update-menu extends --menus --compact for incremental grammar updates.\n"
     "  --lazy-probes [--any-probe] searches --condition-probes for a witness.\n"
@@ -149,6 +150,7 @@ bool options::parse(int argc, char** argv) noexcept {
     if (arg == "--pivot-partitions" && optimal && !pivot_partitions) { pivot_partitions = true; continue; }
     if (arg == "--block-ranges" && optimal && !block_ranges) { block_ranges = true; continue; }
     if (arg == "--pressure-census" && plan && !pressure_census) { pressure_census = true; continue; }
+    if (arg == "--single-credit" && plan && !single_credit) { single_credit = true; continue; }
     if (arg == "--thresholds" && plan && !thresholds) { thresholds = true; continue; }
     if (arg == "--fourth" && plan && !fourth) { fourth = true; continue; }
     if (arg == "--update-menu" && symbolic && !update_menu) { update_menu = true; continue; }
@@ -408,7 +410,7 @@ bool options::parse(int argc, char** argv) noexcept {
       slack || probes || frontier || reuse || if_better || priority || multiset)) return false;
   if ((pivot_blocks && (certificate || pressure || pressure_census || slack || probes || frontier ||
                         reuse || if_better || priority || multiset)) ||
-      (thresholds && !compatible) || (fourth && !winning) ||
+      (single_credit && !thresholds) || (thresholds && !compatible) || (fourth && !winning) ||
       (update_menu && !(menus && compact && iterations == 1)) ||
       (compatible && !spectrum) || (winning && !(mixed && overlaps)) ||
       (lazy_probes && !condition_probes) || (any_probe && !lazy_probes) ||
@@ -519,6 +521,8 @@ run::~run() {
                       "repriced.tsv", "repriced.pb", "batches.tsv", "acquired.tsv",
                       "interfaces-prices.tsv", "interfaces.json", "interfaces-pairs.tsv", "refined.tsv",
                       "overlaps.tsv", "distinguish.tsv", "stem-prices.tsv", "messages.tsv", "swaps.tsv", "witnesses.tsv",
+                      "single-credit-cover.tsv", "single-credit-paths.tsv",
+                      "single-credit-policies.tsv", "single-credit-junctions.tsv",
                       "thresholds-cover.tsv", "thresholds-low.tsv", "thresholds-schedules.tsv",
                       "thresholds-paths.tsv", "pivot-scan.tsv", "pivot-cuts.tsv", "pivot-options.tsv",
                       "menu-updates.tsv",
