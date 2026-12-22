@@ -1,0 +1,10 @@
+method	bought	peak	refilled	extra	refill_gain	productive	released	next	age	pending	queries	over16	excess	price_events
+adaptive	157	157	0	0	0	0	153	153	153	4	12	0	0	0
+base	0	0	0	0	0	0	0	0	0	0	0	0	0	0
+eager	302	176	145	0	20	0	297	297	297	5	211	11	110	11
+fixed	157	157	0	0	0	0	32	7	347	125	12	0	0	0
+fixed-recycle	175	165	18	0	3	0	34	7	387	141	37	3	7	3
+locked	157	157	0	0	0	0	153	153	153	4	22	0	0	0
+recycle	302	176	145	0	20	0	297	297	297	5	37	11	110	11
+switch	157	157	0	0	0	0	69	7	1198	88	12	0	0	0
+volume	355	178	198	53	20	23	312	312	312	43	41	12	163	11

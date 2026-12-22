@@ -1,0 +1,30 @@
+A22 secondary calibration and robustness analysis. Recorded after the
+parent lock, while wave 12 was running. Wave 11 parent point counts and
+selection sizes were visible. No wave 12 child pricing outcomes had
+been observed. The primary policies are already fixed.
+
+On exactly those child representatives with feasible all-pairs points,
+measure transfer from both the original parent witness (6,007 rows)
+and the matched parent witness (same rows plus all pair conflicts).
+Report cardinalities for their intersection, their two exclusive subsets
+and their complement among child violations. Refit price is allowed
+to change the primal point even on identical signed support.
+
+At the same 32 slots, supplement the original experiment with the
+fourteen further draws from draws.tsv. Retain the same four slots,
+then fill from the child direct order exactly as rand4 does. Also test
+direct, modes, mix4 and mix7 from the matched parent point, using
+the same child direct order when filling. Compare strict rejections,
+the signed mass removed, hit rates on the current witness and exact
+retention of old paid rows. Cluster by signed parent and report the
+number of source boxes. These controls are descriptive. A violation
+of one feasible point cannot replace a strict dual.
+
+For each parent try the collective union first, then matched direct,
+matched modes, matched mix4 and mix7, followed by the extra draws in
+numeric order. Reuse an authenticated dual or feasible point when
+possible. If omitted charges total less than a positive price margin,
+restore the three separate event floors for each omitted triple. Permit
+an exact segment joining two feasible points when one rational weight
+satisfies every offer. When neither suffices, fit and verify an exact
+new receipt within the same solver design. Unknowns earn no exclusion.

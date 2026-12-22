@@ -1,0 +1,19 @@
+B22 d10 prospective endpoint comparison
+Donor is A21 wave only. Fix 6,000,000 single rotations with seed
+0x9ca7543ebf1686d1 before any new paired draws. A positive means
+the exact same pair of output splits occurred on a price-629 single
+rotation in that bank. The key consists of the two lower named child
+spans in sorted order and the third named span above. State IDs alone
+are not the feature. Score prices with fixed physical interiors.
+New intervention stream: 9,000,000 separated rotation draws with seed
+0x45f247df93048b3a. Primary treated cases cost (629,630,630) and
+have positive evidence at the uphill endpoint. Controls are fresh
+(629,630,630) without evidence and (629,629,629). Require at least
+one missing split per endpoint against the whole A21 wave menu.
+Take disjoint purchases within arm, with quotas matched on both fresh
+split counts. Compare successful complete-package co-occurrence and
+exact named growth, with separate endpoint omissions. Neither bundle
+stream nor chart results can change the bank. Distinct slots and
+matched draws are the budget. The arms are not random assignments.
+Additional receiving-span ranking experiments are separate from
+the prospective endpoint comparison.

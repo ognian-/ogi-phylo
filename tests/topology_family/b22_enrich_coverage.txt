@@ -1,0 +1,11 @@
+Supplemental diagnostic fixed after the bank, independent pair stream
+and matched controls were generated, before seeing B22 prices or
+package-query results. On all P, U and broad B offers classify each
+uphill endpoint by whether all its new rules occur individually among
+bank rotations. Record a stronger certificate if for every new rule
+there is a bank offer introducing it whose other required split is
+already owned or is one of that same endpoint's new rules. Under
+equal optimum the strong certificate implies every split is active
+separately. Test complete joint package use as a second outcome.
+An offer can match a fresh split without matching its old partner.
+The broad panel and matched controls may overlap.

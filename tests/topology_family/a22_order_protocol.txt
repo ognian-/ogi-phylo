@@ -1,0 +1,21 @@
+A22 d10 order experiment. Freeze before wave 12. All comparisons retain the
+same 96 largest A21 domains and the same first A19 split queue, including
+unsplit or closed roots. Keep both signs when intersecting the results.
+
+Compare a second queue at the largest surviving child of each parent with
+alternative orders on the original parent. The alternative orders hold out
+the first queue's displayed pivots. Rank the other clades by increasing
+marginal count, or adjust that order by exposure to old A21 paid constraints.
+Use the same historical violation matrix for direct, spectral and shuffled
+scores. Its columns are old relaxation points. Rows are structural templates,
+not unconditional inequalities. Historical positive part deficits can only
+steer the queue. Every actual price uses the original A19 relaxation, and
+its integer proof must replay on the new signs.
+
+Primary comparison: at most 24 new price queries per original parent per
+arm. Compare with two 12-query searches intersected on the same signs.
+Report counts after intersection with the common first queue, winner
+counts, worst chart, actual trials, pivots, counting and construction work
+separately. No equality of CPU budgets. Failed searches retain the whole
+unproved part. Keep aggregate policy results separate from any union of
+all proofs, ancestor exclusions, extra waves or retrospective best choice.

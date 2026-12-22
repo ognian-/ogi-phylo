@@ -1,0 +1,8 @@
+parent	method	i	j	k	child_deficit	parent_top	child_top	left	right	num	den	deficit_num
+6	kept4	3764	4779	5710	437961437	1	1	base/pairs	-	0	1	437961437
+8	rand4	5073	5780	5972	676023922	1	0	main/child-direct	-	0	1	632354321
+8	draw2	3774	5073	5972	676023922	1	0	paired/draw1	-	0	1	387768933
+8	draw3	3774	5972	5987	676023921	1	0	main/child-direct	-	0	1	632354321
+8	draw4	5780	5972	5987	676023921	1	0	paired/draw1	-	0	1	432454679
+8	draw5	3764	5972	6006	676023922	1	0	main/child-direct	-	0	1	632354321
+8	draw13	23	5972	5987	791686041	1	0	main/child-direct	-	0	1	295891493

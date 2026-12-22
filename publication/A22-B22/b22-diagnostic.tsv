@@ -1,0 +1,13 @@
+arm	evidence	offers	missing	conflict	joint
+P	certified	4	0	0	4
+P	observed	0	0	0	0
+P	partial	0	0	0	0
+P	absent	0	0	0	0
+U	certified	0	0	0	0
+U	observed	0	0	0	0
+U	partial	0	0	0	0
+U	absent	4	4	0	0
+B	certified	3	0	1	2
+B	observed	0	0	0	0
+B	partial	135	135	0	0
+B	absent	19862	19859	1	2

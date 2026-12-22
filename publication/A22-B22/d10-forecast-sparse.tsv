@@ -1,0 +1,11 @@
+recipient	strict	union_support	union_discount	other_source	one	two	three	more	largest
+parent-direct	34	14	25	34	32	2	0	0	2
+child-direct	34	16	27	34	32	2	0	0	2
+mix4	35	17	28	35	32	3	0	0	2
+child-modes	35	15	23	32	32	2	1	0	3
+parent-modes	35	15	27	33	29	6	0	0	2
+mix7	35	17	28	35	32	3	0	0	2
+rand4	35	16	27	34	32	3	0	0	2
+parent-primal	36	14	28	34	31	4	1	0	3
+parent-shuffle	36	13	24	33	30	5	1	0	3
+union	37	37	37	34	33	3	1	0	3

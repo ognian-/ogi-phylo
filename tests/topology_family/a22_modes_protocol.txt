@@ -1,0 +1,40 @@
+A22 d10, wave eleven to twelve. Freeze this policy before splitting.
+
+Use the 96 heaviest signed parents from the A21 wave-eleven ledger.
+Break ties by box and piece as integers, then the path string. Use the
+verified parent point from the 6,007-row A19 relaxation. Keep exactly
+the A21 hub extractor, stable signed event IDs, direct and mode ranking,
+capacity-adjusted primal ranking and residual band permutations. Freeze
+the first 32 offers for each method, or every offer for shorter banks.
+Rank zero records an empty offer list. All wave-twelve labels are hidden
+during parent acquisition.
+
+Take the largest surviving child of each parent. On children with a
+verified all-pairs feasible point, rerank the entire current hub bank
+by the same direct and mode rules. The primary retention arm mix4 holds
+the first four parent direct offers and fills to 32 using the child
+direct order, skipping duplicates. Also test mix7 and rand4. The latter
+holds a uniform subset of four among the top 32 parent direct offers.
+Freeze this draw and fourteen auxiliary draws before splitting. Use all
+available parent offers if fewer than the quota. Every purchase costs
+one slot including a rule later made redundant. No backfill beyond the
+child's original 32-slot list.
+
+Compare menu effects on strict verified exclusion at exactly these caps.
+Ignore children already closed by the all-pairs control when estimating
+incremental triple performance. The same candidate bank underlies every
+scalar and spectral method at each stage. Separate price-witness hits,
+charged rows and strict exclusions. Group repeated descendants by signed
+parent and report shared box ancestry. Use a matched all-pairs parent
+point separately if available. Parent and child control witnesses otherwise
+differ in both signs and relaxation. Retention uses the child control
+point at execution time, so it is distinct from parent-only forecasting.
+
+Before inspecting receipts, specify a supplementary analysis of whether
+unchanged inherited hub witnesses can explain later violations. Relate
+changes to each projected site load and slack and test whether a spared
+older offer that has become nonviolated can still participate in a
+certificate. Check the first 32 parent decisions, child-only decisions
+and retained decisions against known paid supports. Supplementary
+counterfactual mixtures establish sufficiency only when the complete
+support is present. Use separate integer price receipts for failures.
