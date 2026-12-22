@@ -1,5 +1,6 @@
 #include "topology_family_interfaces.hpp"
 #include "topology_certify_intake.hpp"
+#include "topology_family_transfer_projection.hpp"
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -908,6 +909,37 @@ bool interface_panel::analyze_impl(size_t box, bool focus, const question_set& m
 bool interface_panel::report(byte_sink sink) noexcept {
   buffer<char> a{job.memory}, b{job.memory}, c{job.memory};
   if (!focused) return e.invalid(0, "no surviving focus for interfaces");
+  if (job.opts.compatible) {
+    if (!job.artifact("/compatible-cover.tsv", [&](byte_sink s) noexcept {
+          if (compatibility.size() != boxes ||
+              !s.write("box\tA18\tcompatible\tprojected\tupper\twork\n")) return false;
+          for (const auto& r : compatibility)
+            if (!write_uint(s, r.box) || !e.digits(s, r.prior) || !e.digits(s, r.compatible) ||
+                !e.digits(s, r.projected) || !e.digits(s, r.upper) || !e.number(s, r.work) ||
+                !s.write("\n")) return false;
+          return true;
+        }) || !job.artifact("/compatible-stages.tsv", [&](byte_sink s) noexcept {
+          if (!s.write("box\tstage\tsite\ttarget\tmaximum\tforced\tfirm\tcuts\tdebit\tbudget\tgraph\t"
+                       "impossible\texact\tjoins\tcover\tupper\n")) return false;
+          for (const auto& r : stages)
+            if (!write_uint(s, r.box) || !e.number(s, r.stage) || !e.number(s, r.site) ||
+                !e.number(s, r.target) || !e.number(s, r.maximum) || !e.number(s, r.forced) ||
+                !e.number(s, r.firm) || !e.number(s, r.cuts) || !e.number(s, r.debit) ||
+                !e.number(s, r.budget) || !e.number(s, r.graph) || !e.number(s, r.impossible) ||
+                !e.number(s, r.exact) || !e.number(s, r.joins) || !e.digits(s, r.cover) ||
+                !e.digits(s, r.upper) || !s.write("\n")) return false;
+          return true;
+        }) || !job.artifact("/compatible-search.tsv", [&](byte_sink s) noexcept {
+          if (!s.write("box\tstage\tcut\tweight\tomitted\tincluded\n")) return false;
+          for (const auto& r : removals) {
+            const uint64_t bits[]{uint64_t(r.cut), uint64_t(r.cut >> 64)};
+            if (!write_uint(s, r.box) || !e.number(s, r.stage) || !s.write("\t") ||
+                !write_mask(s, bits, 2) || !e.number(s, r.weight) || !e.number(s, r.omitted) ||
+                !e.number(s, r.included) || !s.write("\n")) return false;
+          }
+          return true;
+        })) return false;
+  }
   if (job.opts.spectrum) {
     const char* arms[]{"pilot", "exact", "adaptive", "conditional"};
     if (!job.artifact("/spectrum-cover.tsv", [&](byte_sink s) noexcept {

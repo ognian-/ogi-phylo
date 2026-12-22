@@ -1,3 +1,4 @@
+    if(command=="retain-splits")return larch3::larch3_retain_splits(argc,argv,output,diagnostics);
     if(command=="optimal-topologies" || command=="verify-topologies" ||
        command=="count-topologies" || command=="verify-count" ||
        command=="plan-topologies" || command=="verify-plan" ||

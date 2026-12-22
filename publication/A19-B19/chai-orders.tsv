@@ -1,0 +1,17 @@
+arm	sample	site5	flips	offers	bridges	core	original_delta	minimum	count
+last	p4	13	13	4	14	2	5	29	1
+random	p4	5	5	3	14	2	5	29	1
+last	p5	17	17	4	30	2	5	61	1
+random	p5	7	7	4	30	2	5	61	1
+last	p6	21	21	4	62	2	5	125	1
+random	p6	8	21	3	62	2	5	125	1
+last	p7	25	50	9	126	2	5	253	1
+random	p7	11	36	9	126	2	5	253	1
+last	p8	29	58	10	254	2	5	509	1
+random	p8	12	70	18	254	2	5	509	1
+last	p9	33	66	4	510	2	5	1021	1
+random	p9	12	45	4	510	2	5	1021	1
+last	p10	37	74	9	1022	2	5	2045	1
+random	p10	14	14	3	1022	2	5	2045	1
+last	p11	41	82	7	2046	2	5	4093	1
+random	p11	16	98	9	2046	2	5	4093	1

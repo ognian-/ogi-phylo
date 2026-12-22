@@ -1,0 +1,4 @@
+dataset	minimum_changes	represented_trees	forced_clades	max_arity	site_min	invariant_cost	variable	site_joins	joins	states	peak	joint_work	blocks	bridges	conflicts	plain	connectors	chart_gain	recorded_pairs	multiblock	minimum_cover	cover_lower	conditioned_lower	guaranteed_tight	unretired_sites	unretired_joins	unretired_states	unretired_peak	independent_open	conditioned_open	all	some	none	retained_if_witness_fixed
+d7	4247	21870	64	7	4220	3930	108	3930217	60717	5176	170	26676912	138	129	29	4104	25	2	5	4136	6	4137	4221	8	1474	99623	6870	274	22	22	89	4	45	3645
+d8	2217	162	34	5	2209	2138	34	224390	1768	422	50	583883	141	434	201	2168	19	2	4	2193	6	2195	2212	103	765	4206	719	172	14	12	121	1	19	162
+d9	1770	3	11	4	1764	1721	29	84585	426	151	26	123722	114	12	3	1760	2	0	1	1763	1	1763	1769	104	1109	602	201	34	14	13	106	0	8	3

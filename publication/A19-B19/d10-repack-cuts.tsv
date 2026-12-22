@@ -1,0 +1,5 @@
+mode	domains	cuts	strict	pivots
+conflict	56	56	0	89
+parity	56	22	0	1003
+round	56	33	0	2149
+cyclic	56	33	0	2175

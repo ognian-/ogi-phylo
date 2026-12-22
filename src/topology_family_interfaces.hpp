@@ -29,11 +29,31 @@ struct spectrum_anchor {
   size_t stage{};
 };
 
+struct compatible_box {
+  size_t box{};
+  natural prior{}, compatible{}, projected{}, upper{};
+  uint64_t work{};
+};
+struct compatible_stage {
+  size_t box{}, stage{}, site{}, target{}, maximum{}, forced{}, firm{}, cuts{};
+  uint64_t debit{}, budget{}, graph{}, joins{};
+  bool impossible{}, exact{};
+  natural cover{}, upper{};
+};
+struct compatible_test {
+  size_t box{}, stage{};
+  __uint128_t cut{};
+  size_t weight{}, omitted{}, included{};
+};
+
 struct interface_panel {
   priced_extension& e;
   witness_panel witnesses{};
   run& job{e.job};
   buffer<event_cover> covers{job.memory};
+  buffer<compatible_box> compatibility{job.memory};
+  buffer<compatible_stage> stages{job.memory};
+  buffer<compatible_test> removals{job.memory};
   buffer<spectrum_bound> bounds{job.memory};
   buffer<spectrum_anchor> anchors{job.memory};
   regional_cache cache{job, e.input};

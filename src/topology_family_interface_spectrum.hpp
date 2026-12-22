@@ -168,12 +168,13 @@ bool advance(cluster& g, size_t arm) noexcept {
 // largest has degree D=d+3, at most N-D anchors are lost there. For
 // three changes the worst imbalance at fixed anchor count maximizes
 // each nonzero term of the histogram when both colours exceed three.
-bool conditioned(size_t n, size_t k, const spectrum_anchor& mark, natural& bound) noexcept {
-  const size_t a = mark.a < mark.b ? mark.a : mark.b, c = mark.a + mark.b - a;
+bool conditioned(size_t n, size_t k, const spectrum_anchor* mark, natural& bound, size_t cap = SIZE_MAX) noexcept {
+  const size_t a = !mark ? 0 : mark->a < mark->b ? mark->a : mark->b;
+  const size_t c = mark ? mark->a + mark->b - a : 0;
   const auto excess = n - 3 - k;
   if (!excess) return math.one(bound);
   bound = {};
-  for (size_t d = excess; d * (k + 1) >= excess; --d) {
+  for (size_t d = excess < cap ? excess : cap; d * (k + 1) >= excess; --d) {
     // At fixed d, concentrate excess into as many d's as fit, plus
     // one residue. R(2+j) has increasing consecutive ratios.
     natural rest = trees[2 + excess % d];

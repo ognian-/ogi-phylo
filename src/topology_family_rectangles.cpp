@@ -65,6 +65,10 @@ struct split_delta {
   word total{}, previous{}, matched{};
   bool reuse{};
 };
+struct intersection_value {
+  natural value{};
+  bool ready{};
+};
 struct choice {
   id a{}, b{};
   bool descend_left{}, descend_right{};
@@ -112,6 +116,8 @@ struct compiler {
   buffer<change> changed{memory, true};
   buffer<id> forward{memory, true}, forward_span{memory, true}, remapped{memory, true};
   buffer<split_delta> deltas{memory, true};
+  buffer<intersection_value> intersections{memory, true};
+  word intersection_saved{}, intersection_products{}, intersection_direct{}, intersection_factors{};
   buffer<uint8_t> referenced{memory, true};
   buffer<char> retained{memory, true}, gained{memory, true}, lost{memory, true};
   word base_work{}, update_work{}, mapped{}, reused{}, imported{}, reused_pairs{}, reused_products{};
@@ -645,6 +651,7 @@ struct compiler {
     if (old) {
       if (!resize(changed, count) || !resize(forward, old->states.size() - 1) ||
           !resize(forward_span, forward.size()) || !resize(remapped, old->sums.size())) return false;
+      if (job.opts.intersection_sums && !resize(intersections, old->sums.size())) return false;
     } else if (job.opts.rectangle_base && !resize(referenced, count)) return false;
     for (id i = 0; i < count; ++i) {
       const auto* line = p;
@@ -778,11 +785,14 @@ struct compiler {
     return true;
   }
 
+#include "topology_family_separators.inc"
+
   bool execute() noexcept {
     const auto before = work.used;
     if (!prepare() || !read(job.opts.rectangles)) return false;
     update_work = work.used - before;
     if (old && !finish_update()) return false;
+    if (job.opts.separators && !separate()) return false;
     // The compressed tape is self-contained for all arithmetic below.
     profiles = buffer<word>{};
     leaves = buffer<word>{};
@@ -830,6 +840,10 @@ struct compiler {
           .field("collections", stats.copies);
       if (job.opts.shared_sides)
         j.field("shared_sides", true).field("factors", sums.size()).field("factor_members", members.size());
+      if (job.opts.separators)
+        j.field("classes", classes).field("class_products", products).field("uniform_transitions", shortcut)
+            .field("class_pairs", separated).field("prefix_joins", steps).field("complete_joins", complete_steps)
+            .field("separator_work", separator_work);
       if (old) update_report(j);
       if (!job.opts.singleton_boxes && !old)
         j.field("row_rectangles", stats.counts[0]).field("column_rectangles", stats.counts[1])

@@ -1,3 +1,4 @@
+  "  retain-splits PROBLEMS RECEIPT  trace back a minimum storage witness\n"
   "  optimal-topologies  construct all globally optimal named binary trees\n"
   "  verify-topologies   replay and check a saved optimal family\n"
   "  count-topologies    count distinct trees and raw routes in a supplied DAG\n"

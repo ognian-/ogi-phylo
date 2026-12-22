@@ -1,0 +1,7 @@
+dataset	complete	operation	work	peak_bytes	elapsed_ns
+d7	True	optimal-topologies	1302085063	67986367	3442090470
+d7	True	verify-topologies	1302285608	67986367	3795787065
+d8	True	optimal-topologies	430576799	12958103	1521262351
+d8	True	verify-topologies	430791526	12958103	1600215062
+d9	True	optimal-topologies	88701056	4174603	450880604
+d9	True	verify-topologies	88886992	4174603	466804138

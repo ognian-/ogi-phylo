@@ -220,7 +220,7 @@ struct junction_cover {
       }
       if (mark && nodes[owner].cut == mark->owner)
         for (size_t k = 0; k <= cap; ++k)
-          if (!conditioned(g + 1, k, *mark, ways[k])) return false;
+          if (!conditioned(g + 1, k, mark, ways[k])) return false;
       if (!work.take(width * width * (cap + 1))) return false;
       for (size_t k = 0; k <= cap; ++k)
         for (size_t j = 0; j <= target; ++j) {
@@ -251,7 +251,9 @@ struct junction_cover {
   }
 };
 
+#include "topology_family_interface_compatible.hpp"
+
 bool branch::cover() noexcept {
   junction_cover proof{*this};
-  return proof.run();
+  return proof.run() && (!e.job.opts.compatible || compatible_job{proof}.run());
 }

@@ -1,0 +1,27 @@
+control	verdict	minimum	count	detail
+distinct-ua	verified	4	3	3
+duplicate-observations	verified	2	15	4
+invariant-star	verified	0	945	6
+wide-star	verified	0	164749260436028300985882145742271020352352323765318815064452725844663571025238239569133424206748199462890625	65
+missing-state-connected	verified	2	1	2
+base-four	verified	3	35	5
+coordinate-64	verified	2	15	4
+spanning-cap	verified	7	11847	8
+permuted	verified	29	1	2
+overlap	rejected	-	-	expected two disjoint nonempty complementary blocks of at most 32 sites
+omission	rejected	-	-	expected two disjoint nonempty complementary blocks of at most 32 sites
+repeated	rejected	-	-	repeated partition
+foreign-column	rejected	-	-	expected two disjoint nonempty complementary blocks of at most 32 sites
+disconnected	rejected	-	-	projected graph is disconnected at the distinct-row floor
+incompatible-cuts	rejected	-	-	no compatible tight projection
+changed-floor	rejected	-	-	canonical replay differs from saved result
+invented-clade	rejected	-	-	canonical replay differs from saved result
+stale-mask	rejected	-	-	canonical replay differs from saved result
+lost-option	rejected	-	-	canonical replay differs from saved result
+missing-resolution	rejected	-	-	canonical replay differs from saved result
+bad-sample	rejected	-	-	cannot write sampled native tree
+foreign-source	rejected	-	-	expected two disjoint nonempty complementary blocks of at most 32 sites
+foreign-request	rejected	-	-	canonical replay differs from saved result
+early-stop	rejected	-	-	work limit reached
+late-stop	rejected	-	-	work limit reached
+memory-stop	rejected	-	-	owned-memory budget exceeded

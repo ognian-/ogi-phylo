@@ -345,6 +345,8 @@ struct response {
 struct range { size_t begin{}, end{}; };
 struct cached { size_t a{nil}, b{nil}; uint64_t cost{}; };
 
+#include "topology_family_restricted_menu.inc"
+
 struct price_chart {
   expansion_pool& p;
   run& job{p.job};
@@ -360,6 +362,8 @@ struct price_chart {
   buffer<contact> contacts{memory, true};
   size_t winner{nil}, original{};
   lookup menu_rows{job};
+  restricted_menu restricted{p};
+  bool compressed() const noexcept { return job.opts.menus && job.opts.compact; }
   const uint64_t* profile(size_t i) const noexcept { return data.data() + p.width * i; }
 
   bool make(size_t m, const uint64_t* vector, uint64_t cost, bool live = false) noexcept {
@@ -373,7 +377,7 @@ struct price_chart {
     return p.fitch(profile(a), profile(b), tmp.data(), rows[a].cost, rows[b].cost, cost);
   }
 
-  // Local hash-consing by the full Fitch response. A cheaper occurrence
+  // Hash-cons by raw Fitch response or by restricted price. A cheaper occurrence
   // replaces all previous backpointers. Ties remain distinct productions.
   bool price(size_t m, stats& info) noexcept {
     const auto start = rows.size();
@@ -399,14 +403,27 @@ struct price_chart {
           ++info.joins;
           uint64_t cost{};
           size_t id{};
-          if (!join(x, y, cost) || !work.take(2 * p.width) ||
-              !local.intern(digest(tmp.data(), p.width), rows.size(), [&](size_t r) noexcept {
-                return equal(tmp.data(), profile(r), p.width);
+          if (!join(x, y, cost) || !work.take(2 * p.width)) return false;
+          uint64_t charge = cost, hash{};
+          if (compressed()) {
+            if (!restricted.key(m, tmp.data(), cost, charge, hash)) return false;
+          } else hash = digest(tmp.data(), p.width);
+          if (!local.intern(hash, rows.size(), [&](size_t candidate) noexcept {
+                if (compressed()) return restricted.same(m, tmp.data(), profile(candidate));
+                return equal(tmp.data(), profile(candidate), p.width);
               }, id)) return false;
-          if (id == rows.size() && !make(m, tmp.data(), cost)) return false;
+          if (id == rows.size() &&
+              (!make(m, tmp.data(), cost) || (compressed() && !p.push(restricted.charges, charge)))) return false;
           auto& r = rows[id];
-          if (r.cost < cost) continue;
-          if (r.cost > cost) { r.cost = cost; r.head = nil; }
+          auto& best = compressed() ? restricted.charges[id] : r.cost;
+          if (best < charge) continue;
+          if (best > charge) {
+            best = charge;
+            r.cost = cost;
+            r.head = nil;
+            if (compressed())
+              for (size_t w = 0; w < p.width; ++w) data[id * p.width + w] = tmp[w];
+          }
           if (!p.push(draft, choice{x, y, r.head})) return false;
           r.head = draft.size() - 1;
         }
@@ -465,6 +482,7 @@ struct price_chart {
           cmp = p.compare(a, b);
           return true;
         })) return false;
+    if (compressed() && !restricted.prepare(labels)) return false;
     for (auto m : labels) if (!price(m, info)) return false;
     const auto full = spans[p.root];
     for (size_t j = full.begin; j < full.end; ++j) {
@@ -535,7 +553,12 @@ struct price_chart {
         }
         uint64_t cost{};
         if (!join(link.a, link.b, cost) || !work.take(p.width)) return false;
-        if (cost != r.cost || !equal(profile(i), tmp.data(), p.width))
+        if (compressed()) {
+          uint64_t charge{}, hash{};
+          if (!restricted.key(r.label, tmp.data(), cost, charge, hash)) return false;
+          if (charge != restricted.charges[i] || !restricted.same(r.label, profile(i), tmp.data()))
+            return p.invalid("restricted expansion response differs on replay");
+        } else if (cost != r.cost || !equal(profile(i), tmp.data(), p.width))
           return p.invalid("expansion response differs on replay");
         natural count{};
         if (!math.mul(a.count, b.count, count) || !math.add(r.count, count, r.count)) return false;

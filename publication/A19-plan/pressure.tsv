@@ -1,0 +1,4 @@
+case	ceiling	count_blocks	plain_floor	plain_gap	paid_blocks	denominator	hybrid_gap	guaranteed_tight	fixed_tight	with_bridge	disconnected
+d10	628	14	581	47	57	100000000	99996638	23	0	20	0
+d2	493	12	472	21	123	100000000	92039285	83	0	61	0
+d6	853	31	810	43	246	100000000	92734374	189	2	135	0

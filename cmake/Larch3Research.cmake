@@ -14,6 +14,10 @@ endif()
 target_link_libraries(larch3_runtime PRIVATE ogi::natural)
 target_sources(larch3_runtime PRIVATE
   src/topology_family_cli.cpp
+  src/topology_family_tight_ranges.cpp
+  src/topology_family_partitions.cpp
+  src/topology_family_pressure.cpp
+  src/larch3_retain_splits.cpp
   src/topology_family_compile.cpp
   src/topology_family_invariant.cpp
   src/topology_family_factor.cpp
@@ -103,6 +107,11 @@ if(BUILD_TESTING)
     "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/topology-family"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_family/native.cmake")
   set_tests_properties(TopologyFamily_roundtrip PROPERTIES TIMEOUT 60)
+  find_program(LARCH3_TEST_PYTHON NAMES python3)
+  if(LARCH3_TEST_PYTHON)
+    add_test(NAME TopologyFamily_retention COMMAND "${LARCH3_TEST_PYTHON}" -B
+      "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_family/t19_native.py" --quick "$<TARGET_FILE:larch3>")
+  endif()
   add_executable(test_topology_family_responses tests/topology_family/responses.cpp)
   target_link_libraries(test_topology_family_responses PRIVATE larch3_runtime)
   add_test(NAME TopologyFamily_responses COMMAND test_topology_family_responses)
@@ -126,9 +135,15 @@ if(BUILD_TESTING)
   add_executable(test_topology_family_mixed tests/topology_family/a18_marked.cpp)
   target_link_libraries(test_topology_family_mixed PRIVATE larch3_runtime)
   add_test(NAME TopologyFamily_mixed COMMAND test_topology_family_mixed)
+  add_executable(test_topology_family_winning tests/topology_family/a19_marked.cpp)
+  target_link_libraries(test_topology_family_winning PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_winning COMMAND test_topology_family_winning)
   add_executable(test_topology_family_stem_conditions tests/topology_family/a17_stems.cpp)
   target_link_libraries(test_topology_family_stem_conditions PRIVATE larch3_runtime)
   add_test(NAME TopologyFamily_stem_conditions COMMAND test_topology_family_stem_conditions)
+  add_executable(test_topology_family_lazy tests/topology_family/a19_probes.cpp)
+  target_link_libraries(test_topology_family_lazy PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_lazy COMMAND test_topology_family_lazy)
   add_executable(test_production_attribution tests/topology_certify/production_attribution.cpp)
   target_link_libraries(test_production_attribution PRIVATE larch3_runtime)
   add_test(NAME Production_kernel_attribution COMMAND test_production_attribution)

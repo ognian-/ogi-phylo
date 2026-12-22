@@ -53,6 +53,78 @@
     out = {a, b, present && !left_ok, present && left_ok};
   }
 
+  // Only call for a fully embedded old split. All its children have
+  // earlier keys in the target. Memoize zero as well as positive sums.
+  bool common_side(size_t p, natural& out) noexcept {
+    const auto x = old->data[p];
+    if (x < forward.size()) {
+      out = changed[forward[x] - 1].common;
+      return true;
+    }
+    auto& memo = intersections[x - forward.size()];
+    if (!memo.ready) {
+      const auto list = old->expand(p);
+      const auto mark = math->checkpoint();
+      if (!work.take(list.count)) return false;
+      for (size_t j = 0; j < list.count; ++j)
+        if (!math->add(memo.value, changed[forward[list.ids[j]] - 1].common, memo.value)) return false;
+      if (!math->retain(mark, memo.value)) return false;
+      memo.ready = true;
+      ++intersection_factors;
+    }
+    out = memo.value;
+    return true;
+  }
+
+  bool common_row(change& d) noexcept {
+    const bool sums_enabled = job.opts.intersection_sums;
+    // Populate every persistent side before taking the temporary product
+    // checkpoint. A changed split may still contain the entire old split.
+    if (sums_enabled) {
+      if (!work.take(deltas.size())) return false;
+      for (const auto& q : deltas) {
+        if (q.previous != q.matched) continue;
+        if (!work.take(q.end - q.start)) return false;
+        for (size_t p = q.start; p < q.end; ++p) {
+          natural v{};
+          if (!common_side(p, v)) return false;
+        }
+      }
+    }
+    const auto mark = math->checkpoint();
+    word embedded{}, hits{};
+    if (sums_enabled) {
+      if (!work.take(deltas.size())) return false;
+      for (const auto& q : deltas) {
+        hits += q.matched;
+        if (q.previous != q.matched) continue;
+        embedded += q.matched;
+        for (size_t p = q.start; p < q.end; p += 2) {
+          natural a{}, b{}, product{};
+          if (!work.take() || !common_side(p, a) || !common_side(p + 1, b) ||
+              !math->mul(a, b, product) || !math->add(d.common, product, d.common)) return false;
+          ++intersection_products;
+        }
+      }
+      intersection_saved += embedded;
+    }
+    if (!sums_enabled || hits != embedded) {
+      for (const auto& e : incoming) {
+        if (!work.take()) return false;
+        if (!e.visited) continue;
+        if (sums_enabled) {
+          const auto& q = deltas[states[states[e.x[0]].first].split - 1];
+          if (q.previous == q.matched) continue;
+        }
+        natural product{};
+        if (!math->mul(changed[e.x[0]].common, changed[e.x[1]].common, product) ||
+            !math->add(d.common, product, d.common)) return false;
+        ++intersection_direct;
+      }
+    }
+    return math->retain(mark, d.common);
+  }
+
   bool update(id i) noexcept {
     if (!align(i)) return false;
     auto& d = changed[i];
@@ -114,15 +186,7 @@
     // top pair uniquely, and both child subtrees must survive independently.
     if (d.agree.b && !d.all_after && !d.all_before) {
       ++mixed_rows;
-      const auto mark = math->checkpoint();
-      for (const auto& e : incoming) {
-        if (!work.take()) return false;
-        if (!e.visited) continue;
-        natural product{};
-        if (!math->mul(changed[e.x[0]].common, changed[e.x[1]].common, product) ||
-            !math->add(d.common, product, d.common)) return false;
-      }
-      if (!math->retain(mark, d.common)) return false;
+      if (!common_row(d)) return false;
     }
     if (!work.take(deltas.size())) return false;
     for (auto& q : deltas) q.reuse = q.previous == q.matched && q.matched == q.total;
@@ -300,4 +364,8 @@
         .field("witness_sha256", witness_pin);
     if (*gain_pin) j.field("gained_sha256", gain_pin);
     if (*loss_pin) j.field("lost_sha256", loss_pin);
+    if (job.opts.intersection_sums)
+      j.field("intersection_sums", true).field("common_embedded_pairs", intersection_saved)
+          .field("common_rectangles", intersection_products).field("common_direct_pairs", intersection_direct)
+          .field("common_factors", intersection_factors);
   }

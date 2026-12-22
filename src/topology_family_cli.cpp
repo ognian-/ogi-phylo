@@ -84,12 +84,22 @@ constexpr char usage[] =
     "Continue-boxes accepts pinned continuation v1 and v2 plans. With a proved minimum,\n"
     "--responses saves tied local grammars and bounds the optimum count on --local-focus boxes.\n"
     "Separate continuation analyses (one per run):\n"
+    "  --equal-partitions [--partitions FILE | --pivot-partitions] [--seed N] searches equal-floor bridge covers on optimal-topologies.\n"
+    "  With --partitions the input fixes the menu. The seed is recorded only.\n"
+    "  --block-ranges tracks exact tied costs with --bounded-chart --certificate DIR.\n"
+    "  plan-topologies --certificate DIR (--pressure-census | --pressure SIGNED.tsv) replays block slack at the certified lower endpoint.\n"
+    "  --pressure-arm bridge|once-subsets|fixed-subsets|once|fixed selects the signed screen (default fixed).\n"
+    "  --compatible extends --spectrum. --winning requires --mixed --overlaps.\n"
+    "  --lazy-probes [--any-probe] searches --condition-probes for a witness.\n"
+    "  --stream-suffix or --batch-suffix extends --contexts --generators.\n"
+    "  --separators extends --shared-sides without a base. --intersection-sums requires --rectangle-base.\n"
     "  --blocks [--local-focus ID [--interfaces [--witnesses [--coarsen [--spectrum]]]]] [--priority SITE/BITS,...] checks common subtree replacements.\n"
     "  --regions [--reroot] [--distinguish [--exact-marks [--capacity [--mixed]]] [--witnesses [--condition-probes]]] [--overlaps] checks d6 responses.\n"
     "  --transfer RECEIPTS --priority SITE/BITS,... --if-better [--reverse-delete] verifies joint absence prices.\n"
     "  --sweep balanced|mass|history|largest|signed|amended|complete --pair-focus IDS [--probe-work N].\n"
     "Exchange builds the minimum-score family within the pooled splits of the input trees.\n"
     "Directed compares the sets of optimum continuations at compact exchange boundaries.\n"
+    "Use --menus --compact for the restricted exterior quotient on a fixed menu (one iteration).\n"
     "--founders reads one tree path per line. --second limits contacts in a separate expansion.\n"
     "--menus reprices the named split union of TSV files listed one per line. --iterations 1 prices the union.\n"
     "Further menu rounds sample --second orientations per round (default 65536), counting repeated draws.\n"
@@ -132,6 +142,18 @@ bool options::parse(int argc, char** argv) noexcept {
   unsigned seen{};
   for (int i = 2; i < argc; ++i) {
     string_view arg{argv[i]};
+    if (arg == "--equal-partitions" && optimal && !equal_partitions) { equal_partitions = true; continue; }
+    if (arg == "--pivot-partitions" && optimal && !pivot_partitions) { pivot_partitions = true; continue; }
+    if (arg == "--block-ranges" && optimal && !block_ranges) { block_ranges = true; continue; }
+    if (arg == "--pressure-census" && plan && !pressure_census) { pressure_census = true; continue; }
+    if (arg == "--compatible" && plan && !compatible) { compatible = true; continue; }
+    if (arg == "--winning" && plan && !winning) { winning = true; continue; }
+    if (arg == "--lazy-probes" && plan && !lazy_probes) { lazy_probes = true; continue; }
+    if (arg == "--any-probe" && plan && !any_probe) { any_probe = true; continue; }
+    if (arg == "--intersection-sums" && symbolic && !intersection_sums) { intersection_sums = true; continue; }
+    if (arg == "--separators" && symbolic && !separators) { separators = true; continue; }
+    if (arg == "--stream-suffix" && count && !stream_suffix) { stream_suffix = true; continue; }
+    if (arg == "--batch-suffix" && count && !batch_suffix) { batch_suffix = true; continue; }
     if (arg == "--exact-marks" && plan && !exact_marks) { exact_marks = true; continue; }
     if (arg == "--witnesses" && plan && !witnesses) { witnesses = true; continue; }
     if (arg == "--reverse-delete" && plan && !reverse_delete) { reverse_delete = true; continue; }
@@ -286,6 +308,12 @@ bool options::parse(int argc, char** argv) noexcept {
       priority = argv[i];
     else if (arg == "--local-focus" && plan && !local_focus)
       local_focus = argv[i];
+    else if (arg == "--pressure-arm" && plan && !pressure_arm)
+      pressure_arm = argv[i];
+    else if (arg == "--pressure" && plan && !pressure)
+      pressure = argv[i];
+    else if (arg == "--partitions" && optimal && !partitions)
+      partitions = argv[i];
     else if (arg == "--transfer" && plan && !transfer)
       transfer = argv[i];
     else if (arg == "--founders" && symbolic && !founders)
@@ -363,6 +391,20 @@ bool options::parse(int argc, char** argv) noexcept {
       return false;
     slack = repack = target = joint = residual = true;
   }
+  if (pressure_arm) {
+    string_view arm{pressure_arm};
+    if (!pressure || (arm != "bridge" && arm != "once-subsets" && arm != "fixed-subsets" &&
+                      arm != "once" && arm != "fixed")) return false;
+  }
+  if ((pressure || pressure_census) && (!certificate || (pressure && pressure_census) ||
+      slack || probes || frontier || reuse || if_better || priority || multiset)) return false;
+  if ((compatible && !spectrum) || (winning && !(mixed && overlaps)) ||
+      (lazy_probes && !condition_probes) || (any_probe && !lazy_probes) ||
+      ((stream_suffix || batch_suffix) && !generators) || (stream_suffix && batch_suffix) ||
+      (intersection_sums && !rectangle_base) || (separators && (!shared_sides || rectangle_base)) ||
+      (block_ranges && (!bounded || !certificate || grammar || direct || conditional || target || joint)) ||
+      (equal_partitions && (bounded || certificate || direct || conditional || grammar || tight || probes)) ||
+      (partitions && !equal_partitions) || (pivot_partitions && (!equal_partitions || partitions))) return false;
   const bool boxes = disjoint || continuation();
   if (((reroot || distinguish || overlaps) && !regions) || (interfaces && (!blocks || !local_focus)) ||
       (exact_marks && !distinguish) || (witnesses && !distinguish && !interfaces) ||
@@ -375,7 +417,7 @@ bool options::parse(int argc, char** argv) noexcept {
       (bool(founders) + bool(menus) + bool(rectangles) > 1) ||
       ((second || (seen & 32768)) && !founders && !menus) || (menus && second && iterations == 1) ||
       ((founders || menus || rectangles) && (unions || exchange || probes || release || samples || filters || contains)) ||
-      ((locality || compact) && !exchange) || (cover && !suffix) || (proof + suffix + moments + lift + contexts > 1) ||
+      (locality && !exchange) || (directed && !exchange) || (compact && !exchange && !(menus && iterations == 1)) || (cover && !suffix) || (proof + suffix + moments + lift + contexts > 1) ||
       ((seen & 8192) && !moments && !lift) ||
       (exchange && (probes || release || samples || filters || contains))) return false;
   const int analysis = blocks + regions + bool(transfer) + bool(sweep);
@@ -414,7 +456,7 @@ bool options::parse(int argc, char** argv) noexcept {
          (!release || (samples && !probes && !unions && !filters && !contains)) &&
          !(tight && (bounded || conditional)) && (!multiset || tight || (plan && frontier)) &&
          !(optimal && !tight && (filters || contains || samples)) &&
-         !(probes && (contains || filters || unions)) && !(contains && filters) && (!(seen & 32) || samples);
+         !(probes && (contains || filters || unions)) && !(contains && filters) && (!(seen & 32) || samples || equal_partitions);
 }
 void format_hash(ogi::sha256_digest hash, hash_text& text) noexcept {
   for (size_t i = 0; i < 32; ++i) {
@@ -465,6 +507,10 @@ run::~run() {
                       "repriced.tsv", "repriced.pb", "batches.tsv", "acquired.tsv",
                       "interfaces-prices.tsv", "interfaces.json", "interfaces-pairs.tsv", "refined.tsv",
                       "overlaps.tsv", "distinguish.tsv", "stem-prices.tsv", "messages.tsv", "swaps.tsv", "witnesses.tsv",
+                      "compatible-cover.tsv", "compatible-search.tsv", "compatible-stages.tsv",
+                      "partitions.tsv", "bridges.tsv", "resolutions.tsv", "projections.tsv", "sample.pb",
+                      "restricted.tsv", "restricted.pb", "options.tsv", "partition-core.tsv", "site-ranges.tsv", "pressure-families.tsv", "pressure-steps.tsv",
+                      "pressure.tsv", "ranges.tsv", "range-conflicts.tsv", "separators.tsv", "classes.tsv",
                       "regional.tsv", "regional-rules.tsv",
                       "block-closure.tsv", "regional-inputs.tsv", "pool.tsv", "regions.json", "regions.tsv", "events.tsv", "replacements.tsv", "uppers.tsv"};
   for (auto file : names) (void)io::remove_child(temp.descriptor(), file);
@@ -582,7 +628,7 @@ bool run::counts() noexcept {
     } else if (opts.contexts) {
       if (!artifact("/contexts.tsv", [&](byte_sink sink) noexcept {
             return compile_context_counts(graph, opts.support, opts.generators, memory, work, c, contexts,
-                                          sink, err) && sink.flush();
+                                          sink, err, opts.stream_suffix, opts.batch_suffix) && sink.flush();
           }))
         return false;
     } else if (opts.suffix) {
@@ -698,6 +744,7 @@ bool run::projection(byte_sink sink, const family_dag& dag, const buffer<uint64_
 }
 
 bool run::optimal() noexcept {
+  if (opts.equal_partitions) return equal_partitions();
   buffer<uint64_t> tips{memory, true};
   buffer<topology_bound_column> columns{memory, true};
   buffer<topology_bound_deviation> entries{memory, true};
@@ -777,6 +824,7 @@ bool run::optimal() noexcept {
   } else if (!insertion_upper(input, memory, work, upper, err) ||
              !force(input, upper, memory, work, required, err))
     return false;
+  if (opts.block_ranges) return block_ranges(input, upper, tips, basis, required);
   if (opts.direct) return direct_optimal(input, upper, tips, basis, required, evidence, plan, joint_clades);
   const auto initial = required.size();
   if (opts.conditional) {
@@ -944,6 +992,7 @@ bool run::dispatch() noexcept {
   if (opts.read_grammar) return grammar_query();
   if (opts.tight) return tight_covers();
   if (opts.optimal) return optimal();
+  if (opts.pressure || opts.pressure_census) return projection_pressure();
   if (opts.plan) return hierarchy();
   if (opts.exchange) return exchange();
   if (opts.founders || opts.menus) return expansion();

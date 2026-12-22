@@ -1,0 +1,4 @@
+dataset	score	clades	max_arity	invariant_cost	variable	site_min	singleton_cache	joins	states	peak	blocks	fixed_tight	fixed_loose	open	all_tight	some_tight	never_tight
+d7	4247	64	7	3930	108	4220	2032	60717	5176	170	138	74	42	22	89	4	45
+d8	2217	34	5	2138	34	2209	705	1768	422	50	141	110	17	14	121	1	19
+d9	1770	11	4	1721	29	1764	430	426	151	26	114	94	6	14	106	0	8

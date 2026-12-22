@@ -1,0 +1,5 @@
+method	steps	offers	opened	hit	actual
+timing	1081	1081	151	103	208
+activation	1081	1081	231	167	208
+residual	1081	1081	228	169	208
+shuffle	1081	1081	11	6	208

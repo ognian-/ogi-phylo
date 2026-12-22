@@ -22,6 +22,18 @@ function(expect result field value)
   endif()
 endfunction()
 
+# A failed second publication must leave the complete first receipt intact.
+run(0 retain-splits --help)
+file(WRITE "${dir}/storage.in" "retain-v1 1\n2 1 3 1 0 1\n4 1 2 3\n2 0 1 0\n")
+run(0 retain-splits storage.in storage.tsv)
+file(READ "${dir}/storage.tsv" retention)
+run(2 retain-splits storage.in storage.tsv)
+file(READ "${dir}/storage.tsv" retained)
+file(GLOB leftovers "${dir}/storage.tsv.*")
+if(leftovers OR NOT retention STREQUAL retained OR NOT retention MATCHES "0\tok\t2\t0\t")
+  message(FATAL_ERROR "Damaged minimum-storage receipt")
+endif()
+
 # UA -> center -> four named tips with identical observations. One displayed
 # star in the source, 15 tied rooted binary topologies over the observations.
 string(ASCII
@@ -135,6 +147,7 @@ include("${CMAKE_CURRENT_LIST_DIR}/a15_exchange.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/a16_accept.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/a16_expand.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/a17_expand.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/a19_enrich.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/b17_rectangles.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/b18_rectangles.cmake")
 run(2 symbolic-topologies --source star.pb --rectangle-base old.tsv --out invalid)
@@ -147,6 +160,7 @@ run(0 verify-symbolic --source star.pb --union refinements/sample.pb --require 3
 include("${CMAKE_CURRENT_LIST_DIR}/b14_suffix.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/b15_suffix.cmake")
 include("${CMAKE_CURRENT_LIST_DIR}/b16_context.cmake")
+include("${CMAKE_CURRENT_LIST_DIR}/b19_context.cmake")
 
 # The input has two displays, a star and one cherry with different multiplicities.
 include("${CMAKE_CURRENT_LIST_DIR}/b14_moments.cmake")
@@ -280,6 +294,7 @@ string(ASCII
   26 1 82 34 3 67 67 67 fixture)
 file(WRITE "${dir}/triangle.pb" "${fixture}")
 run(0 certify --source triangle.pb --out triangle)
+include("${CMAKE_CURRENT_LIST_DIR}/a19_pressure.cmake")
 set(pair_args --source triangle.pb --certificate triangle --frontier --pairs 1)
 set(refined ${pair_args} --adaptive 4 --partitioned --multiset)
 run(0 plan-topologies ${refined} --out adaptive)

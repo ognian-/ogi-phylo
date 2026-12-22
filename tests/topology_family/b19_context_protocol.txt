@@ -1,0 +1,12 @@
+B19 action selection protocol
+For each unordered pair of distinct accepting classes at the same named span,
+supply only the unordered union of productive first sibling labels. Do not
+supply accepting side, parent identity, continuation, or eventual price of
+any action. Pick by largest absolute cumulative Fitch price gap after one
+join with canonical representatives. Break ties by greatest named sibling
+multiplicity, then smallest sibling class ID. Compare uniform expected hits,
+largest sibling multiplicity, and the same rule with the least multiplicity
+first. A hit means there exists some continuation that accepts exactly one
+side. Separately count actions that can give a shortest *complete* separator.
+Use the same rules without refitting on the first new panel. Do not infer
+prediction of future edits from context discrimination within one panel.

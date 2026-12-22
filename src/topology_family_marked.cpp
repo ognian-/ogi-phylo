@@ -30,6 +30,7 @@ struct trial {
   marked_panel& parent;
   size_t box, cls;
   symbolic_masks need, ban;
+  unsigned gates;
   cross_panel& panel{parent.panel};
   regional_cache& local{parent.local};
   run& job{local.job};
@@ -325,6 +326,43 @@ struct trial {
     return math.mul(volume, v.outside, volume) && insert_volume(exceptions, site, volume);
   }
 
+  mix::gate filters[5]{};
+  const size_t sites[5]{166, 735, 891, 1170, 1692};
+  bool targeted() const noexcept {
+    return job.opts.winning && (box == 3 || box == 4 || box == 6 || box == 7) && nodes.size() == 1;
+  }
+  // The queried raw mask must be fixed within each price bucket.
+  // This specialization checks the stronger statement for all buckets.
+  bool capture(size_t g, const uint8_t* masks) noexcept {
+    auto& gate = filters[g];
+    const unsigned accept[]{0xcccc, 2, 32, 514, 34};
+    unsigned basis{};
+    for (size_t j = 0; j < count; ++j) {
+      basis |= masks[j];
+      if (leaves[j].entry == SIZE_MAX) continue;
+      uint64_t histogram[16]{};
+      if (!local.histogram(leaves[j].entry, sites[g]-1, histogram)) return false;
+      if (histogram[masks[j]] != local.entries[leaves[j].entry].kept)
+        return invalid("variable winning profile");
+    }
+    if (size(basis) > 3) return invalid("winning gate requires four states");
+    // The overlap and H subtractions include banned skeletons. Validate
+    // their binary alphabet on this whole relaxation, not just survivors.
+    if ((g == 2 || g == 4) && basis != 5) return invalid("winning placement alphabet");
+    const auto pack = [basis](unsigned raw) noexcept {
+      unsigned code{}, bit = 1;
+      for (unsigned i = 1; i < 16; i *= 2) if (basis&i) {
+        if (raw&i) code |= bit;
+        bit *= 2;
+      }
+      return code;
+    };
+    for (size_t j = 0; j < count; ++j) gate.label[j] = uint8_t(pack(masks[j]));
+    for (unsigned m = 1; m < 16; ++m)
+      if (!(m & ~basis) && ((accept[g] >> m)&1)) gate.accept |= 1u << pack(m);
+    return true;
+  }
+
   bool columns() noexcept {
     for (size_t s = 0; s < panel.input.sites; ++s) {
       const auto& col = panel.input.columns[s];
@@ -366,6 +404,8 @@ struct trial {
         masks[k] = uint8_t(z);
         common &= z;
       }
+      if (targeted() && gates) for (unsigned g = gates == 1 ? 0 : 1; g < (gates == 1 ? 1u : 5u); ++g)
+        if (s+1 == sites[g] && !capture(g, masks)) return false;
       if (common) continue;
       if (!work.take(15 * (count + 1))) return false;
       size_t least = 4;
@@ -710,6 +750,257 @@ struct trial {
     return true;
   }
 
+  struct selected {
+    mix::coloring color{};
+    natural third{}, raw{}, overlap{}, placement{}, rest{}, second{};
+    size_t complete{}, positive{};
+  };
+  static constexpr size_t shortlist = 9;
+  size_t included{};
+  selected queries[shortlist]{};
+  natural stages[4]{};
+  marked_splits::polynomial budgets[3]{}, policies{}, selected_prefix{};
+
+  bool higher(const buffer<mix::shape>& shapes, const marked_splits::polynomial& full) noexcept {
+    // Third factorial moment. Expand a triple of distinct mark tokens by
+    // whether it touches one, two or three distinct, compatible splits.
+    mix::number totals[shortlist]{};
+    auto count_shape = [&](const mix::shape& x, __uint128_t times) noexcept {
+      if (!times) return true;
+      if (times > UINT64_MAX) return invalid("third moment weight");
+      for (size_t j = 0; j < included; ++j) {
+        const mix::cumulative* curve{};
+        if (!parent.engine.evaluate(x, queries[j].color, bit(count), curve) ||
+            !parent.engine.add_product(totals[j], curve->c[0], mix::engine::literal(uint64_t(times))))
+          return false;
+      }
+      return true;
+    };
+    uint64_t sides[marked_splits::max_sides]{};
+    size_t i{};
+    for (const auto& x : shapes) if (x.single) {
+      auto a = __uint128_t(x.single);
+      if (!count_shape(x, a*(a-1)*(a-2)/6)) return false;
+      sides[i] = x.free[0];
+      if (!work.take(64 * (i+1)*(i+1))) return false;
+      for (size_t j = 0; j < i; ++j) {
+        const auto b = events[j].weight;
+        const uint64_t root[]{nodes[0].mask, sides[i]};
+        mix::shape pair{};
+        if (!mix::refine(root, 2, sides[j], 0, pair)) continue;
+        if (!count_shape(pair, a*b*(a+b-2)/2)) return false;
+        for (size_t k = 0; k < j; ++k) {
+          mix::shape triple{};
+          if (mix::refine(root, 2, sides[j], sides[k], triple) &&
+              !count_shape(triple, a*b*events[k].weight)) return false;
+        }
+      }
+      ++i;
+    }
+    for (size_t j = 0; j < included; ++j) {
+      int cmp{};
+      if (!parent.engine.write(totals[j], math, queries[j].third) ||
+          !math.compare(queries[j].third, full.c[3], cmp)) return false;
+      if (cmp > 0) return invalid("third moment exceeds its total");
+    }
+    return true;
+  }
+
+  // Form the required hierarchy with one named port immediately under
+  // the root. A nontrivial selected clade containing the port conflicts.
+  bool force(const mix::shape& x, uint64_t port, mix::shape& placed) noexcept {
+    uint64_t sides[mix::vertices]{};
+    for (size_t i = 0; i < x.count; ++i) {
+      sides[i] |= x.free[i];
+      if (i+1 < x.count) {
+        if (sides[i] & port) return false;
+        sides[x.parent[i]] |= sides[i];
+      }
+    }
+    const auto other = nodes[0].mask ^ port;
+    for (size_t i = 0; i < x.count; ++i) if (sides[i] == other) { placed = x; return true; }
+    return mix::refine(sides, x.count, other, 0, placed);
+  }
+
+  // C at 166 or the checked four-event cover. E2 holds if the only A
+  // port at 891 is placed immediately. Subtract the E1-E2 intersection
+  // there. Under H, E4 is redundant by a separate rival comparison.
+  bool condition(const buffer<mix::shape>& shapes, selected& q) noexcept {
+    auto& engine = parent.engine;
+    auto& joint = parent.pairing;
+    mix::number raw{}, overlap{}, placement{};
+    uint64_t r{}, h{};
+    if (gates == 4) {
+      for (size_t i = 0; i < count; ++i) {
+        if (filters[2].label[i] == 1) r |= bit(i);
+        else if (filters[2].label[i] != 2) return invalid("891 placement palette");
+        if (leaves[i].mask[0] == 0x34108000000 && !leaves[i].mask[1] && !leaves[i].mask[2])
+          h |= bit(i);
+      }
+      if (size(r) != 1 || size(h) != 1 || filters[4].label[__builtin_ctzll(h)] != 1 ||
+          filters[4].accept != 10 || filters[2].accept != 8) return invalid("winning placement labels");
+    }
+    // An unfinished gate contributes no reduction.
+    struct part {
+      size_t index{};
+      mix::number max{}, raw{}, overlap{}, placement{};
+    };
+    buffer<part> terms{job.memory, true};
+    buffer<size_t> order{job.memory, true};
+    mix::number rest{};
+    for (size_t i = 0; i < shapes.size(); ++i) {
+      const auto& x = shapes[i];
+      if (!x.pair) continue;
+      const mix::cumulative* values{};
+      if (!engine.evaluate(x, q.color, bit(count), values)) return false;
+      if (!values->c[0].n) continue;
+      ++q.positive;
+      auto amount = values->c[0];
+      if (!engine.scale(amount, x.pair) || !work.take(384)) return false;
+      // Homogeneous selected clades contract without creating another
+      // terminal type. Keep every other term at its exact ungated mass.
+      bool simple = q.color.site == 1665 || q.color.site == 1035 || q.color.site == 1482;
+      uint64_t clades[mix::vertices]{};
+      for (size_t k = 0; k+1 < x.count && simple; ++k) {
+        const auto side = clades[k] | x.free[k];
+        clades[x.parent[k]] |= side;
+        if ((side & ~q.color.red) && (side & ~q.color.blue)) simple = false;
+        for (auto bits = side; bits; bits &= bits-1)
+          for (unsigned g = gates == 1 ? 0u : 1u; g < (gates == 1 ? 1u : 5u); ++g)
+            if (filters[g].label[__builtin_ctzll(bits)] != filters[g].label[__builtin_ctzll(side)])
+              simple = false;
+      }
+      if (!simple) {
+        if (!engine.add_product(rest, amount, engine.literal(1))) return false;
+      } else if (!push(terms, part{i,amount}) || !push(order, order.size())) return false;
+    }
+    q.complete = order.size();
+    for (unsigned g = gates == 1 ? 0u : 1u; g < (gates == 1 ? 1u : 5u); ++g) {
+      if (!joint.reset()) return false;
+      for (size_t j = 0; j < q.complete; ++j) {
+        auto& term = terms[order[j]];
+        const auto& x = shapes[term.index];
+        const auto weight = mix::engine::literal(x.pair);
+        mix::number mass{};
+        mix::shape placed{};
+        if (g == 2) {
+          if (force(x, r, placed)) {
+            const mix::cumulative* values{};
+            if (!engine.evaluate(placed, q.color, bit(count), values)) return false;
+            mass = values->c[0];
+          }
+        } else if (!joint.evaluate(x, q.color, bit(count), filters[g], mass)) {
+          if (!joint.capped) return false;
+          q.complete = j;
+          break;
+        }
+        if (!engine.add_product(term.raw, mass, weight)) return false;
+        if (g == 1 && force(x, r, placed)) {
+          mix::number hit{};
+          if (!joint.evaluate(placed, q.color, bit(count), filters[g], hit)) {
+            if (!joint.capped) return false;
+            q.complete = j;
+            break;
+          }
+          if (!engine.add_product(term.overlap, hit, weight)) return false;
+        }
+        if (g == 4 && force(x, h, placed)) {
+          const mix::cumulative* values{};
+          if (!engine.evaluate(placed, q.color, bit(count), values) ||
+              !engine.add_product(term.placement, values->c[0], weight)) return false;
+        }
+      }
+    }
+    for (size_t j = 0; j < order.size(); ++j) {
+      const auto& t = terms[order[j]];
+      const auto one = engine.literal(1);
+      if (j < q.complete) {
+        if (!engine.add_product(raw, t.raw, one) || !engine.add_product(overlap, t.overlap, one) ||
+            !engine.add_product(placement, t.placement, one)) return false;
+      } else if (!engine.add_product(rest, t.max, one)) return false;
+    }
+    natural net{};
+    int cmp{};
+    if (!engine.write(raw, math, q.raw) || !engine.write(overlap, math, q.overlap) ||
+        !engine.write(placement, math, q.placement) ||
+        !engine.write(rest, math, q.rest) || !math.sub(q.raw, q.overlap, net) ||
+        !math.sub(net, q.placement, net) || !math.add(net, q.rest, net) ||
+        !math.compare(net, q.second, cmp)) return false;
+    if (cmp < 0) q.second = net;
+    return true;
+  }
+
+  bool winning(const buffer<mix::shape>& shapes, const marked_splits::polynomial& full,
+               const marked_splits::polynomial& hist, const marked_splits::polynomial& previous) noexcept {
+    buffer<exception> candidates{job.memory, true};
+    for (const auto& t : rates)
+      if (t.restricted && t.threshold == 2 && !insert_volume(candidates, t.site, t.mass[2])) return false;
+    for (const auto& t : candidates) {
+      if (included >= shortlist) break;
+      for (const auto color : colors) if (color.site == t.site) {
+        auto& q = queries[included++];
+        q.color = color;
+        q.second = t.ways;
+        break;
+      }
+    }
+    if (!higher(shapes, full)) return false;
+    if (gates) for (size_t j = 0; j < included; ++j) if (!condition(shapes, queries[j])) return false;
+    for (auto& b : budgets) b.degree = excess.degree;
+    policies.degree = selected_prefix.degree = excess.degree;
+    for (size_t d = 0; d <= excess.degree; ++d) {
+      const auto estimate = base+asked+d;
+      natural best = previous.c[d];
+      size_t order{}, prefix{};
+      for (size_t r = 2; r <= 6; ++r) {
+        buffer<exception> list{job.memory, true};
+        for (size_t j = 0; j < included; ++j) {
+          const auto& q = queries[j];
+          natural value = r == 2 ? q.second : q.third;
+          if (r >= 4) {
+            natural term{};
+            if (!scale(q.second, r == 4 ? 1 : r == 5 ? 4 : 16, term) ||
+                !math.add(value, term, value)) return false;
+          }
+          if (!insert_volume(list, q.color.site, value)) return false;
+        }
+        auto candidate = r <= 3 ? previous.c[d] : best;
+        size_t used{}, length{};
+        int cmp{};
+        if (!mix::weighted_capacity(job, math, hist, list.data(), list.size(), estimate, parent.ceiling,
+                                    r, candidate, used, length) ||
+            !math.compare(candidate, best, cmp)) return false;
+        if (cmp < 0) { best = candidate; order = used; prefix = length; }
+        if (r <= 3) budgets[r-2].c[d] = candidate;
+      }
+      budgets[2].c[d] = best;
+      if (!math.literal(order, policies.c[d]) || !math.literal(prefix, selected_prefix.c[d])) return false;
+      for (size_t i = 0; i < 3; ++i) {
+        natural amount{};
+        if (!math.mul(budgets[i].c[d], excess.c[d], amount) || !math.add(stages[i], amount, stages[i]))
+          return false;
+      }
+    }
+    return true;
+  }
+
+  bool winning_ledger(natural a18) noexcept {
+    if (!digits(a18) || !number(gates) || !sink.write("\t")) return false;
+    if (!included) return sink.write("-\t-\t-\t-\t-\t-");
+    for (size_t j = 0; j < included; ++j) {
+      const auto& q = queries[j];
+      if ((j && !sink.write(",")) || !write_uint(sink, q.color.site)) return false;
+      if (!sink.write("/") || !write_uint(sink, q.positive) || !sink.write("/") || !write_uint(sink, q.complete)) return false;
+      const natural amounts[]{q.third, q.raw, q.overlap, q.placement, q.rest, q.second};
+      for (auto x : amounts) {
+        buffer<char> text{job.memory, true};
+        if (!math.decimal(x, text) || !sink.write("/") || !sink.write({text.data(), text.size()})) return false;
+      }
+    }
+    return series(budgets[0]) && series(budgets[1]) && series(budgets[2]) &&
+           series(policies) && series(selected_prefix);
+  }
+
   bool mixed_bounds(const marked_splits::polynomial& full, const marked_splits::polynomial& hist,
                     const marked_splits::polynomial& previous, natural (&weighted)[4],
                     marked_splits::polynomial& counts, marked_splits::polynomial& prefix,
@@ -770,7 +1061,7 @@ struct trial {
           !math.add(weighted[3], term, weighted[3])) return false;
       allocation.c[d] = best;
     }
-    return true;
+    return !targeted() || winning(shapes, full, hist, allocation);
   }
 
   bool mixed_ledger() noexcept {
@@ -821,7 +1112,7 @@ struct trial {
              (!job.opts.capacity || (digits(a15) && digits(a15) && sink.write("\t-\t-\t-\t-\t-"))) &&
              (!job.opts.mixed || (digits(a15) && digits(a15) && digits(a15) && sink.write("\t-\t-\t-") &&
                                  digits(a15) && sink.write("\t-\t-\t-"))) &&
-             sink.write("\n");
+             (!job.opts.winning || winning_ledger(a15)) && sink.write("\n");
     }
     for (size_t j = 0; j <= order; ++j) {
       int cmp{};
@@ -884,6 +1175,8 @@ struct trial {
       if (!mixed_bounds(full, hist, joint, proof, mixed, chosen, allocation, orders, lengths)) return false;
       result = proof[3];
     }
+    const auto a18 = result;
+    if (included) result = stages[2];
     return parent.output.import_count(math, result, bound) && sink.write("\texact") &&
            number(full.degree) && number(r9) && number(prefix) && digits(x) && digits(y) &&
            digits(result) && series(excess) && series(best) && series(full) && series(hist) &&
@@ -894,7 +1187,7 @@ struct trial {
                  digits(proof[2]) && series(allocation) && series(orders) && series(lengths)) :
                 (digits(baseline) && digits(baseline) && sink.write("\t-\t-\t-") &&
                  digits(baseline) && sink.write("\t-\t-\t-"))))) &&
-           sink.write("\n");
+           (!job.opts.winning || winning_ledger(a18)) && sink.write("\n");
   }
 
   bool evaluate(natural& upper, natural* exact) noexcept {
@@ -946,6 +1239,9 @@ bool marked_panel::header() noexcept {
        (local.job.opts.mixed &&
         !exact_sink.write("\ta17_upper\tbinary_upper\tfirst_upper\tmixed_counts\tmixed_prefix\tmixed_events"
                           "\tmixed_upper\tallocation_counts\tallocation_order\tallocation_prefix")) ||
+       (local.job.opts.winning &&
+        !exact_sink.write("\ta18_upper\tgates\twinning_events\tconditional_counts\tthird_counts"
+                          "\twinning_counts\twinning_policy\twinning_prefix")) ||
        !exact_sink.write("\n"))) return false;
   return sink.write("box\tclass\tports\tvertices\tbase\tquestions\tblocked\tomitted\tedges\trare"
                     "\tprefix\torder\tinteriors\tskeletons\tplain\tupper"
@@ -953,8 +1249,8 @@ bool marked_panel::header() noexcept {
 }
 
 bool marked_panel::apply(size_t box, size_t cls, symbolic_masks need, symbolic_masks ban,
-                         const size_t* entries, size_t length, natural& bound, natural* exact) noexcept {
-  trial test{*this, box, cls, need, ban};
+                         const size_t* entries, size_t length, natural& bound, natural* exact, unsigned gate) noexcept {
+  trial test{*this, box, cls, need, ban, gate};
   return test.prepare(entries, length) && test.evaluate(bound, exact);
 }
 

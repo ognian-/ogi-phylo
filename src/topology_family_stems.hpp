@@ -12,6 +12,7 @@ namespace matsen::larch3::family_commands {
 // and every retained alternative's mass and count bounds, are unchanged.
 struct stem_panel {
   byte_sink probes{}, moments{}, conditions{};
+  probe_trace trace{};
   size_t boxes{}, ids{}, questions{}, classes{}, equal{}, separated{}, unresolved{};
   size_t attempts{}, illegal{}, histograms{}, joint{}, squares{}, pooled{};
   uint64_t work{};
@@ -21,11 +22,16 @@ struct stem_panel {
   template <class F>
   bool extra(run& job, F solve) noexcept {
     if (!job.opts.condition_probes) return solve();
+    trace.lazy = job.opts.lazy_probes;
+    trace.any = job.opts.any_probe;
     return job.artifact("/stem-conditions.tsv", [&](byte_sink x) noexcept {
       conditions = x;
       return x.write("box\tpairs\tgate166\tmass\tdraws\tbad_prefix\tcharts\tlegal\tadmissible\t"
                      "direct\ttested\tfinal_legal\tfinal_admissible\tfinal_tested\t"
-                     "moment_work\tsearch_work\torder\tsuffix\n") && solve() && x.flush();
+                     "moment_work\tsearch_work\t") &&
+             (!trace.lazy || x.write("states\tedges\tlookups\tavailable\treads\tunions\ttests\tvalidations\t"
+                                     "hits\tjoined\tmarker\tattempts\tfallback\tmenus\t")) &&
+             x.write("order\tsuffix\n") && solve() && x.flush();
     });
   }
 
@@ -48,10 +54,16 @@ struct stem_panel {
      .field("stem_unresolved", unresolved).field("stem_attempts", attempts).field("stem_illegal", illegal)
      .field("stem_histograms", histograms).field("stem_joint", joint).field("stem_squares", squares)
      .field("stem_extra_pairs", pooled).field("stem_work", work);
-    if (conditioned)
-      j.field("stem_conditioned", conditioned).field("stem_admissible", admissible)
-       .field("stem_tested", tested).field("stem_direct", direct)
-       .field("stem_reused", reused).field("stem_search_work", search_work).field("stem_audit_work", audit_work);
+    if (conditioned) {
+      j.field("stem_conditioned", conditioned);
+      if (!trace.lazy) j.field("stem_admissible", admissible);
+      j.field("stem_tested", tested);
+      if (!trace.lazy) j.field("stem_direct", direct);
+      j.field("stem_reused", reused).field("stem_search_work", search_work).field("stem_audit_work", audit_work);
+    }
+    if (trace.lazy)
+      j.field("stem_probe_mode", trace.any ? "marker_with_lazy_fallback" : "lazy_first")
+       .field("stem_order_counts", false);
   }
 
   template <class Partition>
@@ -104,6 +116,7 @@ struct stem_test {
     size_t charts{}, legal{}, admissible{}, direct{}, tested{};
     unsigned last_legal{}, last_admissible{}, last_tested{};
   } gate{};
+  probe_work bill{};
   uint64_t start_work{work.used}, moment_work{}, search_work{};
 
   bool single(size_t i) noexcept {
@@ -462,29 +475,68 @@ struct stem_test {
     return true;
   }
 
-  // Visit only paths carrying positive continuation count. Accumulate the
-  // exact cost in full price queries of the same order without gating.
-  bool extend_tail(const probe_tail& chart, size_t prefix, unsigned rest, unsigned depth) noexcept {
+  // The current prefix is the cut minus the remaining disjoint children.
+  // Read only the queried named bans. Exact membership includes the final
+  // clade and is cached per draw, never per site or across boxes.
+  bool permitted(unsigned remaining, bool& ok) noexcept {
+    const auto bans = p.avoid();
+    const auto count = __builtin_popcount(remaining);
+    if (!work.take(width * (1 + count))) return false;
+    bill.unions += count;
+    uint64_t current[3]{};
+    __builtin_memcpy(current, panel.cut, width * sizeof(uint64_t));
+    for (auto bits = remaining; bits; bits &= bits-1) {
+      const auto& part = nodes[gate.tail[__builtin_ctz(bits)]];
+      for (size_t w = 0; w < width; ++w) current[w] ^= part.clade[w];
+    }
+    ok = true;
+    for (size_t j = 0; j < bans.count; ++j) {
+      ++bill.tests;
+      if (!work.take(width)) return false;
+      if (!__builtin_memcmp(current, bans.data + j * width, width * sizeof(uint64_t))) {
+        ok = false;
+        break;
+      }
+    }
+    return true;
+  }
+
+  // Traverse successful suffixes in decreasing digit order. Full mode
+  // counts orders. Lazy mode asks only if a continuation exists. The
+  // optional marked shortcut tries exactly one checked order first.
+  bool extend_tail(const probe_tail& chart, size_t prefix, unsigned rest, unsigned depth,
+                   lazy_probe* lazy = nullptr, unsigned marked = probe_tail::limit) noexcept {
     const auto& left = nodes[prefix];
+    const bool shortcut = marked < probe_tail::limit;
     if (!rest) {
+      if (shortcut && left.states[index166] != gate.target) return true;
       if (left.states[index166] != gate.target ||
           __builtin_memcmp(left.clade, panel.cut, width * sizeof(uint64_t)))
         return invalid("wrong conditioned root");
       root = prefix;
       ++gate.tested;
       ++gate.last_tested;
-      ++gate.direct;
+      if (!lazy) ++gate.direct;
       return evaluate();
     }
     for (unsigned available = rest; available; ) {
       if (!work.take()) return false;
       const auto k = 31u - __builtin_clz(available);
       available ^= 1u << k;
+      if (shortcut && k != marker_digit(marker_order[depth], marked)) continue;
       const unsigned next = rest ^ (1u << k);
       const auto id = gate.tail[k];
       const auto& right = nodes[id];
       const auto m = join(left.states[index166], right.states[index166]);
-      if (!chart.ways[next][m]) {
+      if (lazy) {
+        auto read = [&](unsigned r, bool& ok) noexcept { return permitted(r, ok); };
+        bool ok{};
+        if (!lazy->available(next, read, ok)) return false;
+        if (!ok) continue;
+        if (!shortcut && !lazy->possible(next, m, read, ok)) return false;
+        if (!ok) continue;
+        ++bill.joined;
+      } else if (!chart.ways[next][m]) {
         gate.direct += chart.legal[next];
         continue;
       }
@@ -498,20 +550,58 @@ struct stem_test {
       for (size_t g = 0; g < groups; ++g) v.states[g] = join(left.states[g], right.states[g]);
       gate.success[depth] = id;
       const auto parent = end++;
-      if (!extend_tail(chart, parent, next, depth+1)) return false;
+      if (!extend_tail(chart, parent, next, depth+1, lazy, marked)) return false;
       if (found) return true;
       --end;
     }
     return true;
   }
 
+  bool lazy_tail(const probe_tail& chart, size_t prefix, unsigned full, bool& legal) noexcept {
+    const auto state = nodes[prefix].states[index166];
+    if (!gate.n || gate.n > probe_tail::limit || !gate.target || gate.target > 3 || !state || state > 3)
+      return invalid("invalid lazy probe target");
+    for (unsigned j = 0; j < gate.n; ++j)
+      if (!chart.label[j] || chart.label[j] > 3) return invalid("invalid lazy probe label");
+    lazy_probe lazy{chart, gate.target, output.trace.failures, bill};
+    auto read = [&](unsigned r, bool& ok) noexcept { return permitted(r, ok); };
+    gate.last_tested = 0;
+    ++gate.charts;
+    if (!lazy.available(full, read, legal)) return false;
+    if (!legal) return true;
+    if (output.trace.any) {
+      if (gate.n == probe_tail::limit) {
+        for (unsigned i = 0; i < gate.n; ++i) {
+          if (!work.take(width)) return false;
+          ++bill.marker;
+          const auto& node = nodes[gate.tail[i]];
+          bool match = node.clade[0] == 0x80400000000ULL;
+          for (size_t w = 1; w < width; ++w) match &= !node.clade[w];
+          if (!match) continue;
+          ++bill.attempts;
+          if (!extend_tail(chart, prefix, full, 0, &lazy, i)) return false;
+          if (found) return true;
+          break;
+        }
+      }
+      ++bill.fallback;
+    }
+    ++bill.menus;
+    if (!lazy.possible(full, state, read, legal)) return false;
+    return !legal || extend_tail(chart, prefix, full, 0, &lazy);
+  }
+
   bool complete_tail(size_t prefix, bool& legal) noexcept {
     probe_tail chart{};
     const auto full = (1u << gate.n) - 1;
     const auto bans = p.avoid();
-    if (!work.take((full + 1) * (width * (1 + gate.n + bans.count) + 4 * (gate.n + 1)))) return false;
     for (unsigned j = 0; j < gate.n; ++j)
       chart.label[j] = nodes[gate.tail[j]].states[index166];
+    if (output.trace.lazy) {
+      const auto before = bill.logic();
+      return work.take(2 * gate.n + 1) && lazy_tail(chart, prefix, full, legal) && work.take(bill.logic() - before);
+    }
+    if (!work.take((full + 1) * (width * (1 + gate.n + bans.count) + 4 * (gate.n + 1)))) return false;
     for (unsigned remaining = 0; remaining <= full; ++remaining) {
       uint64_t current[3]{};
       __builtin_memcpy(current, panel.cut, width * sizeof(uint64_t));
@@ -550,15 +640,23 @@ struct stem_test {
     output.search_work += search_work;
     output.audit_work += moment_work;
     const auto x = output.conditions;
+    const auto orders = [&](size_t n) noexcept { return output.trace.lazy ? x.write("\t-") : s.number(x, n); };
     const auto mass = gate.target ? data[index166].ways[gate.target] : natural{};
     if (!write_uint(x, box) || !s.number(x, gate.pairs) ||
         !s.number(x, gate.target ? gate.support : 0) || !s.digits(x, mass) ||
         !s.number(x, attempts) || !s.number(x, gate.target ? attempts - gate.charts : 0) ||
-        !s.number(x, gate.charts) || !s.number(x, gate.legal) ||
-        !s.number(x, gate.admissible) || !s.number(x, gate.direct) ||
-        !s.number(x, gate.tested) || !s.number(x, gate.last_legal) ||
-        !s.number(x, gate.last_admissible) || !s.number(x, gate.last_tested) ||
-        !s.number(x, moment_work) || !s.number(x, search_work) || !x.write("\t")) return false;
+        !s.number(x, gate.charts) || !orders(gate.legal) ||
+        !orders(gate.admissible) || !orders(gate.direct) ||
+        !s.number(x, gate.tested) || !orders(gate.last_legal) ||
+        !orders(gate.last_admissible) || !s.number(x, gate.last_tested) ||
+        !s.number(x, moment_work) || !s.number(x, search_work)) return false;
+    if (output.trace.lazy &&
+        (!s.number(x, bill.states) || !s.number(x, bill.edges) || !s.number(x, bill.lookups) ||
+         !s.number(x, bill.available) || !s.number(x, bill.reads) || !s.number(x, bill.unions) ||
+         !s.number(x, bill.tests) || !s.number(x, bill.validations) || !s.number(x, bill.hits) ||
+         !s.number(x, bill.joined) || !s.number(x, bill.marker) || !s.number(x, bill.attempts) ||
+         !s.number(x, bill.fallback) || !s.number(x, bill.menus))) return false;
+    if (!x.write("\t")) return false;
     if (!gate.target || !found) return x.write("-\t-\n");
     if (!work.take(gate.n * gate.n)) return false;
     for (unsigned j = 0; j < gate.n; ++j) {

@@ -502,6 +502,7 @@ struct analysis {
       if (!add(combined, w, p.all) || !add(combined_regions, w, p.kept)) return false;
       natural best[]{p.all, p.kept};
       natural fixed = p.kept;
+      bool checked166{};
       for (size_t g = 0; g < panel.patterns.size(); ++g) {
         const auto& pattern = panel.patterns[g];
         if (v.required[g] == pattern.domain) continue;
@@ -515,6 +516,7 @@ struct analysis {
           if (pattern.site == 166 && k && key.id <= 2) {
             if (!equal(amount, p.c166, "different site 166 restriction")) return false;
             fixed = amount;
+            checked166 = !(accepted & ~0xccccu);
           }
         }
       }
@@ -544,7 +546,8 @@ struct analysis {
         if (job.opts.distinguish) {
           natural amount{};
           if (!marked.apply(box, key.id, p.need(), p.avoid(), ids, p.parts.size(), amount,
-                            job.opts.exact_marks ? &improved : nullptr) ||
+                            job.opts.exact_marks ? &improved : nullptr,
+                            checked166 ? 1u : gap && placed_gap ? 4u : 0u) ||
               !take_smaller(amount, tested)) return false;
         }
         if (job.opts.overlaps && gap) {

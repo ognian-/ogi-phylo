@@ -1,0 +1,6 @@
+a	b	gain	wins	ties	losses
+early	conditional	2	3	32	1
+early	thirds	8	8	28	0
+early	history	9	9	27	0
+residual	activation	2	7	24	5
+activation	timing	64	30	5	1

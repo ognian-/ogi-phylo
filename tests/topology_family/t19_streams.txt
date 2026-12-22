@@ -1,0 +1,21 @@
+T19 matched replan schedules. Six groups of six consecutive lineages,
+no resampling. Use d10 direct plus native TBR traces at times 4/6/8 and
+16/18/20. Each cohort continues for 12 steps, holding at the final state
+when shorter. Groups overlap across the two times. For d2, d5, d6 and
+d10 also resolve the pinned witness independently and perturb by six
+random strictly worsening NNIs per parent. Use best of 24 random NNI
+proposals per donor on each update, admitting ties and otherwise holding.
+These are artificial repair controls. Current active donors are the first
+three. The other three may offer splits only at initial purchase. Carry a
+strictly improved traceback by replacing one active tree and keep physical
+score ties with the new active parents. Replan at 0, 4 and 8. At +12
+reprice all available retained and active rights. Compare identical
+record budgets plus no archival memory, and always allow a stop.
+Charge all quotes, profile joins, searches, storage and checks.
+
+Inputs with a failed cap keep no claimed improvement. The primary metric
+is absolute verified best score at +12. Also count legal new winners
+and measure the frequency of accepted changes, proposal charges and
+native minimizer retrieval independently. Temporal and packet signals
+for future winner counts and availability are secondary. No result from
+one finite grammar increases an unrestricted bound.

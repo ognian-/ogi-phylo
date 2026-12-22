@@ -27,6 +27,7 @@ struct bucket {
 };
 struct span {
   size_t partitions, size;
+  bool demanded;
   bucket possible, tests, states;
   size_t words() const noexcept { return (size + 63) / 64; }
 };
@@ -35,6 +36,7 @@ struct vertex {
 };
 struct column {
   bucket choices, before;
+  size_t entry_mark{}, word_mark{};
 };
 struct term {
   size_t child, next;
@@ -53,6 +55,8 @@ struct compiler {
   error& err;
   bool support;
   arena saved{memory}, local{memory};
+  arena suffixes{memory}, live_column{memory}, front_a{memory}, front_b{memory};
+  bool streaming() const noexcept { return stats.stream || stats.batch; }
   buffer<span> clades{memory, true};
   buffer<vertex> owner{memory, true};
   buffer<column> slots{memory, true};
@@ -263,35 +267,63 @@ struct compiler {
       // Boolean columns. Arithmetic must instead revisit every class.
       if (pass == phase::outside) {
         col = cached[node.begin + k];
+        if (streaming() && count == 1) col = all;
         continue;
       }
-      if (pass == phase::inside) col.pool = &saved;
-      const auto& child = clades[graph.slots[node.begin + k].clade];
-      const auto& rows = pass == phase::arithmetic ? child.states : child.possible;
-      for (size_t i = rows.head; i; i = rows[i].next) {
-        if (!work.take(words)) return false;
-        for (size_t w = 0; w < words; ++w) temp[w] = 0;
-        bool accepted = false;
-        for (size_t u = p; u; u = owner[u - 1].next) {
-          const auto& slot = graph.slots[graph.nodes[u - 1].begin + k];
-          if (!work.take(slot.count)) return false;
-          for (size_t j = 0; j < slot.count; ++j) {
-            if (contains(rows.bits(i), owner[graph.children[slot.begin + j]].bit)) {
-              accepted = true;
-              include(owner[u - 1].bit);
-              break;
-            }
+      if (pass == phase::arithmetic && streaming()) continue;
+      if (!project(p, node, k, words, col, pass)) return false;
+      if (pass == phase::inside) cached[node.begin + k] = col;
+    }
+    return true;
+  }
+
+  template <class Node>
+  bool project(size_t p, const Node& node, size_t k, size_t words, bucket& col, phase pass) noexcept {
+    if (pass == phase::inside) col.pool = &saved;
+    const auto& child = clades[graph.slots[node.begin + k].clade];
+    const auto& rows = pass == phase::arithmetic ? child.states : child.possible;
+    for (size_t i = rows.head; i; i = rows[i].next) {
+      if (!work.take(words)) return false;
+      for (size_t w = 0; w < words; ++w) temp[w] = 0;
+      bool accepted = false;
+      for (size_t u = p; u; u = owner[u - 1].next) {
+        const auto& slot = graph.slots[graph.nodes[u - 1].begin + k];
+        if (!work.take(slot.count)) return false;
+        for (size_t j = 0; j < slot.count; ++j) {
+          if (contains(rows.bits(i), owner[graph.children[slot.begin + j]].bit)) {
+            accepted = true;
+            include(owner[u - 1].bit);
+            break;
           }
         }
-        if (!accepted) continue;
-        size_t found{};
-        if (!offer(col, words, found, rows[i].gate)) return false;
-        if (pass == phase::arithmetic) {
-          if (!push(terms, {rows[i].label, col[found].terms})) return false;
-          col[found].terms = terms.size();
-        }
       }
-      if (pass == phase::inside) cached[node.begin + k] = col;
+      if (!accepted) continue;
+      size_t found{};
+      if (!offer(col, words, found, rows[i].gate)) return false;
+      if (pass == phase::arithmetic) {
+        if (!push(terms, {rows[i].label, col[found].terms})) return false;
+        col[found].terms = terms.size();
+      }
+    }
+    return true;
+  }
+
+  // A single owner never needs a sibling feasibility table unless the
+  // completed parent table is requested. Every slot is productive after
+  // graph validation. Mark all consumers before dropping any table.
+  bool demand() noexcept {
+    for (size_t m = graph.clades + 1; m--;) {
+      const auto& span = clades[m];
+      if (!work.take()) return false;
+      if (!span.demanded) ++stats.omitted;
+      for (size_t p = span.partitions; p; p = owner[p - 1].other_partition) {
+        const auto& node = graph.nodes[p - 1];
+        if (!work.take(node.count + 1)) return false;
+        if (span.demanded || owner[p - 1].next) {
+          for (size_t k = 0; k < node.count; ++k)
+            clades[graph.slots[node.begin + k].clade].demanded = true;
+        } else stats.skipped_columns += node.count;
+      }
     }
     return true;
   }
@@ -301,8 +333,10 @@ struct compiler {
       auto& span = clades[m];
       const size_t words = span.words();
       for (size_t p = span.partitions; p; p = owner[p - 1].other_partition) {
+        if (streaming() && !span.demanded && !owner[p - 1].next) continue;
         bucket rows{};
         if (!prepare(p, words, rows, phase::inside)) return false;
+        if (streaming() && !span.demanded) continue;
         for (const auto& col : slots) {
           bucket next{};
           if (!meet(rows, col.choices, words, next)) return false;
@@ -473,6 +507,50 @@ struct compiler {
     return true;
   }
 
+  static word live(const arena& a) noexcept {
+    return sizeof(row) * a.entries.size() + sizeof(word) * a.masks.size();
+  }
+
+  // Materialize the suffix predicates only. A single owner has no
+  // rejecting continuations from a nonempty prefix. On a wider split
+  // reuse the Boolean pass, whose union basis suffices for all hit tests.
+  bool suffix_tests(size_t p, size_t begin, size_t count, size_t words, bucket probes) noexcept {
+    suffixes.clear();
+    front_a.clear();
+    front_b.clear();
+    if (!work.take(count)) return false;
+    for (size_t k = count; k--;) {
+      slots[k].before = probes;
+      if (k && owner[p - 1].next) {
+        auto& pending = slots[k-1];
+        pending.entry_mark = suffixes.entries.size();
+        pending.word_mark = suffixes.masks.size();
+        bucket next{&suffixes};
+        if (!meet(probes, cached[begin+k], words, next)) return false;
+        probes = next;
+      }
+    }
+    if (stats.suffix_peak < live(suffixes)) stats.suffix_peak = live(suffixes);
+    const auto reserved = sizeof(row) * suffixes.entries.capacity() +
+                          sizeof(word) * suffixes.masks.capacity();
+    if (stats.suffix_allocated_peak < reserved) stats.suffix_allocated_peak = reserved;
+    return true;
+  }
+
+  bool retire(size_t k, size_t count) noexcept {
+    const auto bytes = live(suffixes);
+    stats.suffix_before_eviction += bytes;
+    const auto frontier = bytes + live(local) + live(front_a) + live(front_b) +
+                          live(live_column) + terms.size()*sizeof(term);
+    if (stats.frontier_peak < frontier) stats.frontier_peak = frontier;
+    if (!bytes || k + 1 == count || (stats.batch && (k+1)%8 && k+2 < count)) return true;
+    if (!suffixes.entries.resize(slots[k].entry_mark, err) ||
+        !suffixes.masks.resize(slots[k].word_mark, err)) return false;
+    stats.suffix_retired += bytes - live(suffixes);
+    ++stats.batches;
+    return true;
+  }
+
   bool arithmetic() noexcept {
     for (size_t m = 0; m <= graph.clades; ++m) {
       auto& span = clades[m];
@@ -484,7 +562,9 @@ struct compiler {
         // A post-slot test is the exterior demand intersected with a
         // feasible suffix. Each column uses actual class representatives.
         bucket probes = span.tests;
-        for (size_t k = node.count; k--;) {
+        if (streaming()) {
+          if (!suffix_tests(p, node.begin, node.count, words, probes)) return false;
+        } else for (size_t k = node.count; k--;) {
           slots[k].before = probes;
           if (k) {
             bucket next{};
@@ -495,9 +575,19 @@ struct compiler {
         for (size_t k = 0; k < node.count; ++k) {
           auto& col = slots[k].choices;
           const auto& check = slots[k].before;
+          if (streaming()) {
+            live_column.clear();
+            terms.clear();
+            col.pool = &live_column;
+            if (!project(p, node, k, words, col, phase::arithmetic)) return false;
+          }
           if (!event_row('L', graph.slots[node.begin + k].clade) ||
               !group(col, rows, check, words)) return false;
           bucket next{};
+          if (streaming()) {
+            next.pool = k % 2 ? &front_b : &front_a;
+            next.pool->clear();
+          }
           for (size_t i = rows.head; i; i = rows[i].next) {
             for (size_t j = col.head; j; j = col[j].next) {
               if (!work.take(words)) return false;
@@ -514,6 +604,7 @@ struct compiler {
               }
             }
           }
+          if (streaming() && !retire(k, node.count)) return false;
           rows = next;
           if (out.max_prefix < rows.count) out.max_prefix = rows.count;
         }
@@ -543,7 +634,7 @@ struct compiler {
 
   bool build() noexcept {
     auto before = work.used;
-    bool ok = index() && inside();
+    bool ok = index() && (!streaming() || demand()) && inside();
     stats.inside_work = work.used - before;
     if (!ok) return false;
     before = work.used;
@@ -561,8 +652,11 @@ struct compiler {
 
 bool compile_context_counts(const family_graph& graph, bool support, bool generators,
                             memory_budget& memory, topology_bound_meter& work, family_circuit& out,
-                            context_stats& stats, ogi::io::byte_sink trace, error& err) noexcept {
+                            context_stats& stats, ogi::io::byte_sink trace, error& err,
+                            bool stream, bool batch) noexcept {
   stats.generators = generators;
+  stats.stream = stream;
+  stats.batch = batch;
   {
     compiler plan{graph, memory, work, out, stats, err, support};
     if (plan.build()) return plan.write(trace);

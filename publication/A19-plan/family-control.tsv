@@ -1,0 +1,4 @@
+dataset	leaves	named	blocks	all	some	none	block_vectors	site_vectors	witness_tight	retained_if_witness_fixed	universal_sites	covered_sites	stronger_blocks	gain	disconnected	min_tight	max_tight
+d7	105	21870	138	89	4	45	6	6	91	3645	399	911	89	321	14	90	91
+d8	51	162	141	121	1	19	6	6	121	162	1441	1681	41	147	10	121	122
+d9	20	3	114	106	0	8	1	1	106	3	258	291	106	153	2	106	106

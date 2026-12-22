@@ -172,7 +172,7 @@ struct menu_expansion {
     p.digits.clear();
     if (!p.math.decimal(s.count, p.digits)) return false;
     json_writer j{out};
-    j.object().field("schema", "larch3.named-menu-repricing.v1")
+    j.object().field("schema", job.opts.compact ? "larch3.restricted-menu-repricing.v1" : "larch3.named-menu-repricing.v1")
         .field("scope", "unrestricted_recombination_over_supplied_named_splits")
         .field("global_coverage", false)
         .field("complete", true)
@@ -186,7 +186,7 @@ struct menu_expansion {
         .field("iteration_limit", job.opts.iterations)
         .field("iterations", iterations)
         .field("score", s.score)
-        .field("witness", iterations == 1 ? "repriced.pb" : "closure.pb")
+        .field("witness", job.opts.compact ? "restricted.pb" : iterations == 1 ? "repriced.pb" : "closure.pb")
         .field("witness_sha256", iterations == 1 ? initial_pin : final_pin)
         .key("named_count").string({p.digits.data(), p.digits.size()});
     return job.ranks(j, p.tips) && j.end().finish_line();
@@ -332,8 +332,8 @@ struct menu_expansion {
           if (!p.math.compare(s.count, panels[k - 1].count, diff)) return false;
           if (diff < 0) return p.invalid("menu search lost accepting trees");
         }
-        if (!k && (!chart.save("/repriced.tsv") ||
-                   !chart.materialize("/repriced.pb", s, initial_pin))) return false;
+        if (!k && (!chart.save(job.opts.compact ? "/restricted.tsv" : "/repriced.tsv") ||
+                   !chart.materialize(job.opts.compact ? "/restricted.pb" : "/repriced.pb", s, initial_pin))) return false;
         if (k + 1 == panels.size()) {
           if (k && (!chart.save("/closure.tsv") ||
                     !chart.materialize("/closure.pb", s, final_pin))) return false;

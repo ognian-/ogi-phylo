@@ -26,6 +26,7 @@ struct options {
   const char *source{}, *out{}, *contains{}, *certificate{}, *program{}, *reuse{};
   const char *extend{}, *focus{}, *pair_focus{}, *limited_focus{}, *split_focus{};
   const char *priority{}, *local_focus{};
+  const char *partitions{}, *pressure{}, *pressure_arm{};
   const char *transfer{}, *sweep{}, *founders{}, *menus{}, *rectangles{}, *rectangle_base{};
   const char* others[7]{};
   size_t unions{}, filters{};
@@ -41,7 +42,9 @@ struct options {
       responses{}, blocks{}, regions{}, reroot{}, exchange{}, moments{}, suffix{}, locality{},
       interfaces{}, overlaps{}, compact{}, lift{}, cover{}, distinguish{}, exact_marks{}, witnesses{},
       contexts{}, generators{}, reverse_delete{}, directed{}, capacity{}, mixed{}, condition_probes{},
-      coarsen{}, spectrum{}, singleton_boxes{}, shared_sides{};
+      coarsen{}, spectrum{}, singleton_boxes{}, shared_sides{}, compatible{}, winning{}, lazy_probes{},
+      any_probe{}, stream_suffix{}, batch_suffix{}, intersection_sums{}, separators{},
+      block_ranges{}, equal_partitions{}, pivot_partitions{}, pressure_census{};
   bool continuation() const noexcept { return resume_boxes || continue_boxes; }
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;
@@ -85,6 +88,10 @@ struct run {
   bool rectangles() noexcept;
   bool verify_totals(const family_circuit&, size_t clades, family_totals&) noexcept;
   bool optimal() noexcept;
+  bool equal_partitions() noexcept;
+  bool block_ranges(topology_bound_input, uint64_t, const buffer<uint64_t>&,
+                    const topology_bound_report&, const buffer<forced_clade>&) noexcept;
+  bool projection_pressure() noexcept;
   bool direct_optimal(topology_bound_input, uint64_t, const buffer<uint64_t>&,
                       const topology_bound_report&, const buffer<forced_clade>&,
                       const dual_report&, const hierarchy_plan&, size_t joint_clades,

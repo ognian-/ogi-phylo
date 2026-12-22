@@ -55,7 +55,7 @@ inline bool weighted_capacity(run& job, family_math& math, const polynomial& his
                               const exception* events, size_t count, uint64_t estimate,
                               uint64_t ceiling, size_t order, natural& best,
                               size_t& selected, size_t& prefix) noexcept {
-  if (order < 1 || order > 2 || hist.degree > max_degree || count > UINT64_MAX - estimate)
+  if (order < 1 || order > 6 || hist.degree > max_degree || count > UINT64_MAX - estimate)
     return fail(job.err, errc::invalid_graph, count, "invalid mixed capacity dimensions");
   if (!job.work.take(count)) return false;
   for (size_t j = 1; j < count; ++j) {
@@ -74,7 +74,9 @@ inline bool weighted_capacity(run& job, family_math& math, const polynomial& his
     for (size_t w = floor; w <= hist.degree; ++w) {
       if (!hist.c[w].count) continue;
       const uint64_t need = target > w ? target - w : 0;
-      const uint64_t times = order == 1 ? w : w*(w-1)/2;
+      const uint64_t square = w*(w-1)/2, cube = w*(w-1)*(w-2)/6;
+      const uint64_t times = order == 1 ? w : order == 2 ? square :
+                             cube + (order <= 3 ? 0 : order == 4 ? 1 : order == 5 ? 4 : 16)*square;
       if (times && need > UINT64_MAX / times)
         return fail(job.err, errc::overflow, w, "mixed capacity price");
       const auto cost = need * times;

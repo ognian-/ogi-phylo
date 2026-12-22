@@ -1,7 +1,7 @@
 #pragma once
 #include "topology_family_cross.hpp"
 #include "topology_family_exact_marks.hpp"
-#include "topology_family_mixed.hpp"
+#include "topology_family_winning.hpp"
 #include "topology_family_regions.hpp"
 
 namespace matsen::larch3::family_commands {
@@ -24,9 +24,10 @@ struct marked_panel {
   buffer<saved> cache{local.job.memory, true};
   buffer<marked_splits::split> keys{local.job.memory, true};
   marked_splits::mixed::engine engine{local.job};
+  marked_splits::mixed::joint pairing{engine};
   bool header() noexcept;
   bool apply(size_t box, size_t cls, symbolic_masks need, symbolic_masks ban,
-             const size_t* entries, size_t size, natural& bound, natural* exact = nullptr) noexcept;
+             const size_t* entries, size_t size, natural& bound, natural* exact = nullptr, unsigned gate = 0) noexcept;
 };
 
 }  // namespace matsen::larch3::family_commands
