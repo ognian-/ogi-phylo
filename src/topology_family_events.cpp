@@ -9,9 +9,11 @@ using slot = weighted_events::slot;
 using coefficient = weighted_events::coefficient;
 constexpr size_t capacity = 63;
 constexpr uint64_t bit(size_t k) noexcept { return uint64_t{1} << k; }
-// One byte per nonempty nucleotide set. At most 63 children are combined.
-constexpr key variable(unsigned mask) noexcept { return key{1} << (8 * (mask - 1)); }
-
+// Six bits suffice for each of 21 active product states because every
+// monomial combines at most 63 named children. Preserve existing addresses
+// and work charges on the original alphabet.
+template <size_t Slots>
+constexpr unsigned stride = Slots == 16 ? 8 : 6;
 template <class T>
 bool append(run& job, buffer<T>& dst, T value) noexcept {
   return job.work.take() && (dst.size() < dst.capacity() || job.work.take(dst.size())) &&
@@ -108,10 +110,34 @@ bool scale(coefficient& a, uint64_t factor) noexcept {
   return true;
 }
 
+template <size_t Slots>
 struct resolver {
-  weighted_events& cache;
+  event_cache<Slots>& cache;
   run& job{cache.job};
   index memo{job, cache.memo, cache.cached};
+
+  // Slots above 22 can occur as outputs of a split without appearing
+  // as child labels in the free-resolution polynomial. Allocate a stable
+  // digit only on first use as a child (including a contracted ban).
+  unsigned digit(unsigned mask) const noexcept {
+    if constexpr (Slots == 50) return cache.active[mask];
+    return mask;
+  }
+
+  key variable(unsigned mask) const noexcept {
+    return key{1} << (stride<Slots> * (digit(mask) - 1));
+  }
+
+  bool install(unsigned mask) noexcept {
+    if constexpr (Slots == 50) {
+      if (!cache.active[mask]) {
+        if (cache.assigned == 21)
+          return fail(job.err, errc::resource_limit, mask, "more than 21 free product labels");
+        cache.active[mask] = ++cache.assigned;
+      }
+    }
+    return true;
+  }
 
   bool overflow() noexcept {
     return fail(job.err, errc::overflow, 0, "Fitch multiset coefficient overflow");
@@ -135,16 +161,17 @@ struct resolver {
     bool found{};
     if (!memo.find(counts, found, out)) return false;
     if (found) return true;
-    if (!job.work.take(16)) return false;
-    unsigned masks[15], limits[15], n{}, anchor{};
-    for (unsigned m = 1; m < 16; ++m) {
-      const auto k = unsigned(counts >> (8 * (m - 1))) & 255;
+    if (!job.work.take(Slots)) return false;
+    unsigned masks[Slots-1], limits[Slots-1], n{}, anchor{};
+    for (unsigned m = 1; m < Slots; ++m) {
+      if (!digit(m)) continue;
+      const auto k = unsigned(counts >> (stride<Slots> * (digit(m) - 1))) & ((1u << stride<Slots>) - 1);
       if (!k) continue;
       if (!n || limits[anchor] > k) anchor = n;
       masks[n] = m;
       limits[n++] = k;
     }
-    coefficient ways[16]{};
+    coefficient ways[Slots]{};
     if (!n) return fail(job.err, errc::invalid_graph, 0, "empty Fitch multiset");
     if (n == 1) {
       auto& a = ways[masks[0]];
@@ -158,7 +185,7 @@ struct resolver {
       // factor product is bounded by the number of subsets of 62 names.
       key left = variable(masks[anchor]);
       --limits[anchor];
-      unsigned taken[15]{};
+      unsigned taken[Slots-1]{};
       while (left != counts) {
         if (!job.work.take(n)) return false;
         uint64_t factor = 1;
@@ -178,7 +205,7 @@ struct resolver {
       }
     }
     out = {cache.counts.size(), 0};
-    for (unsigned mask = 1; mask < 16; ++mask) {
+    for (unsigned mask = 1; mask < Slots; ++mask) {
       if (!ways[mask].used) continue;
       ways[mask].mask = uint8_t(mask);
       if (!append(job, cache.counts, ways[mask])) return false;
@@ -188,20 +215,22 @@ struct resolver {
   }
 };
 
-struct histogram { natural ways[16]{}; };
+template <size_t Slots>
+struct histogram { natural ways[Slots]{}; };
 struct term {
   key counts{};
   natural weight{};
   bool negative{};
 };
 
+template <size_t Slots>
 struct junction {
-  resolver& free;
+  resolver<Slots>& free;
   run& job;
   family_math& math;
   const symbolic_result& tree;
   symbolic_region node;
-  const histogram* states{};
+  const histogram<Slots>* states{};
   uint64_t bans[capacity]{};
   size_t forbidden{};
   buffer<term> terms{job.memory, true};
@@ -233,17 +262,17 @@ struct junction {
     return math.sub(y, x, x);
   }
 
-  bool leaf(const histogram& h, range& out) noexcept {
+  bool leaf(const histogram<Slots>& h, range& out) noexcept {
     out = {terms.size(), 0};
-    for (unsigned m = 1; m < 16; ++m) {
+    for (unsigned m = 1; m < Slots; ++m) {
       if (!h.ways[m].count) continue;
-      if (!append(job, terms, term{variable(m), h.ways[m], false})) return false;
+      if (!free.install(m) || !append(job, terms, term{free.variable(m), h.ways[m], false})) return false;
       ++out.count;
     }
     return true;
   }
 
-  // Functional polynomials in the counts of each of the 15 masks.
+  // Functional polynomials in the counts of the mask states.
   bool multiply(range a, range b, range& out) noexcept {
     out = {terms.size(), 0};
     for (size_t i = 0; i < a.count; ++i) {
@@ -283,14 +312,14 @@ struct junction {
     return true;
   }
 
-  bool domain(uint64_t scope, histogram& out) noexcept {
+  bool domain(uint64_t scope, histogram<Slots>& out) noexcept {
     uint64_t events{};
     if (!job.work.take(forbidden)) return false;
     for (size_t i = 0; i < forbidden; ++i)
       if (bans[i] != scope && !(bans[i] & ~scope)) events |= bit(i);
     range p;
     if (!polynomial(scope, events, p)) return false;
-    bool signs[16]{};
+    bool signs[Slots]{};
     for (size_t i = 0; i < p.count; ++i) {
       const auto& t = terms[p.begin + i];
       if (!job.work.take()) return false;
@@ -304,7 +333,7 @@ struct junction {
             !combine(out.ways[c.mask], signs[c.mask], value, t.negative)) return false;
       }
     }
-    for (size_t i = 1; i < 16; ++i)
+    for (size_t i = 1; i < Slots; ++i)
       if (out.ways[i].count && signs[i])
         return fail(job.err, errc::invalid_graph, i, "negative weighted root count");
     return true;
@@ -347,7 +376,7 @@ struct junction {
         // the pivot is one of them, its interior must still see *all*
         // original nested bans, even pivots removed higher in recursion.
         if (!complete[pick]) {
-          histogram h{};
+          histogram<Slots> h{};
           if (!domain(bans[pick], h) || !leaf(h, blocks[pick])) return false;
           complete[pick] = true;
         }
@@ -364,18 +393,19 @@ struct junction {
     return polynomials.add(address, out);
   }
 
-  bool solve(histogram& out) noexcept {
+  bool solve(histogram<Slots>& out) noexcept {
     return math.one(one) && domain(bit(node.count) - 1, out);
   }
 };
 
+template <size_t Slots>
 struct evaluator {
-  weighted_events& cache;
+  event_cache<Slots>& cache;
   run& job{cache.job};
   family_math math{job.memory, job.work, job.opts.max_limbs, 0, job.err};
-  resolver free{cache};
+  resolver<Slots> free{cache};
   symbolic_result tree{job.memory};
-  buffer<histogram> states{job.memory, true};
+  buffer<histogram<Slots>> states{job.memory, true};
   size_t words{};
   bool subset(const uint64_t* a, const uint64_t* b) const noexcept {
     for (size_t w = 0; w < words; ++w)
@@ -392,7 +422,7 @@ struct evaluator {
     return fail(job.err, errc::invalid_graph, 0, msg);
   }
 
-  bool project(junction& here, const uint64_t* ban) noexcept {
+  bool project(junction<Slots>& here, const uint64_t* ban) noexcept {
     uint64_t projected{};
     for (size_t i = 0; i < here.node.count; ++i) {
       const auto id = tree.children[here.node.begin + i];
@@ -424,7 +454,8 @@ struct evaluator {
         !states.resize(tree.tips + tree.regions.size(), job.err)) return false;
     const auto* col = site ? input.columns + site - 1 : nullptr;
     const unsigned base = col ? col->reference_mask : 1;
-    const unsigned limit = cache.paired ? 9 : 15;
+    if (Slots != 16 && !cache.paired) return invalid("expected mixed paired states");
+    const unsigned limit = Slots != 16 ? Slots - 1 : cache.paired ? 9 : 15;
     if (!base || base > limit) return invalid("invalid Fitch reference mask");
     natural one;
     if (!math.one(one)) return false;
@@ -444,11 +475,12 @@ struct evaluator {
     if (cache.choose.empty()) {
       if (!job.work.take(4096) || !cache.choose.resize(4096, job.err)) return false;
       auto join = [](unsigned a, unsigned b) noexcept { return (a & b) ? a & b : a | b; };
+      constexpr unsigned radix = Slots == 50 ? 7 : 3;
       for (unsigned i = 1; i <= limit; ++i)
         for (unsigned j = 1; j <= limit; ++j) {
           const auto a = i - 1, b = j - 1;
           cache.combine[i][j] = cache.paired
-              ? 3 * (join(1 + a / 3, 1 + b / 3) - 1) + join(1 + a % 3, 1 + b % 3)
+              ? radix * (join(1 + a / radix, 1 + b / radix) - 1) + join(1 + a % radix, 1 + b % radix)
               : join(i, j);
         }
       for (size_t n = 0; n < 64; ++n) {
@@ -461,8 +493,8 @@ struct evaluator {
   }
 
   bool compute(topology_bound_input input, symbolic_masks required, symbolic_masks banned,
-               const uint64_t* cut, size_t site, const weighted_child* replacements,
-               size_t n, natural (&out)[16]) noexcept {
+               const uint64_t* cut, size_t site, const event_child<Slots>* replacements,
+               size_t n, natural (&out)[Slots]) noexcept {
     if (!cut || input.leaves < 2 || site > input.sites || (site && !input.columns) ||
         (n && !replacements) || (banned.count && !banned.data))
       return invalid("missing weighted cut data");
@@ -505,15 +537,15 @@ struct evaluator {
         replaced = true;
         if (!subset(r.mask, current)) break;
         ++found;
-        for (size_t k = 1; k < 16; ++k) {
+        for (size_t k = 1; k < Slots; ++k) {
           if (!site && k > 1 && r.ways[k]) return invalid("nonconstant weighted replacement");
-          if (cache.paired && k > 9 && r.ways[k]) return invalid("invalid pair mask");
+          if (cache.paired && Slots == 16 && k > 9 && r.ways[k]) return invalid("invalid pair mask");
           if (!math.literal(r.ways[k], state.ways[k])) return false;
         }
         break;
       }
       if (!replaced) {
-        junction here{free, job, math, tree, tree.regions[i], states.data()};
+        junction<Slots> here{free, job, math, tree, tree.regions[i], states.data()};
         if (here.node.count > capacity)
           return fail(job.err, errc::resource_limit, here.node.count, "weighted junction arity exceeds 63");
         for (size_t j = 0; j < banned.count; ++j) {
@@ -525,7 +557,7 @@ struct evaluator {
       }
       if (!subset(cut, current)) continue;
       if (found != n) return invalid("replacement is not a required clade inside cut");
-      for (size_t k = 0; k < 16; ++k)
+      for (size_t k = 0; k < Slots; ++k)
         if (!cache.math.import_count(math, state.ways[k], out[k])) return false;
       return true;
     }
@@ -535,12 +567,17 @@ struct evaluator {
 
 }  // namespace
 
-bool weighted_events::distribution(topology_bound_input input, symbolic_masks required,
+template <size_t Slots>
+bool event_cache<Slots>::distribution(topology_bound_input input, symbolic_masks required,
                                    symbolic_masks banned, const uint64_t* cut, size_t site,
-                                   const weighted_child* replacements, size_t n,
-                                   natural (&out)[16]) noexcept {
-  evaluator engine{*this};
+                                   const event_child<Slots>* replacements, size_t n,
+                                   natural (&out)[Slots]) noexcept {
+  evaluator<Slots> engine{*this};
   return engine.compute(input, required, banned, cut, site, replacements, n, out);
 }
+
+template struct event_cache<16>;
+template struct event_cache<22>;
+template struct event_cache<50>;
 
 }  // namespace matsen::larch3::family_commands

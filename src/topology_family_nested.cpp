@@ -6,6 +6,7 @@
 #include "topology_family_marked.hpp"
 #include "topology_family_junction.hpp"
 #include "topology_family_regions.hpp"
+#include "topology_family_stems.hpp"
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -16,11 +17,11 @@ constexpr uint64_t placement = 0x34108000000;
 constexpr size_t sites[]{735, 891, 1170, 1692};
 constexpr uint16_t accept[]{1u << 1, 1u << 5, (1u << 1) | (1u << 9), (1u << 1) | (1u << 5)};
 enum stage { native, pooled, hierarchy, paired, combined, minimum, pilot, handoff,
-             interiors, both, combined_regions, site166, events, placed, refined, stages, forest = stages, context, joint, extended };
+             interiors, both, combined_regions, site166, events, placed, refined, stages, forest = stages, context, joint, exact_marks, extended };
 constexpr const char* names[]{"native", "pooled", "hierarchy", "paired", "combined", "minimum",
                               "a13_pilot", "handoff", "regions_only", "native_regions",
                               "combined_regions", "site166", "events", "placement", "minimum_placement",
-                              "overlap_forest", "conditional", "intersection"};
+                              "overlap_forest", "conditional", "intersection", "exact_marks"};
 static_assert(sizeof(names) / sizeof(*names) == extended);
 
 struct box_record {
@@ -45,13 +46,16 @@ struct analysis {
   weighted_events counter{job, math};
   overlap_analysis overlap{job, math, counter, local, panel, input, cut, {}};
   marked_panel marked{panel, local, math, s.ceiling};
-  byte_sink final_rows{}, distinctions{};
+  stem_panel stems{};
+  byte_sink final_rows{}, distinctions{}, exact_rows{};
   size_t conclusion() const noexcept {
+    if (job.opts.exact_marks) return exact_marks;
     return job.opts.distinguish ? (job.opts.overlaps ? joint : context) : job.opts.overlaps ? forest : refined;
   }
   bool enabled(size_t i) const noexcept {
     return i < stages || (i == forest && job.opts.overlaps) ||
-           (i == context && job.opts.distinguish) || (i == joint && job.opts.overlaps && job.opts.distinguish);
+           (i == context && job.opts.distinguish) || (i == joint && job.opts.overlaps && job.opts.distinguish) ||
+           (i == exact_marks && job.opts.exact_marks);
   }
   buffer<box_record> records{memory};
   natural denominator{}, totals[extended]{};
@@ -438,6 +442,7 @@ struct analysis {
     partition p{*this};
     if (!s.load(seed) || !p.initialize(rec.trees) || !p.compile()) return false;
     if (job.opts.distinguish && !p.compare_prices()) return false;
+    uint64_t live{};
     natural bounds[extended]{};
     const auto add = [&](stage i, uint64_t weight, natural n) noexcept {
       natural k{}, contribution{};
@@ -502,13 +507,18 @@ struct analysis {
         ++covers;
       }
       if (conclusion() != refined) {
-        natural covered = best[1], tested = best[1], both_bounds = best[1];
+        natural covered = best[1], tested = best[1], both_bounds = best[1], improved{};
+        if (job.opts.witnesses) {
+          if (i >= 64) return invalid("too many retained stem classes");
+          live |= uint64_t{1} << i;
+        }
         size_t ids[64]{};
         if (p.parts.size() > 64) return invalid("too many event regions");
         for (size_t k = 0; k < p.parts.size(); ++k) ids[k] = p.parts[k].index;
         if (job.opts.distinguish) {
           natural amount{};
-          if (!marked.apply(box, key.id, p.need(), p.avoid(), ids, p.parts.size(), amount) ||
+          if (!marked.apply(box, key.id, p.need(), p.avoid(), ids, p.parts.size(), amount,
+                            job.opts.exact_marks ? &improved : nullptr) ||
               !take_smaller(amount, tested)) return false;
         }
         if (job.opts.overlaps && gap) {
@@ -521,11 +531,19 @@ struct analysis {
         if (!take_smaller(covered, both_bounds) || !take_smaller(tested, both_bounds) ||
             (job.opts.overlaps && !add(forest, w, covered)) ||
             (job.opts.distinguish && !add(context, w, tested)) ||
-            (conclusion() == joint && !add(joint, w, both_bounds)) ||
+            (enabled(joint) && !add(joint, w, both_bounds)) ||
             !write_uint(final_rows, box) || !s.number(final_rows, key.id) ||
             !s.number(final_rows, w) || !s.digits(final_rows, best[1]) ||
             !s.digits(final_rows, covered) || !s.digits(final_rows, tested) ||
             !s.digits(final_rows, both_bounds) || !final_rows.write("\n")) return false;
+        if (job.opts.exact_marks) {
+          natural final = both_bounds;
+          if (!take_smaller(improved, final) || !add(exact_marks, w, final) ||
+              !write_uint(exact_rows, box) || !s.number(exact_rows, key.id) ||
+              !s.number(exact_rows, w) || !s.digits(exact_rows, both_bounds) ||
+              !s.digits(exact_rows, improved) || !s.digits(exact_rows, final) ||
+              !exact_rows.write("\n")) return false;
+        }
       }
       if (!add(pilot, w, candidate) || !add(handoff, w, previous) ||
           !add(events, w, four) || !add(placed, w, corrected) || !add(refined, w, best[1]) ||
@@ -533,6 +551,9 @@ struct analysis {
           !s.number(replacements, placed_gap) || !s.digits(replacements, best[0]) ||
           !s.digits(replacements, best[1]) || !replacements.write("\n")) return false;
     }
+    // A witness identifies a function on this one retained interior.
+    // Keep the earlier rival set, the named alternatives and all bounds.
+    if (job.opts.witnesses && live && !stems.apply(p, live)) return false;
     for (size_t i = 0; i <= conclusion(); ++i) {
       if (!enabled(i)) continue;
       boxes[i] += bounds[i].count != 0;
@@ -553,6 +574,22 @@ struct analysis {
     return regions.flush() && frequencies.flush() && replacements.flush() && local.write();
   }
 
+  bool extra() noexcept {
+    auto solve_all = [&]() noexcept {
+      return marked.header() && (job.opts.witnesses ? stems.collect(job, [&]() noexcept { return solve(); })
+                                                   : solve());
+    };
+    if (!job.opts.exact_marks) return solve_all();
+    return job.artifact("/exact-marks.tsv", [&](byte_sink x) noexcept {
+      marked.exact_sink = x;
+      return job.artifact("/exact-bounds.tsv", [&](byte_sink y) noexcept {
+        exact_rows = y;
+        return y.write("box\tclass\tways\tintersection\texact\tbest\n") &&
+               solve_all() && y.flush() && x.flush();
+      });
+    });
+  }
+
   bool selected() noexcept {
     if (!job.opts.distinguish) return solve();
     return job.artifact("/distinguish.tsv", [&](byte_sink out) noexcept {
@@ -560,7 +597,7 @@ struct analysis {
       return job.artifact("/stem-prices.tsv", [&](byte_sink x) noexcept {
         distinctions = x;
         return x.write("box\tleft\tright\tlo\thi\toffset\tvarying\tleft_sum\tright_sum\tdecision\n") &&
-               marked.header() && solve() && x.flush() && out.flush();
+               extra() && x.flush() && out.flush();
       });
     });
   }
@@ -586,6 +623,7 @@ struct analysis {
     json_writer j{sink};
     j.object();
     if (conclusion() != refined) j.field("method", names[conclusion()]);
+    if (job.opts.witnesses) stems.report(j);
     return j.field("schema", "larch3.regional-substitution.v1")
         .field("source_sha256", job.pin).field("premise_sha256", job.opts.extend)
         .field("scope", "unrestricted_optimum_count_upper")

@@ -5,6 +5,7 @@ namespace matsen::larch3::family_commands {
 
 struct compact_metrics {
   size_t messages{}, spans{}, vectors{}, entries{}, cells{}, mismatches{};
+  size_t directed_pairs{}, equivalent{}, contained{}, incomparable{}, equal_prices{};
 };
 
 // Operates on the live deterministic grammar, retaining the inside chart
@@ -187,6 +188,10 @@ struct compact_exchange {
         if (!math.mul(index[r.left].total, index[r.right].total, count) ||
             !math.add(row.total, count, row.total)) return false;
       }
+      // A structural path to a failed boundary can itself occur only
+      // in losing trees. No accepting context reaches such a span. Keep
+      // the full raw chart for rank decoding and losing swaps elsewhere.
+      row.needed &= c.states != 0;
       for (auto x = c.inside; x != none; x = g.rows[x].next) {
         if (!work.take()) return false;
         raw[x].column = row.width++;
@@ -372,11 +377,94 @@ struct compact_exchange {
     return out.flush();
   }
 
+  // Compare two live raw profiles on the same accepting exterior menu.
+  // The split grammar permits every swap here. Rejected combinations
+  // still have a finite price, and each concrete exterior is counted once.
+  struct loss {
+    natural count{}, weight{};
+    size_t witness{none};
+    bool add(compact_exchange& self, natural n, uint64_t excess, size_t i) noexcept {
+      if (witness == none) witness = i;
+      natural delta{};
+      return self.math.add(count, n, count) && self.math.literal(excess, delta) &&
+             self.math.mul(n, delta, delta) && self.math.add(weight, delta, weight);
+    }
+  };
+
+  bool compare_rows(byte_sink out, size_t m, size_t x, size_t y, size_t a, size_t b) noexcept {
+    const auto mark = math.checkpoint();
+    loss xy{}, yx{};
+    natural common_count{}, square{};
+    size_t col{}, price_witness = none;
+    for (auto i = index[m].head; i != none; i = contexts[i].next, ++col) {
+      if (!work.take()) return false;
+      const auto& c = contexts[i];
+      const auto u = prices[c.start + raw[x].column], v = prices[c.start + raw[y].column];
+      if (!u && !v && !math.add(c.count, common_count, common_count)) return false;
+      if (!u && v && !xy.add(*this, c.count, v, col)) return false;
+      if (!v && u && !yx.add(*this, c.count, u, col)) return false;
+      if (u == v) continue;
+      if (price_witness == none) price_witness = col;
+      natural gap{};
+      if (!math.literal(u < v ? v - u : u - v, gap) || !math.mul(gap, gap, gap) ||
+          !math.mul(gap, c.count, gap) || !math.add(square, gap, square)) return false;
+    }
+    natural total{};
+    const auto left = g.rows[x].state, right = g.rows[y].state;
+    if (!math.add(common_count, xy.count, total) ||
+        !g.equal(total, nodes[left].above, "missing left accepting exterior") ||
+        !math.add(common_count, yx.count, total) ||
+        !g.equal(total, nodes[right].above, "missing right accepting exterior")) return false;
+    const bool same = !xy.weight.count && !yx.weight.count;
+    if (same != (left == right) || (!square.count && !same))
+      return g.invalid("directed acceptance and exchange states differ");
+    ++stats.directed_pairs;
+    if (same) ++stats.equivalent;
+    else if (!xy.weight.count || !yx.weight.count) ++stats.contained;
+    else ++stats.incomparable;
+    stats.equal_prices += !square.count;
+    auto address = [&](size_t i) noexcept {
+      return i == none ? out.write("-") : write_uint(out, i);
+    };
+    return g.hex(out, m) && out.write("\t") && write_uint(out, a) && out.write("\t") &&
+           write_uint(out, b) && out.write("\t") && write_uint(out, left) && out.write("\t") &&
+           write_uint(out, right) && out.write("\t") && g.decimal(out, common_count) &&
+           out.write("\t") && g.decimal(out, xy.count) && out.write("\t") && g.decimal(out, yx.count) &&
+           out.write("\t") && g.decimal(out, xy.weight) && out.write("\t") && g.decimal(out, yx.weight) &&
+           out.write("\t") && g.decimal(out, square) && out.write("\t") && address(xy.witness) &&
+           out.write("\t") && address(yx.witness) && out.write("\t") && address(price_witness) &&
+           out.write("\n") && math.rewind(mark);
+  }
+
+  bool directed(byte_sink out) noexcept {
+    if (!out.write("clade\tx\ty\tstate_x\tstate_y\tshared\tx_only\ty_only\tloss_xy\tloss_yx"
+                   "\tsquared_gap\twitness_xy\twitness_yx\twitness_price\n")) return false;
+    for (auto m : g.order) {
+      if (!work.take()) return false;
+      const auto& cut = g.spans[m];
+      if (!common(m) || cut.states < 2) continue;
+      size_t a{};
+      for (auto x = cut.inside; x != none; x = g.rows[x].next) {
+        if (!work.take()) return false;
+        if (!g.rows[x].live) continue;
+        size_t b = a + 1;
+        for (auto y = g.rows[x].next; y != none; y = g.rows[y].next) {
+          if (!work.take()) return false;
+          if (g.rows[y].live && !compare_rows(out, m, x, y, a, b++)) return false;
+        }
+        ++a;
+      }
+    }
+    return out.flush();
+  }
+
   bool execute() noexcept {
     return job.artifact("/messages.tsv", [&](byte_sink out) noexcept { return messages(out); }) &&
            propagate() &&
            job.artifact("/swaps.tsv", [&](byte_sink out) noexcept { return swaps(out); }) &&
-           job.artifact("/witnesses.tsv", [&](byte_sink out) noexcept { return witnesses(out); });
+           job.artifact("/witnesses.tsv", [&](byte_sink out) noexcept { return witnesses(out); }) &&
+           (!job.opts.directed ||
+            job.artifact("/directed.tsv", [&](byte_sink out) noexcept { return directed(out); }));
   }
 };
 

@@ -929,6 +929,12 @@ struct exchange_chart {
           .field("response_entries", compact.entries)
           .field("swap_cells", compact.cells)
           .field("mismatch_cells", compact.mismatches);
+    if (job.opts.directed)
+      j.field("directed_pairs", compact.directed_pairs)
+          .field("equal_acceptance", compact.equivalent)
+          .field("strict_inclusion", compact.contained)
+          .field("incomparable", compact.incomparable)
+          .field("equal_live_prices", compact.equal_prices);
     const auto value = [&](const char* key, natural n) noexcept {
       digits.clear();
       if (!math.decimal(n, digits)) return false;

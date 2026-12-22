@@ -36,6 +36,8 @@
 
 [A15 and B15](../../publication/A15-B15.md) verify a [constructive lift](../../publication/B15-lift.md) with one route per display and test [coverage by several suffix products](../../publication/B15-suffix.md). All three supplied counts and all 10,824 pairs of support numerators agree. Exchanging subtrees across root partitions gives further savings in an offline context experiment.
 
+[A16 and B16](../../publication/A16-B16.md) construct [whole-tree acceptance contexts](../../publication/B16-context.md) natively, with an optional reduction by Boolean generators. They reproduce all 10,824 supplied support rows. Synchronizing the d10 display automata reveals splits and mergers of acceptance classes as the grammar grows.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

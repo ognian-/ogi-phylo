@@ -34,6 +34,8 @@
 
 [A15 and B15](../../publication/A15-B15.md) use shared one-change splits on d6 and exact exterior contractions on d2. The respective upper bounds on the number of global optima fall by factors of 152,992,464 and 189,270 from A14. An [expanded d10 grammar](../../publication/A15-founders.md) contains 4.978072476 × 10¹⁰⁰ named trees at 629. The global interval remains 628–629.
 
+[A16 and B16](../../publication/A16-B16.md) tighten the d6 optimum-count upper to 4.211516 × 10⁷² and the d2 lower to 5.700090 × 10⁵⁸. A [121-founder grammar](../../publication/A16-pool.md) certifies a finite family of 1.276999 × 10¹²² named score-629 trees on d10. The global score interval is 628–629.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

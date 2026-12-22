@@ -1,0 +1,17 @@
+T16 action-labelled geometry. Protocol fixed before accessing fresh third-action outcomes.
+Train on A15 only. Select one paid AB per new founder and pay the same scan of its
+remaining action menu. Use the best paid score as a stop. Report choices changed,
+opportunities, gains, regret and top k coverage for k=1,2,4,8. Break out start types.
+Use A15 direct pair baseline, then separately fit within-start residual ridge with
+the A15 penalty. Compare named rights histories, pairwise price transport,
+and oriented vs unsigned face filters on legal ordered ABC paths. Use formal
+edges AB - AC + BC on each ordered face (adjust for canonical edge direction).
+Normalize by edge degree and face size. Measure one/two steps and complement.
+Use a shuffled continuation alignment control, preserving each AB's legal degree
+and transport values. Include geometry above transport. Count nonconstant and
+informative groups even if gain metrics tie. No timing-based exclusions.
+Named rights at root, A, B and AB use clades and paid prices only. No unpriced
+third score may enter a feature. Commit forecasts to file before grading. Audit
+legality against observed probes. Analyse the independent parent histories as
+a descriptive temporal panel with no tuning on the holdout. No score, proof,
+random lineage independence, or production default claims from this experiment.

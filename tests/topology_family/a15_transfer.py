@@ -29,7 +29,7 @@ SETS = {"focus": [22, 38, 12], "held": [3, 11, 136, 137, 138], "next": [13, 16, 
 MORE = {"deep": [72, 16, 35, 196, 33], "expand": [177, 155, 141, 148, 197], "extra": [134, 61, 77, 78]}
 
 
-def offer(screen, box, pool, limit, selected, initial, panel, context, keys, need, ban, stats):
+def offer(screen, box, pool, limit, selected, initial, panel, context, keys, need, ban, stats, validate=price):
     if not limit:
         return selected
     ranks = []
@@ -43,7 +43,7 @@ def offer(screen, box, pool, limit, selected, initial, panel, context, keys, nee
         row = next(screen)
         compare(row, dict(box=str(box), site=str(q.site), states=str(q.states),
                           yes_mass=str(yes), yes_cells=str(cells)), "screen")
-        price(context, keys, need, ban | {q.mask}, row)
+        validate(context, keys, need, ban | {q.mask}, row)
         score = max(Fraction(int(row[n]), int(row[d])) for n, d in
                     (("numerator", "denominator"), ("direct_n", "direct_d")))
         ranks.append(((-score, cells, yes), q))
@@ -52,12 +52,13 @@ def offer(screen, box, pool, limit, selected, initial, panel, context, keys, nee
     return selected + chosen
 
 
-def closure(joint, parts, panel, context, keys, box, grow, selected, bundle, initial, clauses, stats):
+def closure(joint, parts, panel, context, keys, box, grow, selected, bundle, initial, clauses, stats,
+            validate=price, partition=None, refine=None):
     def probe(q, value, a, b):
         row = next(joint)
         compare(row, dict(box=str(box), piece=str(piece), question=q, answer=value), "joint test")
         check(constraints(row, panel.n) == (a, b), "wrong joint conditions")
-        reject = price(context, keys, a, b, row)
+        reject = validate(context, keys, a, b, row)
         stats.update(joint_tests=1, joint_strict=reject, joint_work=int(row["work"]))
         if reject:
             stats.update({"closed" if q == "-" else "loss_" + value: 1})
@@ -68,6 +69,9 @@ def closure(joint, parts, panel, context, keys, box, grow, selected, bundle, ini
         order = [q for q, yes in sorted(proposed, key=lambda x: -x[1]) if 0 < yes < mass]
         if not order:
             yield need, ban
+            return
+        if partition:
+            yield from partition(panel, box, piece, need, ban, mass, order, probe, stats)
             return
         stats.update(attempts=1)
         if not probe("-", "bundle", need, ban | {q.mask for q in order}):
@@ -87,6 +91,10 @@ def closure(joint, parts, panel, context, keys, box, grow, selected, bundle, ini
             if count(panel.n, need | {q.mask}, ban) and not probe(encode([q]), "first", need | {q.mask}, ban):
                 yield need | {q.mask}, ban
             ban = ban | {q.mask}
+
+    def refine_parts(initial):
+        for a, b in initial:
+            yield from refine(panel, box, a, b, probe, stats)
 
     pieces = mass = largest = 0
     for piece, (need, ban, incoming) in enumerate(survivors(panel.n, *initial, clauses), 1):
@@ -110,6 +118,8 @@ def closure(joint, parts, panel, context, keys, box, grow, selected, bundle, ini
             continue
         check(count(panel.n, need, ban) == incoming, "incorrect residual mass")
         candidates = first_match(need, ban, incoming) if bundle else [(need, ban)]
+        if refine:
+            candidates = refine_parts(candidates)
         for need, ban in candidates:
             incoming = count(panel.n, need, ban)
             row = parts[pieces]
@@ -124,10 +134,12 @@ def closure(joint, parts, panel, context, keys, box, grow, selected, bundle, ini
     return pieces, mass, largest
 
 
-def audit(args):
+def audit(args, experiment=None):
+    """Reuse the receiving-context checks when only the bundle experiment changes."""
     name, src, archives = args
     folder = src / name
-    request = PUB / f"d10-transfer-{name}.tsv"
+    request = experiment.request if experiment else PUB / f"d10-transfer-{name}.tsv"
+    validate = experiment.validate if experiment else price
     report = data(folder / "transfer.json")
     prior = archives / "larch3-A13-B13.Qmik1IPg/run/broad/target-d10"
     files = ("schedule.tsv", "local.tsv", "passes.tsv", "conditional.tsv", "inside.tsv")
@@ -140,7 +152,8 @@ def audit(args):
     panel = Panel(context.columns)
     keys = sorted({term.split("=")[0] for item in ("best.tsv", "absence-best.tsv")
                    for raw in price_rows(prior / item) for term in raw[-1].split(",") if term})
-    compare(report, dict(schema="larch3.transfer.v2", ceiling=628, conditional=True, automatic=True,
+    schema = experiment.schema if experiment else "larch3.transfer.v2"
+    compare(report, dict(schema=schema, ceiling=628, conditional=True, automatic=True,
                          premise_sha256=pin, source_sha256=context.plan["source_sha256"],
                          request_sha256=digest(request), bank=len(keys), boxes=len(roots),
                          best_sha256=digest(prior / "best.tsv"),
@@ -151,7 +164,7 @@ def audit(args):
     selected = {int(r["box"]): r for r in records(request)}
     previous = {int(r["box"]): r["priority"] for r in records(PUBLICATION / "A14-B14/d10-transfer-targeted.tsv")}
     ids = SETS.get(name, [i for i in sorted(roots) if not any(i in v for v in SETS.values())])
-    check(list(selected) == MORE.get(name, ids), "shard ownership")
+    check(list(selected) == (experiment.boxes if experiment else MORE.get(name, ids)), "shard ownership")
     prices, cuts, ledger, joint, screen = (records(folder / f"transfer-{item}.tsv")
                                          for item in ("prices", "clauses", "counts", "joint", "screen"))
     parts = defaultdict(list)
@@ -165,16 +178,26 @@ def audit(args):
         clauses, prefixes = set(), set()
         work, probes, stats = Counter(), Counter(), Counter()
         if i in selected:
-            grow = int(selected[i]["grow"])
+            supplied = bool(experiment and "reserve" in selected[i])
+            grow = 0 if supplied else int(selected[i]["grow"])
             bundle = int(selected[i].get("bundle", 0))
-            check(grow == (0 if name == "carry" or i == 33 else 8) and selected[i]["priority"] == previous[i]
-                  and bundle == (12 if name in MORE else 0),
-                  "changed selection rule")
+            check((supplied and previous[i] == "-") or selected[i].get("priority") == previous[i],
+                  "changed priority list")
+            if experiment:
+                experiment.check_rule(i, selected[i])
+            else:
+                check(grow == (0 if name == "carry" or i == 33 else 8) and bundle == (12 if name in MORE else 0),
+                      "changed selection rule")
             text = report["priority"] if previous[i] == "-" else previous[i]
             offered = [offers[t] for t in text.split(",")]
             old = [q for q in offered if 0 < count(panel.n, need | {q.mask}, ban) < initial]
-            offered = offer(screen, i, pool, grow + bundle, old, initial, panel, context, keys, need, ban, stats)
+            offered = offer(screen, i, pool, grow + bundle, old, initial, panel, context, keys,
+                            need, ban, stats, validate)
             choices, reserve = offered[:len(old) + grow], offered[len(old) + grow:]
+            if supplied:
+                frozen = [offers[t] for t in selected[i]["reserve"].split(",")]
+                check(len(set(frozen)) == len(frozen) and set(frozen).isdisjoint(choices), "duplicate reserve")
+                reserve = [q for q in frozen if 0 < count(panel.n, need | {q.mask}, ban) < initial]
             stats.update(added=len(choices) - len(old))
             for width in range(4):
                 for questions in combinations(choices, width):
@@ -186,7 +209,7 @@ def audit(args):
                     proof = checks["tests"] + stats["tests"] + 1
                     compare(row, dict(box=str(i), absent=encode(questions), proof=str(proof),
                                       redundant=str(int(redundant))), "price order")
-                    reject = price(context, keys, need, ban | group, row)
+                    reject = validate(context, keys, need, ban | group, row)
                     check(reject == bool(int(row["strict"])), "strict price flag")
                     stats.update(tests=1, strict=reject)
                     modes = list(POLICIES[1 + max(width, 1):])
@@ -212,8 +235,8 @@ def audit(args):
         for mode, current in zip(TAGS, policy, strict=True):
             if i in selected and mode == "joint":
                 sizes = closure(joint, parts.pop(i, []), panel, context, keys, i, grow, choices, reserve,
-                                (need, ban),
-                                clauses, stats)
+                                (need, ban), clauses, stats, validate, experiment.partition if experiment else None,
+                                experiment.refine if experiment and experiment.nested else None)
                 work[mode] = work["triples"] + stats["joint_work"]
                 probes[mode] = probes["triples"] + stats["joint_tests"]
             elif i not in selected:

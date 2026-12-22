@@ -45,6 +45,7 @@ struct trial {
   size_t count{}, largest{}, asked{}, blocked{}, omitted{};
   natural trees[limit + 1]{}, interiors{}, total{};
   uint64_t base{panel.score(cls - 1)};
+  marked_splits::polynomial excess{};
 
   bool invalid(const char* label) noexcept { return fail(err, errc::invalid_graph, box, label); }
   bool scale(natural n, uint64_t k, natural& out) noexcept {
@@ -53,6 +54,38 @@ struct trial {
   }
   template <class T>
   bool push(buffer<T>& v, T x) noexcept { return panel.push(v, x); }
+
+  // Keep the exact mass in each bucket of regional price above the
+  // regional minimum. Folding larger excesses into 64 only weakens the
+  // necessary threshold. The marks themselves are never folded.
+  bool prices(size_t entry, uint64_t least) noexcept {
+    const auto& e = local.entries[entry];
+    constexpr size_t last = marked_splits::max_degree;
+    if (!work.take(e.count + last)) return false;
+    uint64_t ways[last + 1]{};
+    for (size_t j = e.begin; j < e.begin + e.count; ++j) {
+      const auto& row = local.rows[j];
+      if (!row.keep) continue;
+      const auto d = row.score - least;
+      auto& count = ways[d > last ? last : d];
+      if (!checked_add(count, row.trees, count)) return invalid("regional price mass overflow");
+    }
+    marked_splits::polynomial next{};
+    for (size_t j = 0; j <= last; ++j) {
+      if (!ways[j]) continue;
+      if (!work.take(1 + excess.degree)) return false;
+      for (size_t i = 0; i <= excess.degree; ++i) {
+        if (!excess.c[i].count) continue;
+        const auto k = i + j > last ? last : i + j;
+        natural term{};
+        if (!scale(excess.c[i], ways[j], term) ||
+            !math.add(next.c[k], term, next.c[k])) return false;
+        if (k > next.degree) next.degree = k;
+      }
+    }
+    excess = next;
+    return true;
+  }
 
   // Every chosen region is one indivisible port, as is each remaining
   // required cherry. Never identify ports merely by their observations.
@@ -74,6 +107,7 @@ struct trial {
           if (local.rows[j].keep && local.rows[j].score < least) least = local.rows[j].score;
         if (!e.kept || least == UINT64_MAX || !checked_add(base, least, base) ||
             !scale(interiors, e.kept, interiors)) return false;
+        if (job.opts.exact_marks && !prices(entry, least)) return false;
         for (size_t t = 0; t < chart.tips; ++t) {
           const auto r = chart.ranks[t];
           a.mask[r / 64] |= bit(r % 64);
@@ -89,6 +123,7 @@ struct trial {
       return true;
     };
     if (!math.one(interiors) || !work.take(need.count * width + panel.input.leaves)) return false;
+    excess.c[0] = interiors;
     for (size_t i = 0; i < length; ++i)
       if (!add(0, SIZE_MAX, entries[i])) return false;
     for (size_t i = 0; i < need.count; ++i) {
@@ -398,7 +433,147 @@ struct trial {
     return math.decimal(n, text) && sink.write("\t") && sink.write({text.data(), text.size()});
   }
 
-  bool evaluate(natural& upper) noexcept {
+  // Memoize only a complete polynomial, keyed by port count and every
+  // marked split with multiplicity. Regional masses and thresholds do not
+  // enter this unrestricted count. The per-row arena dies after emission.
+  size_t hits{}, scopes{}, cells{};
+  bool capped{};
+
+  bool junction(size_t v, marked_splits::polynomial& out) noexcept {
+    using namespace marked_splits;
+    split key[max_sides]{};
+    size_t length{};
+    const auto ports = nodes[v].degree + 1;
+    if (!work.take(events.size() + max_sides)) return false;
+    for (const auto& edge : events) {
+      if (edge.at != v) continue;
+      if (length == max_sides) { capped = true; return true; }
+      const split x{edge.side, edge.weight};
+      auto index = length++;
+      while (index && before(x, key[index - 1])) {
+        if (!work.take()) return false;
+        key[index] = key[index - 1];
+        --index;
+      }
+      key[index] = x;
+    }
+    for (const auto& item : parent.cache) {
+      if (!work.take()) return false;
+      if (item.ports != ports || item.length != length) continue;
+      if (!work.take(length)) return false;
+      bool same = true;
+      for (size_t j = 0; j < length; ++j) {
+        const auto& t = parent.keys[item.start + j];
+        if (t.side != key[j].side || t.weight != key[j].weight) { same = false; break; }
+      }
+      if (!same) continue;
+      ++hits;
+      scopes += item.scopes;
+      cells += item.cells;
+      out.degree = item.moments.degree;
+      for (size_t j = 0; j <= out.degree; ++j)
+        if (!math.import_count(parent.output, item.moments.c[j], out.c[j])) return false;
+      return true;
+    }
+    solver dp{job, math, trees, key, length};
+    if (!dp.solve(ports, out)) return false;
+    scopes += dp.scopes;
+    cells += dp.cells.size();
+    if (dp.capped) { capped = true; return true; }
+    if (parent.cache.size() >= 1024) return true;
+    marked_panel::saved item{ports, parent.keys.size(), length, dp.scopes, dp.cells.size()};
+    item.moments.degree = out.degree;
+    for (size_t j = 0; j <= out.degree; ++j)
+      if (!parent.output.import_count(math, out.c[j], item.moments.c[j])) return false;
+    for (size_t j = 0; j < length; ++j)
+      if (!push(parent.keys, key[j])) return false;
+    return push(parent.cache, item);
+  }
+
+  bool series(const marked_splits::polynomial& p) noexcept {
+    if (!sink.write("\t")) return false;
+    for (size_t j = 0; j <= p.degree; ++j) {
+      buffer<char> text{job.memory, true};
+      if (!math.decimal(p.c[j], text) || (j && !sink.write(",")) ||
+          !sink.write({text.data(), text.size()})) return false;
+    }
+    return true;
+  }
+
+  bool exact_count(const polynomial& relaxed, natural a15, natural& bound) noexcept {
+    sink = parent.exact_sink;
+    marked_splits::polynomial full{}, hist{};
+    if (!math.one(full.c[0])) return false;
+    for (size_t i = 0; i < nodes.size(); ++i) {
+      marked_splits::polynomial part{}, product{};
+      if (!junction(i, part)) return false;
+      if (capped) break;
+      if (!marked_splits::multiply(job, math, full, part, product, capped)) return false;
+      if (capped) break;
+      full = product;
+    }
+    if (!write_uint(sink, box) || !number(cls) || !number(hits) || !number(scopes) ||
+        !number(cells)) return false;
+    if (capped) {
+      // No truncation or partial inversion. Keep the prior result intact.
+      return parent.output.import_count(math, a15, bound) &&
+             sink.write("\ta15\t-\t-\t-") && digits(a15) && digits(a15) && digits(a15) &&
+             sink.write("\t-\t-\t-\t-\n");
+    }
+    for (size_t j = 0; j <= order; ++j) {
+      int cmp{};
+      if (!math.compare(full.c[j], relaxed.c[j], cmp)) return false;
+      if (cmp > 0 || (j <= 1 && cmp)) return invalid("inconsistent exact marked coefficient");
+    }
+    if (!marked_splits::invert(job, math, full, hist)) return false;
+    natural nine = total, exceptional{}, mass{};
+    marked_splits::polynomial suffix{}, best{};
+    best.degree = excess.degree;
+    for (size_t i = hist.degree + 1; i; --i) {
+      if (!math.add(mass, hist.c[i-1], mass)) return false;
+      suffix.c[i-1] = mass;
+    }
+    for (size_t i = 0; i <= excess.degree; ++i) best.c[i] = total;
+    size_t prefix{}, r9{};
+    for (size_t i = 0; i <= exceptions.size(); ++i) {
+      if (i && !math.add(exceptional, exceptions[i-1].ways, exceptional)) return false;
+      const auto estimate = base + asked + i;
+      const auto threshold = estimate > parent.ceiling ? estimate - parent.ceiling : 0;
+      int cmp{};
+      for (size_t j = 1; j <= order && j <= threshold; ++j) {
+        natural value{};
+        if (!math.floor_divide(full.c[j], choose(threshold, j), value) ||
+            !math.add(value, exceptional, value) || !math.compare(value, nine, cmp)) return false;
+        if (cmp < 0) { nine = value; r9 = i; }
+      }
+      // The same relaxed masks and rare volumes cover each price bucket.
+      // A disjoint bucket can choose its own optimal exception prefix.
+      for (size_t d = 0; d <= excess.degree; ++d) {
+        const auto k = estimate + d > parent.ceiling ? estimate + d - parent.ceiling : 0;
+        natural tail = exceptional;
+        if (k <= hist.degree && !math.add(tail, suffix.c[k], tail)) return false;
+        if (!math.compare(tail, best.c[d], cmp)) return false;
+        if (cmp < 0) { best.c[d] = tail; if (!d) prefix = i; }
+      }
+    }
+    natural x{}, y{}, weighted{}, sum{};
+    int cmp{}, prior{}, improved{}, check{};
+    for (size_t d = 0; d <= excess.degree; ++d) {
+      natural term{};
+      if (!math.add(sum, excess.c[d], sum) || !math.mul(excess.c[d], best.c[d], term) ||
+          !math.add(weighted, term, weighted)) return false;
+    }
+    if (!math.mul(nine, interiors, x) || !math.mul(best.c[0], interiors, y) ||
+        !math.compare(y, x, cmp) || !math.compare(x, a15, prior) ||
+        !math.compare(weighted, y, improved) || !math.compare(sum, interiors, check)) return false;
+    if (cmp > 0 || prior > 0 || improved > 0 || check) return invalid("inconsistent exact mark tail");
+    return parent.output.import_count(math, weighted, bound) && sink.write("\texact") &&
+           number(full.degree) && number(r9) && number(prefix) && digits(x) && digits(y) &&
+           digits(weighted) && series(excess) && series(best) && series(full) && series(hist) &&
+           sink.write("\n");
+  }
+
+  bool evaluate(natural& upper, natural* exact) noexcept {
     polynomial marks{};
     if (!columns() || !collect() || !moments(marks)) return false;
     natural best = total, plain{}, exceptional{};
@@ -428,22 +603,28 @@ struct trial {
     if (!sink.write("\t")) return false;
     for (size_t i = 0; i < exceptions.size(); ++i)
       if ((i && !sink.write(",")) || !write_uint(sink, exceptions[i].site)) return false;
-    return sink.write("\n");
+    if (!sink.write("\n")) return false;
+    if (!job.opts.exact_marks) return true;
+    return exact ? exact_count(marks, count_bound, *exact) : invalid("missing exact marks result");
   }
 };
 
 }  // namespace
 
 bool marked_panel::header() noexcept {
+  if (local.job.opts.exact_marks &&
+      !exact_sink.write("box\tclass\thits\tscopes\tcells\tstatus\tdegree\tprefix9\tprefix"
+                        "\tdegree9_upper\ttail_upper\tupper\texcess\texcess_bounds"
+                        "\tmoments\thistogram\n")) return false;
   return sink.write("box\tclass\tports\tvertices\tbase\tquestions\tblocked\tomitted\tedges\trare"
                     "\tprefix\torder\tinteriors\tskeletons\tplain\tupper"
                     "\tm0\tm1\tm2\tm3\tm4\tm5\tm6\tm7\tm8\tm9\tsites\n");
 }
 
 bool marked_panel::apply(size_t box, size_t cls, symbolic_masks need, symbolic_masks ban,
-                         const size_t* entries, size_t length, natural& bound) noexcept {
+                         const size_t* entries, size_t length, natural& bound, natural* exact) noexcept {
   trial test{*this, box, cls, need, ban};
-  return test.prepare(entries, length) && test.evaluate(bound);
+  return test.prepare(entries, length) && test.evaluate(bound, exact);
 }
 
 }  // namespace matsen::larch3::family_commands

@@ -51,6 +51,7 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_blocks.cpp
   src/topology_family_sweep.cpp
   src/topology_family_exchange.cpp
+  src/topology_family_expansion.cpp
   src/topology_family_transfer.cpp
   src/topology_family_moments.cpp
   src/topology_family_stars.cpp
@@ -82,6 +83,7 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_replay.cpp
   src/topology_family_input.cpp
   src/topology_family_count.cpp
+  src/topology_family_contexts.cpp
   src/topology_family_numbers.cpp
   src/larch3_certificate_portfolio.cpp
   src/larch3_certificate_join.cpp
@@ -111,6 +113,12 @@ if(BUILD_TESTING)
   add_executable(test_topology_family_overlaps tests/topology_family/a15_events.cpp)
   target_link_libraries(test_topology_family_overlaps PRIVATE larch3_runtime)
   add_test(NAME TopologyFamily_overlaps COMMAND test_topology_family_overlaps)
+  add_executable(test_topology_family_exact_marks tests/topology_family/a16_marked.cpp)
+  target_link_libraries(test_topology_family_exact_marks PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_exact_marks COMMAND test_topology_family_exact_marks)
+  add_executable(test_topology_family_stems tests/topology_family/a16_stems.cpp)
+  target_link_libraries(test_topology_family_stems PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_stems COMMAND test_topology_family_stems)
   add_executable(test_production_attribution tests/topology_certify/production_attribution.cpp)
   target_link_libraries(test_production_attribution PRIVATE larch3_runtime)
   add_test(NAME Production_kernel_attribution COMMAND test_production_attribution)

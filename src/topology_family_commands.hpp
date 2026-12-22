@@ -26,11 +26,11 @@ struct options {
   const char *source{}, *out{}, *contains{}, *certificate{}, *program{}, *reuse{};
   const char *extend{}, *focus{}, *pair_focus{}, *limited_focus{}, *split_focus{};
   const char *priority{}, *local_focus{};
-  const char *transfer{}, *sweep{};
+  const char *transfer{}, *sweep{}, *founders{};
   const char* others[7]{};
   size_t unions{}, filters{};
   uint64_t probes{}, release{}, protected_count{}, pairs{}, adaptive{}, probe_work{}, reserve_tests{};
-  uint64_t absence_prefix{};
+  uint64_t absence_prefix{}, second{}, iterations{1};
   uint64_t tuple_limit{1'000'000};
   int nargs{};
   char** args{};
@@ -39,7 +39,8 @@ struct options {
       random_release{}, stars{}, direct{}, factor{}, refactor{}, joint{}, residual{}, frontier{}, partitioned{},
       propagate{}, disjoint{}, resume_boxes{}, continue_boxes{}, early_stop{}, recycle{}, chart_split{},
       responses{}, blocks{}, regions{}, reroot{}, exchange{}, moments{}, suffix{}, locality{},
-      interfaces{}, overlaps{}, compact{}, lift{}, cover{}, distinguish{};
+      interfaces{}, overlaps{}, compact{}, lift{}, cover{}, distinguish{}, exact_marks{}, witnesses{},
+      contexts{}, generators{}, reverse_delete{}, directed{};
   bool continuation() const noexcept { return resume_boxes || continue_boxes; }
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;
@@ -79,6 +80,7 @@ struct run {
   bool ranks(json_writer&, const buffer<uint64_t>&) noexcept;
   bool counts() noexcept;
   bool exchange() noexcept;
+  bool expansion() noexcept;
   bool verify_totals(const family_circuit&, size_t clades, family_totals&) noexcept;
   bool optimal() noexcept;
   bool direct_optimal(topology_bound_input, uint64_t, const buffer<uint64_t>&,

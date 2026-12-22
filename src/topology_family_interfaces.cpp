@@ -1,4 +1,5 @@
 #include "topology_family_interfaces.hpp"
+#include "topology_certify_intake.hpp"
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -485,12 +486,14 @@ struct branch {
     return (extra.size() || s.write("-")) && s.write("\n");
   }
 
+  bool probe() noexcept;
   bool compare() noexcept;
   bool groups() noexcept;
 
   bool solve() noexcept {
     if (!prepare() || !identify() || !count() || !implications() || (focus && (!compare() || !groups())))
       return false;
+    if (focus && e.job.opts.witnesses && !probe()) return false;
     auto s = panel.ledger;
     return write_uint(s, box) && s.write("\t") && s.write(sign) && e.digits(s, p.residual) &&
            e.digits(s, prior) && e.digits(s, reduced) && e.digits(s, upper) &&
@@ -783,6 +786,8 @@ bool branch::groups() noexcept {
   return true;
 }
 
+#include "topology_family_interface_witnesses.hpp"
+
 }  // namespace
 
 bool interface_panel::add(symbolic_masks hierarchy, const uint64_t* cut) noexcept {
@@ -793,6 +798,52 @@ bool interface_panel::add(symbolic_masks hierarchy, const uint64_t* cut) noexcep
 
 bool interface_panel::analyze(size_t box, bool focus, const question_set& menu, const symbolic_result& tree,
                               const profile_report& p, natural bound) noexcept {
+  if (!focus || !job.opts.witnesses) return analyze_impl(box, focus, menu, tree, p, bound);
+  if (witnesses.branches) return e.invalid(box, "pick one box for shared witnesses");
+  auto& v = witnesses;
+  return job.artifact("/witness-baselines.tsv", [&](byte_sink baselines) noexcept {
+    v.baselines = baselines;
+    return baselines.write("box\tbranch\tbaseline\tarity\texterior\tscore\tcontexts\tscores\n") &&
+        job.artifact("/witness-scores.tsv", [&](byte_sink scores) noexcept {
+          v.scores = scores;
+          return scores.write("box\tbranch\tbaseline\tslot\trow\tscore\n") &&
+              job.artifact("/witness-moments.tsv", [&](byte_sink moments) noexcept {
+                v.moments = moments;
+                return moments.write(
+                    "box\tbranch\tdomain\tslot\tfirst\tsecond\tsigned\tsquare\tfirst_contexts\t"
+                    "loss_to_second\tsquare_to_second\tsecond_contexts\tloss_to_first\tsquare_to_first\n") &&
+                    job.artifact("/witness-exteriors.tsv", [&](byte_sink exteriors) noexcept {
+                      v.exteriors = exteriors;
+                      return exteriors.write(
+                          "domain\texterior\trequired\tbanned\tarity\tcells\tstates\tpeak\tjoins\tlinks\t"
+                          "contexts\tscore\tcount\n") &&
+                          analyze_impl(box, focus, menu, tree, p, bound);
+                    });
+              });
+        });
+  }) && job.artifact("/witnesses.json", [&](byte_sink sink) noexcept {
+    json_writer j{sink};
+    return j.object()
+        .field("schema", "larch3.witnesses.v1")
+        .field("source_sha256", job.pin)
+        .field("premise_sha256", job.opts.extend)
+        .field("ceiling", e.ceiling)
+        .field("box", box)
+        .field("branches", v.branches)
+        .field("tests", v.tests)
+        .field("equal", v.equal)
+        .field("separated", v.separated)
+        .field("cancellations", v.cancellations)
+        .field("retained", v.retained)
+        .field("charts", v.charts)
+        .end()
+        .finish_line();
+  });
+}
+
+bool interface_panel::analyze_impl(size_t box, bool focus, const question_set& menu,
+                                   const symbolic_result& tree, const profile_report& p,
+                                   natural bound) noexcept {
   if (!boxes &&
       (!ledger.write(
            "box\tbranch\tcandidates\tprior\tchildren\tupper\tfringe\texterior\tretained\tvectors\twinners\tarity\tcells\traw\tfunctions\tactive\ttypes\tquotient_cells\ttuples\tdemand\tmin_cells\tpeak_cells\tsum_cells\tinherited\tforced\n") ||

@@ -1,0 +1,6 @@
+stratum	class	start	a	b	c	floor	quote	estimate	actual	key
+de-novo	predicted-strict	32101-de-novo-entry-0-0-5	3	4	8	768	769	763	763	39e76376eaa1bce8211a8ae3340ccd2bbebd0b54e94ee57eecf45b2656626c8f
+natural	outside-guard	32108-natural-far-0-42-8	0	3	8	630	638	629	629	464621f85adbe2c4bcb7580c29d0be36e22c33a6cffeda6ff36a1c21f99d6201
+natural	predicted-strict	32108-natural-far-0-42-8	0	8	3	630	630	629	629	464621f85adbe2c4bcb7580c29d0be36e22c33a6cffeda6ff36a1c21f99d6201
+released	outside-guard	32113-warm-entry-0-0-8	3	13	14	655	659	653	653	65856c6cf0b8ca85cbe28a2a88ff0a707c207411ee7756a6273ae59a0ed1bf5b
+released	predicted-strict	32113-warm-entry-0-0-8	3	14	13	655	655	653	653	65856c6cf0b8ca85cbe28a2a88ff0a707c207411ee7756a6273ae59a0ed1bf5b

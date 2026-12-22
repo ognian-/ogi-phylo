@@ -1,6 +1,6 @@
 # Larch3 research handoff after A12/B12
 
-**Current continuation.** [A15/B15](../publication/A15-B15.md) is the research baseline. Start with its [A16/B16 priorities](../publication/A15-B15.md#a16b16-priorities-before-learning) and the [research plan](../publication/strassen-A14-A15.md). Keep the [finite d10 grammar](../publication/A15-founders.md), [unrestricted optimum-count bounds](../publication/A15-marked.md) and [distinct displays](../publication/B15-lift.md) separate. The native controls and the offline discovery studies have different replay requirements.
+**Current continuation.** [A16/B16 and T16](../publication/A16-B16.md) implement the revised [Strassen follow-up](../../ogi-phylo-results/larch3-strassen-xxxii.VBfCioi4/ASSESSMENT.md). Resume with [A17/B17 and T17](../publication/A16-B16.md#next-experiments). The [d10 finite grammar](../publication/A16-pool.md), [strict exclusion](../publication/A16-transfer.md), [unrestricted counts](../publication/A16-marked.md), [display contexts](../publication/B16-context.md) and [temporal experiments](../publication/T16-geometry.md) have different domains and replay requirements. The remaining text is the historical recovery note.
 
 21 December 2026 · [Optimal families](optimal-topologies/README.md) · [Distinct counts](topology-count/README.md) · [Latest results](../publication/A12-B12.md)
 
