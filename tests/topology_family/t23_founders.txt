@@ -1,0 +1,9 @@
+T23 early founder holdout
+
+Use d10 de novo UPGMA tie seeds 39101 through 39132, eight consecutive
+groups of four. One opening per group, no repeated windows. Observe
+single-founder literal optimization followed by exactly two one-pass
+donor updates. Keep the first two current physical donor trees active.
+Bank all four observed trees at times zero, one and two. The policy,
+work accounting and controls are frozen before advancing any branch.
+Use the archived A22 executable without changes.

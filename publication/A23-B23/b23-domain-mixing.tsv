@@ -1,0 +1,5 @@
+scope	mixed_sites	groups	both_vary_sum	products	groups_with_unseen	unseen
+states	0	48980	11017	1188635	48422	921944
+states	1	1	1	4	0	0
+spans	0	48970	12939	1188153	48412	921559
+spans	1	11	25	486	10	385

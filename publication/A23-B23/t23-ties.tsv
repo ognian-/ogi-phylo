@@ -1,0 +1,13 @@
+cohort	method	group	calls	different
+all	trace	empty	16	1
+all	trace	paid	6	0
+all	trace-gate	paid	6	0
+all	trace-pay	paid	6	0
+initial	trace	empty	8	0
+initial	trace	paid	4	0
+initial	trace-gate	paid	4	0
+initial	trace-pay	paid	4	0
+replication	trace	empty	8	1
+replication	trace	paid	2	0
+replication	trace-gate	paid	2	0
+replication	trace-pay	paid	2	0

@@ -1,0 +1,30 @@
+T23 prospective continuation on eight d10 founder groups
+
+Freeze before acquiring treatment outcomes. The A22 executable and T23
+founder data are fixed. Every arm other than the unpaid base and the
+two unlimited controls makes the same initial purchase, pays both native
+calls and uses the same canonical opening tree. Each arm keeps every
+one-pass physical donation. At most 16 outstanding rights. Reclaim a
+reservation exactly when a donation contains it. Stop at a deterministic
+fixed point, including any needed recanonicalization after trace reuse.
+Fixed arms end when the external unpaid sequence ends.
+
+The primary release gate predicts a different next donor by a strictly
+improving physical replacement on the arriving donor. Test shared named
+clades from whole historical subtrees or trim them at receiving clades.
+Do not consult the expanded chart, reservation result or future labels
+for this decision. The primary gate uses trimming. Also test a higher
+threshold of two and direct purchase of the indicated packet. Compare
+against first release only, every release, every changed donation,
+one-time adaptive and fixed, no purchase, and unrestricted admission of
+the original bank on both fixed and adaptive streams. Compare immediate
+replacement-quote witness steering to canonical post-insertion steering
+on every release, on positive purchases only, and under the primary gate.
+
+The primary tight work cap per continuation is (8,5,10) million TBR,
+donor profile and chart units (including the physical forecast and all
+queries). Also inspect 2x, 3x, 6x, wave 8 and convergence. Charge first
+hits of 4,8,12 below each opening and 630,629,628. Report price, exact
+equal-price volumes and change in the actual next donation, including
+anti-leakage controls on the always-query stream graded separately
+after all arms terminate. No neural training.

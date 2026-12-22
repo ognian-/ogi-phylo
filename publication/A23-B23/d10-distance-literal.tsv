@@ -1,0 +1,11 @@
+case	tips	starts	trees	one	two	three	NNI	RF
+chain	5	1	105	0	0	9	628	628
+fork	5	1	105	0	0	2	628	627
+separated	5	1	105	0	0	1	628	628
+rf_only	5	1	105	0	0	0	629	628
+rf_fork	5	1	105	0	0	0	629	628
+rf_balanced	5	1	105	0	0	0	629	628
+mixed	4	2	15	0	0	0	629	629
+single	4	1	15	1	2	0	628	628
+stable	4	1	15	0	0	0	629	629
+six	6	1	945	2	16	75	627	627

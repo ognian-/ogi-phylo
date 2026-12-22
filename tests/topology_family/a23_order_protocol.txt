@@ -1,0 +1,19 @@
+Freeze before the first A23 d10 96-parent wave. Use A22 leaves-13 ranked
+by explicit mass. Preserve its additional implicit predicate when counting.
+The 96 selected parents are outside the old signed overlay. Always intersect
+with the first pass, without the separate all-pairs exclusions for comparisons.
+
+Hold out the displayed pivots of the common first queue. Compare the original
+increasing marginal count order to marginal counts conditional on its surviving
+union, a reversed marginal order and a shuffled order. Give each the same
+price-query allowance, up to 24 queries at each parent. Also split 24 between
+two orders. To match actual work, compare prefixes truncated at the common
+minimum of the available trials per parent. Report pivot costs and signed
+product visits separately. Record intermediate strict proofs even if no
+complete partition has yet been evaluated. Do not remove any unpriced branch.
+
+Additional comparison of acquisition by branches on fresh regions versus
+refinement within a panel. Price proof intersections using telescoping
+indicators. Exploratory pooled bounds should retain all licensed exclusions
+from both the forecast and ordering studies. Keep the 96-parent projection
+forecasts locked separately in modes before exposing any first-wave results.

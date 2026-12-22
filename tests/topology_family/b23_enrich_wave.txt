@@ -1,0 +1,18 @@
+Adaptive follow-up on d10 after the B23 crossing experiment.
+The primary comparison uses 6,000,000 fresh draws per chart with seed
+0xad3f285a7ff141c9. Select neutral offers by B22 receiving-span exposure
+computed separately on B22 (S) and the first B23 accepting states (V).
+Test both purchases on the enlarged first B23 menu. Keep the 31
+original inputs and 11 B23 purchases, including dormant rules, by
+recoding to its accepting grammar plus the set difference. Charge all
+new slots against this exact 42-input union. Each arm purchases 350,000
+single and 75,000 double offers. In the V pool compare donors whose
+local pair uses a rule not in the B22 accepting grammar (J) and donors
+whose two local productions are inherited (K), capped at 80,000 single
+and 20,000 double offers each, matched on both counts. If a quota is
+unattainable truncate the two matched arms to the smaller quota for
+that class. The larger extension M takes a further 1,000,000 slots on
+neutral V offers in alternating historical receiver and local order,
+skipping any purchase already made across these four arms.
+The follow-up targets acquisition capacity and does not equalize
+chart time. No response from the new growth chart enters selection.
