@@ -23,7 +23,7 @@ struct atom {
   uint64_t mask[3]{};
   size_t rank{}, second{SIZE_MAX}, entry{SIZE_MAX};
 };
-struct exception { natural ways{}; size_t site{}; };
+using marked_splits::exception;
 
 struct trial {
   marked_panel& parent;
@@ -40,6 +40,7 @@ struct trial {
   buffer<vertex> nodes{job.memory, true};
   buffer<event> events{job.memory, true};
   buffer<exception> exceptions{job.memory, true};
+  buffer<exception> projected{job.memory, true};
   buffer<uint64_t> forbidden{job.memory, true};
   atom leaves[limit]{};
   size_t count{}, largest{}, asked{}, blocked{}, omitted{};
@@ -214,6 +215,90 @@ struct trial {
     return true; // crosses an existing requirement
   }
 
+  bool insert_volume(buffer<exception>& out, size_t site, natural volume) noexcept {
+    if (!push(out, exception{volume, site})) return false;
+    for (size_t i = out.size() - 1; i; --i) {
+      int cmp{};
+      if (!math.compare(out[i - 1].ways, volume, cmp)) return false;
+      if (cmp <= 0) break;
+      const auto temp = out[i - 1];
+      out[i - 1] = out[i];
+      out[i] = temp;
+    }
+    return true;
+  }
+
+  // Lift a one- or two-change condition on a binary restriction of one
+  // junction. Deleting the other labelled leaves has constant fiber size.
+  bool volume(size_t degree, size_t a, size_t b, bool two, natural& out) noexcept {
+    if (!math.mul(trees[a], trees[b], out)) return false;
+    if (two && !scale(out, 2 * (a + b) - 5, out)) return false;
+    for (size_t j = a + b; j <= degree; ++j)
+      if (!scale(out, 2 * j - 3, out)) return false;
+    return true;
+  }
+
+  // Two independent necessary tests. First take a single representative
+  // of each incident branch. Then keep only directly attached terminals.
+  // Their connecting paths for distinct junctions are edge-disjoint.
+  bool project(size_t site, const uint8_t* masks) noexcept {
+    if (!work.take(count + nodes.size())) return false;
+    uint64_t red{}, blue{};
+    unsigned first{};
+    for (size_t i = 0; i <= count; ++i) {
+      if (size(masks[i]) != 1) continue;
+      if (!first) first = masks[i];
+      // Only sites with a two-colour hitting set reach this test.
+      if (first == masks[i]) red |= bit(i);
+      else blue |= bit(i);
+    }
+    if (!blue) return true;
+    const auto full = count == 63 ? UINT64_MAX : bit(count + 1) - 1;
+    natural best = total, direct{};
+    if (!math.one(direct)) return false;
+    size_t forced{};
+    for (const auto& v : nodes) {
+      if (!work.take(v.degree + 1)) return false;
+      size_t a{}, b{}, both{}, x{}, y{};
+      for (size_t j = 0; j <= v.degree; ++j) {
+        const auto branch = j == v.degree ? full ^ v.mask : v.ports[j];
+        const bool r = branch & red, s = branch & blue;
+        if (r && s) ++both;
+        else if (r) ++a;
+        else if (s) ++b;
+        if (size(branch) == 1) { x += r; y += s; }
+      }
+      // At fixed m the product F(a)F(m-a) is least as close to balanced
+      // as possible, since F(i+1)/F(i) = 2i-1 is increasing.
+      const auto m = a + b + both;
+      if (b > a) a = b;
+      if (a < (m + 1) / 2) a = (m + 1) / 2;
+      b = m - a;
+      if (b >= 3) {
+        natural term{};
+        if (!volume(v.degree, a, b, true, term) || !work.take(nodes.size())) return false;
+        for (const auto& u : nodes)
+          if (&u != &v && !math.mul(term, trees[u.degree], term)) return false;
+        int cmp{};
+        if (!math.compare(term, best, cmp)) return false;
+        if (cmp < 0) best = term;
+      }
+      natural factor = trees[v.degree];
+      if (x && y) {
+        if (++forced > 2) return insert_volume(projected, site, {});
+        if (!volume(v.degree, x, y, false, factor)) return false;
+      }
+      if (!math.mul(direct, factor, direct)) return false;
+    }
+    int cmp{};
+    if (forced == 2) {
+      if (!math.compare(direct, best, cmp)) return false;
+      if (cmp < 0) best = direct;
+    }
+    if (!math.compare(best, total, cmp)) return false;
+    return !cmp || insert_volume(projected, site, best);
+  }
+
   // Delete every ambiguous port and all but one representative of each
   // incident branch. On the induced unrooted tree a score <= 2 has one
   // colour on one or two pendant sides. Dropping bans here is conservative.
@@ -234,16 +319,7 @@ struct trial {
       return false;
     for (size_t j = a + b; j <= v.degree; ++j)
       if (!scale(volume, 2 * j - 3, volume)) return false;
-    if (!math.mul(volume, v.outside, volume) || !push(exceptions, exception{volume, site})) return false;
-    for (size_t i = exceptions.size() - 1; i; --i) {
-      int cmp{};
-      if (!math.compare(exceptions[i - 1].ways, volume, cmp)) return false;
-      if (cmp <= 0) break;
-      const auto temp = exceptions[i - 1];
-      exceptions[i - 1] = exceptions[i];
-      exceptions[i] = temp;
-    }
-    return true;
+    return math.mul(volume, v.outside, volume) && insert_volume(exceptions, site, volume);
   }
 
   bool columns() noexcept {
@@ -325,6 +401,7 @@ struct trial {
         ++asked;
         if (start == events.size()) ++blocked;
         if (!rare(s + 1, masks)) return false;
+        if (job.opts.capacity && !project(s + 1, masks)) return false;
       }
     }
     return true;
@@ -500,6 +577,35 @@ struct trial {
     return true;
   }
 
+  bool capacities(const marked_splits::polynomial& hist, const buffer<exception>& list,
+                  const marked_splits::polynomial& previous, marked_splits::polynomial& counts,
+                  marked_splits::polynomial& prefixes, natural& weighted) noexcept {
+    counts.degree = prefixes.degree = excess.degree;
+    for (size_t d = 0; d <= excess.degree; ++d) {
+      size_t prefix{};
+      natural term{};
+      int cmp{};
+      if (!marked_splits::capacity(job, math, hist, list.data(), list.size(),
+                                   base + asked + d, parent.ceiling, counts.c[d], prefix) ||
+          !math.compare(counts.c[d], previous.c[d], cmp) ||
+          !math.literal(prefix, prefixes.c[d]) ||
+          !math.mul(excess.c[d], counts.c[d], term) ||
+          !math.add(weighted, term, weighted)) return false;
+      if (cmp > 0) return invalid("weaker exception capacity");
+    }
+    return true;
+  }
+
+  bool projections() noexcept {
+    if (!sink.write("\t")) return false;
+    for (size_t i = 0; i < projected.size(); ++i) {
+      buffer<char> text{job.memory, true};
+      if ((i && !sink.write(",")) || !write_uint(sink, projected[i].site) || !sink.write("=") ||
+          !math.decimal(projected[i].ways, text) || !sink.write({text.data(), text.size()})) return false;
+    }
+    return true;
+  }
+
   bool exact_count(const polynomial& relaxed, natural a15, natural& bound) noexcept {
     sink = parent.exact_sink;
     marked_splits::polynomial full{}, hist{};
@@ -518,7 +624,9 @@ struct trial {
       // No truncation or partial inversion. Keep the prior result intact.
       return parent.output.import_count(math, a15, bound) &&
              sink.write("\ta15\t-\t-\t-") && digits(a15) && digits(a15) && digits(a15) &&
-             sink.write("\t-\t-\t-\t-\n");
+             sink.write("\t-\t-\t-\t-") &&
+             (!job.opts.capacity || (digits(a15) && digits(a15) && sink.write("\t-\t-\t-\t-\t-"))) &&
+             sink.write("\n");
     }
     for (size_t j = 0; j <= order; ++j) {
       int cmp{};
@@ -567,9 +675,17 @@ struct trial {
         !math.compare(y, x, cmp) || !math.compare(x, a15, prior) ||
         !math.compare(weighted, y, improved) || !math.compare(sum, interiors, check)) return false;
     if (cmp > 0 || prior > 0 || improved > 0 || check) return invalid("inconsistent exact mark tail");
-    return parent.output.import_count(math, weighted, bound) && sink.write("\texact") &&
+    natural budget{}, result{};
+    marked_splits::polynomial limits{}, prefixes{}, joint{}, selected{};
+    if (job.opts.capacity) {
+      if (!capacities(hist, exceptions, best, limits, prefixes, budget) ||
+          !capacities(hist, projected, limits, joint, selected, result)) return false;
+    } else result = weighted;
+    return parent.output.import_count(math, result, bound) && sink.write("\texact") &&
            number(full.degree) && number(r9) && number(prefix) && digits(x) && digits(y) &&
-           digits(weighted) && series(excess) && series(best) && series(full) && series(hist) &&
+           digits(result) && series(excess) && series(best) && series(full) && series(hist) &&
+           (!job.opts.capacity || (digits(weighted) && digits(budget) && series(limits) &&
+                                   series(prefixes) && series(joint) && series(selected) && projections())) &&
            sink.write("\n");
   }
 
@@ -613,9 +729,13 @@ struct trial {
 
 bool marked_panel::header() noexcept {
   if (local.job.opts.exact_marks &&
-      !exact_sink.write("box\tclass\thits\tscopes\tcells\tstatus\tdegree\tprefix9\tprefix"
+      (!exact_sink.write("box\tclass\thits\tscopes\tcells\tstatus\tdegree\tprefix9\tprefix"
                         "\tdegree9_upper\ttail_upper\tupper\texcess\texcess_bounds"
-                        "\tmoments\thistogram\n")) return false;
+                        "\tmoments\thistogram") ||
+       (local.job.opts.capacity &&
+        !exact_sink.write("\ta16_upper\tcapacity_upper\tcapacity_counts\tcapacity_prefix"
+                          "\tprojected_counts\tprojected_prefix\tprojections")) ||
+       !exact_sink.write("\n"))) return false;
   return sink.write("box\tclass\tports\tvertices\tbase\tquestions\tblocked\tomitted\tedges\trare"
                     "\tprefix\torder\tinteriors\tskeletons\tplain\tupper"
                     "\tm0\tm1\tm2\tm3\tm4\tm5\tm6\tm7\tm8\tm9\tsites\n");

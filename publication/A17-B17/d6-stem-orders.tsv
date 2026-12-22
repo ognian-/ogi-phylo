@@ -1,0 +1,7 @@
+mode	varied	templates	menus	undominated	minimum	ranks	first_hits	template_uses
+palette	4	24	154	5	2	10,9	84	224
+palette	6	720	154	17	2	62,9	89	219
+reroot	4	24	154	5	2	9,10	89	219
+reroot	6	720	154	13	2	9,62	89	219
+joint	4	24	308	5	2	9,10	168	448
+joint	6	720	308	17	2	9,62	168	448

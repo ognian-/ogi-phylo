@@ -1,0 +1,47 @@
+T17 prospective menu forecasts for d10, independent of donor forecasting.
+
+Assignment 27f72fce52d0d64173bf03bcaa73956af3ecaddd139ce3d605e15a88af9e4234
+Frozen T16 A15-only fit 7eb82780349bc639cb88708909714aa192011d637791a371fd8f26d1d422de30
+
+Natural panel. On each de novo lineage, keep terminal (the flat scan),
+entry, direct, TBR step 0, middle successful TBR step (zero-based midpoint,
+round down), tree five strict moves before terminal, and tree one strict
+move before terminal. Deduplicate within lineage by topology in this order.
+Add each fresh natural warm terminal. Compare all 17 T16 forecast methods
+on the full unedited menus. Report by stage and across seeds.
+
+Primary intervention. On each of the 18 warm terminals impose box 22 by the
+A15 routine. Require the four-tip clade KC443652 KX655516 OK349188 OK349199.
+Retain the base and move KC443520 above that clade to form the historical
+five-tip clade. Require an invertible, non-null, equal price, same box and
+same priority-count move. No selection by menu composition or future gain.
+Secondary contrast applies this same rule to all 18 de novo terminals.
+Report every missing background. Report the two strata separately.
+
+Matched controls. In addition to the base, move that same singleton above
+a different clade preserving all price, reversibility and label conditions.
+Choose a local placebo by the smallest symmetric difference with the four
+tips, then absolute difference from the intervention in displaced proper
+clade count, then mask. Choose a separate remote placebo among disjoint
+clades by absolute difference in displaced clade count, then absolute
+distance to target cardinality four, then mask. No replacement. Retain
+incomplete panels and report coverage.
+
+Blinding. Shuffle the four arm IDs per background using Random(seed+74391).
+For a given background, supply identical menu random seeds across arms by
+reusing the same opaque start ID in separate anonymous slots. Only input
+topologies and paid menus are visible to the original T16 forecaster.
+Assignment key locked before computing predictions. No third-edit outcomes
+before hashing ALL decisions. Keep assignment separate through grading.
+A structural feature can reveal treatment. Blinding here masks identifiers
+and outcomes, not the topology. No external human blinding.
+
+Use full T16 preflight and 22 tail probes per chosen prefix, including all
+illegals, and compare the retained score to the complete 24-action oracle.
+Primary comparison is guarded hybrid vs direct in the warm insertion arm,
+paired by seed. Price, spectral, unguarded, cycles and shuffles are controls.
+Report all cases, work, losses, opportunity and regret, including zero-gain
+panels. No learned threshold. Recover the historical A,B,C orders apart
+from menu selection in every matched arm after unsealing. Check paired AC
+and ABC context effects. Historical names are reused so success here says
+nothing about extrapolation to new named triples. No training on T17.

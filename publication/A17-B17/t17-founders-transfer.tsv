@@ -1,0 +1,19 @@
+lineage	predict	price	X	Y	XY	YX	local_match	scans	two_ended	bundle	steps	exact_event
+33201-de-novo	0	666					0	33	0	0	-	1
+33202-de-novo	0	664					0	31	0	0	-	1
+33203-de-novo	0	662					0	30	0	0	-	1
+33204-de-novo	0	666					0	33	0	0	-	1
+33205-de-novo	0	663					0	31	0	0	-	1
+33206-de-novo	0	660					0	25	0	0	-	1
+33207-de-novo	0	664					0	31	0	0	-	1
+33208-de-novo	0	661		660			0	28	0	0	-	1
+33209-de-novo	0	663					0	30	0	0	-	1
+33210-de-novo	0	667					0	33	0	0	-	1
+33211-de-novo	0	663					0	29	1	0	-	0
+33212-de-novo	1	663	663	662	661	661	1	28	1	1	3	1
+33213-de-novo	1	660	660	659	658	658	1	28	1	1	2	1
+33214-de-novo	0	664					0	31	0	0	-	1
+33215-de-novo	0	663					0	28	0	0	-	1
+33216-de-novo	0	664					0	31	0	0	-	1
+33217-de-novo	0	663					0	32	0	0	-	1
+33218-de-novo	0	662					0	29	0	0	-	1

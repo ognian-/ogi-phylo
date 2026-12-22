@@ -11,10 +11,17 @@ struct witness_panel {
   size_t branches{}, tests{}, equal{}, separated{}, retained{}, cancellations{}, charts{};
 };
 
+struct event_cover {
+  size_t box{}, terminals{}, junctions{}, exteriors{}, forced{}, sites{}, events{}, target{};
+  uint64_t base{};
+  natural prior{}, estimate{}, upper{};
+};
+
 struct interface_panel {
   priced_extension& e;
   witness_panel witnesses{};
   run& job{e.job};
+  buffer<event_cover> covers{job.memory};
   regional_cache cache{job, e.input};
   buffer<uint64_t> masks{job.memory};
   buffer<size_t> common{job.memory};

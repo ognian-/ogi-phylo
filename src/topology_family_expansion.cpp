@@ -359,6 +359,7 @@ struct price_chart {
   buffer<choice> draft{memory, true}, links{memory, true};
   buffer<contact> contacts{memory, true};
   size_t winner{nil}, original{};
+  lookup menu_rows{job};
   const uint64_t* profile(size_t i) const noexcept { return data.data() + p.width * i; }
 
   bool make(size_t m, const uint64_t* vector, uint64_t cost, bool live = false) noexcept {
@@ -376,7 +377,14 @@ struct price_chart {
   // replaces all previous backpointers. Ties remain distinct productions.
   bool price(size_t m, stats& info) noexcept {
     const auto start = rows.size();
-    lookup local{job};
+    lookup fresh{job};
+    auto& local = job.opts.menus ? menu_rows : fresh;
+    if (local.used) {
+      const auto size = local.slots.size() < 64 ? local.slots.size() : 64;
+      local.slots.clear();
+      local.used = 0;
+      if (!p.resize(local.slots, size)) return false;
+    }
     draft.clear();
     auto& span = spans[m];
     span.begin = kept.size();
@@ -823,7 +831,10 @@ struct price_chart {
   }
 };
 
+#include "topology_family_menu_expansion.inc"
+
 bool expansion_pool::execute() noexcept {
+  if (job.opts.menus) return menu_expansion{*this}.execute();
   if (!prepare() || !job.artifact("/founder-inputs.tsv", [&](byte_sink out) noexcept {
         return manifest(out);
       })) return false;

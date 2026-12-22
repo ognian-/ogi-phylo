@@ -3,6 +3,7 @@
 #include "topology_family_cross.hpp"
 #include "topology_family_events.hpp"
 #include "topology_family_priced.hpp"
+#include "topology_family_probe.hpp"
 #include "topology_family_regions.hpp"
 
 namespace matsen::larch3::family_commands {
@@ -10,10 +11,23 @@ namespace matsen::larch3::family_commands {
 // A16 comparison only. The pool used by the earlier substitution proofs,
 // and every retained alternative's mass and count bounds, are unchanged.
 struct stem_panel {
-  byte_sink probes{}, moments{};
+  byte_sink probes{}, moments{}, conditions{};
   size_t boxes{}, ids{}, questions{}, classes{}, equal{}, separated{}, unresolved{};
   size_t attempts{}, illegal{}, histograms{}, joint{}, squares{}, pooled{};
   uint64_t work{};
+  size_t conditioned{}, admissible{}, tested{}, direct{}, reused{};
+  uint64_t search_work{}, audit_work{};
+
+  template <class F>
+  bool extra(run& job, F solve) noexcept {
+    if (!job.opts.condition_probes) return solve();
+    return job.artifact("/stem-conditions.tsv", [&](byte_sink x) noexcept {
+      conditions = x;
+      return x.write("box\tpairs\tgate166\tmass\tdraws\tbad_prefix\tcharts\tlegal\tadmissible\t"
+                     "direct\ttested\tfinal_legal\tfinal_admissible\tfinal_tested\t"
+                     "moment_work\tsearch_work\torder\tsuffix\n") && solve() && x.flush();
+    });
+  }
 
   template <class F>
   bool collect(run& job, F solve) noexcept {
@@ -23,7 +37,7 @@ struct stem_panel {
         moments = y;
         return x.write("box\tsupport636\tsupport166\tids\tfunctions\tminimum\ttrials\trejected\tprices\tclades\n") &&
                y.write("box\tleft\tright\tretained\tvarying\tpositive\tnegative\tsquare\tequal\n") &&
-               solve() && y.flush() && x.flush();
+               extra(job, solve) && y.flush() && x.flush();
       });
     });
   }
@@ -34,6 +48,10 @@ struct stem_panel {
      .field("stem_unresolved", unresolved).field("stem_attempts", attempts).field("stem_illegal", illegal)
      .field("stem_histograms", histograms).field("stem_joint", joint).field("stem_squares", squares)
      .field("stem_extra_pairs", pooled).field("stem_work", work);
+    if (conditioned)
+      j.field("stem_conditioned", conditioned).field("stem_admissible", admissible)
+       .field("stem_tested", tested).field("stem_direct", direct)
+       .field("stem_reused", reused).field("stem_search_work", search_work).field("stem_audit_work", audit_work);
   }
 
   template <class Partition>
@@ -76,11 +94,23 @@ struct stem_test {
   uint64_t same[limit]{};
   uint64_t mask[3]{};
 
+  // The cut event is derived from price differences of retained pairs.
+  // Never condition the moment audit or the earlier substitution tests.
+  struct conditional_search {
+    uint16_t support{UINT16_MAX};
+    unsigned pairs{}, target{}, n{};
+    uint64_t patterns{};
+    size_t tail[probe_tail::limit]{}, success[probe_tail::limit]{};
+    size_t charts{}, legal{}, admissible{}, direct{}, tested{};
+    unsigned last_legal{}, last_admissible{}, last_tested{};
+  } gate{};
+  uint64_t start_work{work.used}, moment_work{}, search_work{};
+
   bool single(size_t i) noexcept {
     auto& d = data[i];
     const auto& g = panel.patterns[i];
     natural raw[16]{}, total{};
-    if (!p.distribution(g.site, true, raw)) return false;
+    if (!p.stem_distribution(g.site, raw, output.reused)) return false;
     ++output.histograms;
     for (unsigned m = 1; m < 16; ++m) {
       if (!raw[m].count) continue;
@@ -90,7 +120,14 @@ struct stem_test {
       d.ways[x] = raw[m];
       if (!math.add(total, raw[m], total)) return false;
     }
-    if (!p.a.equal(total, p.kept, "lost weighted attachment")) return false;
+    return p.a.equal(total, p.kept, "lost weighted attachment") &&
+           (job.opts.condition_probes || palette(i));
+  }
+
+  bool palette(size_t i) noexcept {
+    auto& d = data[i];
+    if (d.palette) return true;
+    const auto& g = panel.patterns[i];
     unsigned used{};
     if (!work.take(tips + 32)) return false;
     for (size_t t = 0; t < tips; ++t)
@@ -223,6 +260,7 @@ struct stem_test {
     for (size_t u = 0; evaluated && u < n; ++u) {
       for (size_t v = 0; v < u; ++v) {
         size_t i = used[u], j = used[v];
+        if (job.opts.condition_probes && (!palette(i) || !palette(j))) return false;
         if (data[j].palette > data[i].palette || (data[j].palette == data[i].palette && j < i)) {
           i = used[v]; j = used[u];
         }
@@ -256,6 +294,19 @@ struct stem_test {
       ++output.squares;
     }
     const bool equal = evaluated && !norm.count;
+    if (job.opts.condition_probes && retained && !equal) {
+      if (!work.take(n)) return false;
+      for (size_t q = 0; q < n; ++q) gate.patterns |= bit(used[q]);
+      if (n == 1 && used[0] == index166) {
+        if (!work.take(16)) return false;
+        uint16_t allowed{};
+        for (unsigned m = 1; m < 16; ++m)
+          if ((data[index166].support & bit(m)) && base + delta[index166][panel.patterns[index166].bases[m]])
+            allowed |= bit(m);
+        gate.support &= allowed;
+        ++gate.pairs;
+      }
+    }
     if (retained && equal) {
       same[l] |= bit(r);
       same[r] |= bit(l);
@@ -376,6 +427,152 @@ struct stem_test {
     return true;
   }
 
+  // Fix one legal prefix, varying a small suffix. Keep a carrier of the
+  // ambiguous mask and two of the required singleton whenever possible.
+  // Break ties by rare responses on coordinates that can change a price.
+  bool choose_tail(size_t* order, size_t count) noexcept {
+    const auto n = gate.n = unsigned(count > probe_tail::limit ? probe_tail::limit : count - 1);
+    const auto active = __builtin_popcountll(gate.patterns);
+    if (!work.take(active * (16 + 2 * count) + n * count)) return false;
+    unsigned interest[192]{};
+    for (auto bits = gate.patterns; bits; bits &= bits-1) {
+      const auto g = __builtin_ctzll(bits);
+      unsigned freq[16]{};
+      for (size_t i = 0; i < count; ++i) ++freq[nodes[order[i]].states[g]];
+      for (size_t i = 0; i < count; ++i) interest[i] += 1024 / freq[nodes[order[i]].states[g]];
+    }
+    for (unsigned j = 0; j < n; ++j) {
+      const auto want = j == 0 ? 3u : j <= 2 ? gate.target : 0u;
+      size_t pick = j;
+      unsigned best{};
+      for (size_t i = j; i < count; ++i) {
+        const auto m = nodes[order[i]].states[index166];
+        unsigned value = attempts % 3 == 1 ? interest[i] : 0;
+        if (m & gate.target) value += 1u << 17;
+        if (m == want) value += 1u << 18;
+        if (value > best) { best = value; pick = i; }
+      }
+      const auto id = gate.tail[j] = order[pick];
+      order[pick] = order[j];
+      order[j] = id;
+      const auto v = interest[pick];
+      interest[pick] = interest[j];
+      interest[j] = v;
+    }
+    return true;
+  }
+
+  // Visit only paths carrying positive continuation count. Accumulate the
+  // exact cost in full price queries of the same order without gating.
+  bool extend_tail(const probe_tail& chart, size_t prefix, unsigned rest, unsigned depth) noexcept {
+    const auto& left = nodes[prefix];
+    if (!rest) {
+      if (left.states[index166] != gate.target ||
+          __builtin_memcmp(left.clade, panel.cut, width * sizeof(uint64_t)))
+        return invalid("wrong conditioned root");
+      root = prefix;
+      ++gate.tested;
+      ++gate.last_tested;
+      ++gate.direct;
+      return evaluate();
+    }
+    for (unsigned available = rest; available; ) {
+      if (!work.take()) return false;
+      const auto k = 31u - __builtin_clz(available);
+      available ^= 1u << k;
+      const unsigned next = rest ^ (1u << k);
+      const auto id = gate.tail[k];
+      const auto& right = nodes[id];
+      const auto m = join(left.states[index166], right.states[index166]);
+      if (!chart.ways[next][m]) {
+        gate.direct += chart.legal[next];
+        continue;
+      }
+      if (!work.take(groups + 2 * width)) return false;
+      if (!p.a.apart(left.clade, right.clade)) return invalid("overlapping stem suffix");
+      auto& v = nodes[end];
+      v.regional = SIZE_MAX;
+      v.left = prefix;
+      v.right = id;
+      for (size_t w = 0; w < width; ++w) v.clade[w] = left.clade[w] | right.clade[w];
+      for (size_t g = 0; g < groups; ++g) v.states[g] = join(left.states[g], right.states[g]);
+      gate.success[depth] = id;
+      const auto parent = end++;
+      if (!extend_tail(chart, parent, next, depth+1)) return false;
+      if (found) return true;
+      --end;
+    }
+    return true;
+  }
+
+  bool complete_tail(size_t prefix, bool& legal) noexcept {
+    probe_tail chart{};
+    const auto full = (1u << gate.n) - 1;
+    const auto bans = p.avoid();
+    if (!work.take((full + 1) * (width * (1 + gate.n + bans.count) + 4 * (gate.n + 1)))) return false;
+    for (unsigned j = 0; j < gate.n; ++j)
+      chart.label[j] = nodes[gate.tail[j]].states[index166];
+    for (unsigned remaining = 0; remaining <= full; ++remaining) {
+      uint64_t current[3]{};
+      __builtin_memcpy(current, panel.cut, width * sizeof(uint64_t));
+      for (auto bits = remaining; bits; bits &= bits-1) {
+        const auto& part = nodes[gate.tail[__builtin_ctz(bits)]];
+        for (size_t w = 0; w < width; ++w) current[w] ^= part.clade[w];
+      }
+      for (size_t j = 0; j < bans.count; ++j)
+        if (!__builtin_memcmp(current, bans.data + width*j, width * sizeof(uint64_t))) {
+          chart.blocked[remaining] = true;
+          break;
+        }
+    }
+    const auto base = nodes[prefix].states[index166];
+    if (!chart.build(gate.n, gate.target) || !base || base > 3)
+      return invalid("invalid binary probe chart");
+    gate.last_legal = chart.legal[full];
+    gate.last_admissible = chart.ways[full][base];
+    gate.last_tested = 0;
+    ++gate.charts;
+    gate.legal += gate.last_legal;
+    gate.admissible += gate.last_admissible;
+    legal = gate.last_admissible != 0;
+    if (!legal) {
+      gate.direct += gate.last_legal;
+      return true;
+    }
+    return extend_tail(chart, prefix, full, 0);
+  }
+
+  bool write_condition() noexcept {
+    output.conditioned += bool(gate.target);
+    output.admissible += gate.admissible;
+    output.tested += gate.tested;
+    output.direct += gate.direct;
+    output.search_work += search_work;
+    output.audit_work += moment_work;
+    const auto x = output.conditions;
+    const auto mass = gate.target ? data[index166].ways[gate.target] : natural{};
+    if (!write_uint(x, box) || !s.number(x, gate.pairs) ||
+        !s.number(x, gate.target ? gate.support : 0) || !s.digits(x, mass) ||
+        !s.number(x, attempts) || !s.number(x, gate.target ? attempts - gate.charts : 0) ||
+        !s.number(x, gate.charts) || !s.number(x, gate.legal) ||
+        !s.number(x, gate.admissible) || !s.number(x, gate.direct) ||
+        !s.number(x, gate.tested) || !s.number(x, gate.last_legal) ||
+        !s.number(x, gate.last_admissible) || !s.number(x, gate.last_tested) ||
+        !s.number(x, moment_work) || !s.number(x, search_work) || !x.write("\t")) return false;
+    if (!gate.target || !found) return x.write("-\t-\n");
+    if (!work.take(gate.n * gate.n)) return false;
+    for (unsigned j = 0; j < gate.n; ++j) {
+      unsigned digit{};
+      while (digit < gate.n && gate.tail[digit] != gate.success[j]) ++digit;
+      if (digit == gate.n || !write_uint(x, digit)) return false;
+    }
+    if (!x.write("\t")) return false;
+    for (unsigned j = 0; j < gate.n; ++j)
+      if (!work.take(width) || (j && !x.write(",")) ||
+          !write_mask(x, nodes[gate.success[j]].clade, width)) return false;
+    return x.write("\n");
+  }
+
   bool sample(size_t site, bool& legal) noexcept {
     end = tips;
     root = SIZE_MAX;
@@ -398,9 +595,13 @@ struct stem_test {
       if (!work.take(m + width)) return false;
       for (size_t k = 0; k < m; ++k) order[k] = address[tree.children[b+k]];
       if (!arrange(order, m, at_cut ? site : 0)) return false;
-      for (size_t count = m; count > 1; --count) {
+      if (at_cut && gate.target) {
+        if (!choose_tail(order, m)) return false;
+      }
+      const auto stop = at_cut && gate.target ? gate.n + 1 : 1;
+      for (size_t count = m; count > stop; --count) {
         size_t k = count - 2;
-        if (!site && !rng.pick_index(count - 1, k)) return false;
+        if (!site && stop == 1 && !rng.pick_index(count - 1, k)) return false;
         const auto left = order[count-1], right = order[k];
         const auto& l = nodes[left];
         const auto& h = nodes[right];
@@ -417,6 +618,7 @@ struct stem_test {
         for (size_t g = 0; g < groups; ++g) next.states[g] = join(l.states[g], h.states[g]);
         order[k] = end++;
       }
+      if (stop > 1) return complete_tail(order[gate.n], legal);
       if (__builtin_memcmp(nodes[end-1].clade, key, width*sizeof(uint64_t)))
         return invalid("wrong witness junction");
       address[tips+r] = end-1;
@@ -440,6 +642,7 @@ struct stem_test {
     // Score all stored columns, including the common additive charges.
     // The compressed calculation is used only to search for a separator.
     uint64_t raw[limit]{};
+    size_t cursor[384]{};
     const auto first = size_t(__builtin_ctzll(live));
     for (auto bits = live; bits; bits &= bits-1) {
       const auto i = __builtin_ctzll(bits);
@@ -450,13 +653,30 @@ struct stem_test {
       if (!panel.state(first, k)) continue;
       const auto& col = s.input.columns[k];
       uint8_t bases[384]{};
-      if (!work.take(end + col.size + 130*p.parts.size() + __builtin_popcountll(live))) return false;
+      const size_t query = job.opts.condition_probes ? 4 : 130;
+      if (!work.take(end + col.size + query * p.parts.size() + __builtin_popcountll(live))) return false;
       for (size_t t = 0; t < tips; ++t) bases[t] = col.reference_mask;
       for (size_t j = 0; j < col.size; ++j) bases[col.deviations[j].leaf] = col.deviations[j].mask;
       for (size_t t = tips; t < end; ++t) {
         const auto& v = nodes[t];
-        bases[t] = v.regional != SIZE_MAX ? local.root_mask(v.regional, k)
-                                          : join(bases[v.left], bases[v.right]);
+        if (v.regional == SIZE_MAX) {
+          bases[t] = join(bases[v.left], bases[v.right]);
+        } else if (!job.opts.condition_probes) {
+          bases[t] = local.root_mask(v.regional, k);
+        } else {
+          // Ordered scalar replay visits sites monotonically. Advance
+          // once through this chart's variable columns. Invariant columns
+          // use the first named observation already unpacked above.
+          const auto& row = local.rows[v.regional];
+          const auto& ch = local.charts[row.chart];
+          auto& i = cursor[t];
+          while (i < ch.variable && local.columns[ch.columns + i] < k) {
+            if (!work.take()) return false;
+            ++i;
+          }
+          bases[t] = i < ch.variable && local.columns[ch.columns + i] == k
+                   ? local.states[local.nodes[row.node].states + i] : bases[ch.ranks[0]];
+        }
       }
       for (auto bits = live; bits; bits &= bits-1) {
         const auto i = __builtin_ctzll(bits);
@@ -471,6 +691,24 @@ struct stem_test {
     return true;
   }
 
+  bool evaluate() noexcept {
+    bool separates = true;
+    for (auto bits = live; bits; bits &= bits-1) {
+      const auto i = size_t(__builtin_ctzll(bits));
+      if (!work.take(groups + __builtin_popcountll(live))) return false;
+      prices[i] = panel.score(i);
+      for (size_t g = 0; g < groups; ++g)
+        prices[i] += panel.penalty(i, g, nodes[root].states[g]);
+      for (auto prior = live & (bit(i)-1); prior; prior &= prior-1) {
+        const auto j = __builtin_ctzll(prior);
+        if (prices[j] == prices[i]) separates &= bool(same[i] & bit(j));
+        else if (same[i] & bit(j)) return invalid("separated an equal pair");
+      }
+    }
+    found = separates;
+    return true;
+  }
+
   bool search() noexcept {
     constexpr size_t targets[]{166, 279, 735, 891, 1170, 1455, 1626, 1692};
     if (!prepare()) return false;
@@ -480,23 +718,8 @@ struct stem_test {
       ++attempts;
       if (!sample(site, legal)) return false;
       if (!legal) { ++illegal; continue; }
-      bool separates = true;
-      for (auto bits = live; bits; bits &= bits-1) {
-        const auto i = size_t(__builtin_ctzll(bits));
-        if (!work.take(groups + __builtin_popcountll(live))) return false;
-        prices[i] = panel.score(i);
-        for (size_t g = 0; g < groups; ++g)
-          prices[i] += panel.penalty(i, g, nodes[root].states[g]);
-        for (auto prior = live & (bit(i)-1); prior; prior &= prior-1) {
-          const auto j = __builtin_ctzll(prior);
-          if (prices[j] == prices[i]) separates &= bool(same[i] & bit(j));
-          else if (same[i] & bit(j)) return invalid("separated an equal pair");
-        }
-      }
-      if (separates) {
-        found = true;
-        return name();
-      }
+      if (!gate.target && !evaluate()) return false;
+      if (found) return name();
     }
     return true; // Search failure is an unresolved comparison, never equality.
   }
@@ -535,7 +758,13 @@ struct stem_test {
       const auto i = __builtin_ctzll(bits);
       if (!(same[i] & (bit(i)-1))) ++classes;
     }
+    moment_work = work.used - start_work;
+    if (job.opts.condition_probes && gate.pairs && __builtin_popcount(gate.support) == 1 &&
+        panel.patterns[index166].palette == 3)
+      gate.target = panel.patterns[index166].bases[__builtin_ctz(gate.support)];
     if (classes > 1 && !search()) return false;
+    search_work = work.used - start_work - moment_work;
+    if (job.opts.condition_probes && !write_condition()) return false;
     const auto count = size_t(__builtin_popcountll(live));
     const auto pairs = count * (count - 1)/2;
     const auto unknown = classes > 1 && !found;

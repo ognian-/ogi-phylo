@@ -1,0 +1,15 @@
+T17 prospective acquisition
+
+Exactly 18 independent randomized tie orders on the same d10 input.
+UPGMA seeds 33101 through 33118 inclusive in three consecutive cohorts of six.
+A15 single-founder acquisition with T16 settings then full TBR to first flat scan.
+Keep all steps including the terminal flat scan. No exclusions by score or box.
+Never train or retune on these trajectories.
+
+A separate intervention and natural menu panel will use fresh R21 warm draws
+33119 through 33136 inclusive with the A15 sampler and same optimization as T16.
+No selection by third-edit performance. Keep all de novo entry, optimized and
+terminal starts in the natural set. Keep all eligible five-tip backgrounds.
+Forecast parameters fixed from A15 and T16. Freeze the intervention details
+before drawing these warm backgrounds. Keep interventions separate from
+unmodified warm draws and de novo lineages.

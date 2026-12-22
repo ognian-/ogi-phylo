@@ -1,6 +1,6 @@
 # Larch3 research handoff after A12/B12
 
-**Current continuation.** [A16/B16 and T16](../publication/A16-B16.md) implement the revised [Strassen follow-up](../../ogi-phylo-results/larch3-strassen-xxxii.VBfCioi4/ASSESSMENT.md). Resume with [A17/B17 and T17](../publication/A16-B16.md#next-experiments). The [d10 finite grammar](../publication/A16-pool.md), [strict exclusion](../publication/A16-transfer.md), [unrestricted counts](../publication/A16-marked.md), [display contexts](../publication/B16-context.md) and [temporal experiments](../publication/T16-geometry.md) have different domains and replay requirements. The remaining text is the historical recovery note.
+**Current continuation.** [A17/B17 and T17](../publication/A17-B17.md) follow [A16 and the Strassen collaboration](../publication/A16-B16.md). Resume with [A18/B18 and T18](../publication/A17-B17.md#next-experiments). Start with the [d10 joint grammar and one-move check](../publication/A17-expansion.md), [strict exclusions](../publication/A17-transfer.md), [minimum rectangle cover](../publication/B17-rectangles.md), [founder interventions](../publication/T17-founders.md) and [sealed retention tests](../publication/T17-retention.md). For d2 use the [corrected witness run](../publication/A17-d2.md) at `d2-fixed`. The remaining text is the historical recovery note.
 
 21 December 2026 · [Optimal families](optimal-topologies/README.md) · [Distinct counts](topology-count/README.md) · [Latest results](../publication/A12-B12.md)
 

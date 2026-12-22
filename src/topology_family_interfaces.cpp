@@ -201,6 +201,9 @@ struct branch {
         if (!work.take() || (id < t.tips && !terminal(id))) return false;
         if (!parts[id].count) return invalid("unresolved focus child interface");
       }
+    if (e.job.opts.coarsen && !parent)
+      for (size_t i = 0; i < t.tips; ++i)
+        if (!parts[i].count && hit(i, mask(wide)) && !terminal(i)) return false;
     return true;
   }
 
@@ -487,6 +490,7 @@ struct branch {
   }
 
   bool probe() noexcept;
+  bool cover() noexcept;
   bool compare() noexcept;
   bool groups() noexcept;
 
@@ -494,6 +498,7 @@ struct branch {
     if (!prepare() || !identify() || !count() || !implications() || (focus && (!compare() || !groups())))
       return false;
     if (focus && e.job.opts.witnesses && !probe()) return false;
+    if (!parent && e.job.opts.coarsen && !cover()) return false;
     auto s = panel.ledger;
     return write_uint(s, box) && s.write("\t") && s.write(sign) && e.digits(s, p.residual) &&
            e.digits(s, prior) && e.digits(s, reduced) && e.digits(s, upper) &&
@@ -787,6 +792,7 @@ bool branch::groups() noexcept {
 }
 
 #include "topology_family_interface_witnesses.hpp"
+#include "topology_family_interface_cover.hpp"
 
 }  // namespace
 
@@ -902,6 +908,19 @@ bool interface_panel::analyze_impl(size_t box, bool focus, const question_set& m
 bool interface_panel::report(byte_sink sink) noexcept {
   buffer<char> a{job.memory}, b{job.memory}, c{job.memory};
   if (!focused) return e.invalid(0, "no surviving focus for interfaces");
+  if (job.opts.coarsen && !job.artifact("/coarsen-cover.tsv", [&](byte_sink s) noexcept {
+        if (covers.size() != boxes || !s.write(
+              "box\tterminals\tjunctions\texteriors\tbase\tforced\tsites\tevents\ttarget\tprior\testimate\tupper\n"))
+          return false;
+        for (const auto& r : covers)
+          if (!write_uint(s, r.box) || !e.number(s, r.terminals) || !e.number(s, r.junctions) ||
+              !e.number(s, r.exteriors) || !e.number(s, r.base) || !e.number(s, r.forced) ||
+              !e.number(s, r.sites) || !e.number(s, r.events) || !e.number(s, r.target) ||
+              !e.digits(s, r.prior) || !e.digits(s, r.estimate) || !e.digits(s, r.upper) || !s.write("\n"))
+            return false;
+        return true;
+      }))
+    return false;
   if (!e.totals.decimal(prior, a) || !e.totals.decimal(upper, b) || !e.totals.decimal(split, c)) return false;
   json_writer j{sink};
   return j.object()

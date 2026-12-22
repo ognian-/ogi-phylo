@@ -15,6 +15,64 @@ struct polynomial {
   size_t degree{};
 };
 
+struct exception { natural ways{}; size_t site{}; };
+
+// For a prefix of h rare sites each tree with w marks needs at least
+// max(0, estimate + h - ceiling - w) memberships. The sum of those
+// requirements cannot exceed the sum of the exception volumes. Maximize
+// cardinality by taking the highest mark count first. Even a free tree
+// must meet the h=0 threshold, independently of any later prefix.
+inline bool capacity(run& job, family_math& math, const polynomial& hist,
+                     const exception* events, size_t count, uint64_t estimate,
+                     uint64_t ceiling, natural& best, size_t& prefix) noexcept {
+  if (hist.degree > max_degree || count > UINT64_MAX - estimate)
+    return fail(job.err, errc::invalid_graph, count, "capacity threshold extent");
+  if (!job.work.take(count + hist.degree + 1)) return false;
+  for (size_t j = 1; j < count; ++j) {
+    int cmp{};
+    if (!math.compare(events[j-1].ways, events[j].ways, cmp)) return false;
+    if (cmp > 0) return fail(job.err, errc::invalid_graph, j, "unsorted exception volumes");
+  }
+  const uint64_t floor = estimate > ceiling ? estimate - ceiling : 0;
+  natural budget{};
+  best = {};
+  prefix = 0;
+  for (size_t w = floor; w <= hist.degree; ++w)
+    if (!math.add(best, hist.c[w], best)) return false;
+  for (size_t h = 1; h <= count && best.count; ++h) {
+    natural cost{}, unit{};
+    int cmp{};
+    if (!math.add(budget, events[h-1].ways, budget) || !math.literal(h, unit) ||
+        !math.mul(best, unit, cost) || !math.compare(budget, cost, cmp)) return false;
+    // At most h memberships per tree. The mean volume never decreases.
+    if (cmp >= 0) break;
+    natural available = budget, value{};
+    const uint64_t demand = estimate + h > ceiling ? estimate + h - ceiling : 0;
+    for (size_t j = hist.degree + 1; j > floor; --j) {
+      if (!job.work.take()) return false;
+      const auto w = j - 1;
+      const auto n = hist.c[w];
+      if (!n.count) continue;
+      if (w < demand) {
+        const auto price = demand - w;
+        if (!math.literal(price, unit) || !math.mul(n, unit, cost) ||
+            !math.compare(cost, available, cmp)) return false;
+        if (cmp > 0) {
+          natural remaining{};
+          if (!math.floor_divide(available, price, remaining) ||
+              !math.add(value, remaining, value)) return false;
+          break;
+        }
+        if (!math.sub(available, cost, available)) return false;
+      }
+      if (!math.add(value, n, value)) return false;
+    }
+    if (!math.compare(value, best, cmp)) return false;
+    if (cmp < 0) { best = value; prefix = h; }
+  }
+  return true;
+}
+
 inline size_t pop(uint64_t x) noexcept { return size_t(__builtin_popcountll(x)); }
 inline bool before(split a, split b) noexcept {
   return pop(a.side) == pop(b.side) ? a.side < b.side : pop(a.side) < pop(b.side);

@@ -52,6 +52,7 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_sweep.cpp
   src/topology_family_exchange.cpp
   src/topology_family_expansion.cpp
+  src/topology_family_rectangles.cpp
   src/topology_family_transfer.cpp
   src/topology_family_moments.cpp
   src/topology_family_stars.cpp
@@ -119,6 +120,12 @@ if(BUILD_TESTING)
   add_executable(test_topology_family_stems tests/topology_family/a16_stems.cpp)
   target_link_libraries(test_topology_family_stems PRIVATE larch3_runtime)
   add_test(NAME TopologyFamily_stems COMMAND test_topology_family_stems)
+  add_executable(test_topology_family_capacity tests/topology_family/a17_marked.cpp)
+  target_link_libraries(test_topology_family_capacity PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_capacity COMMAND test_topology_family_capacity)
+  add_executable(test_topology_family_stem_conditions tests/topology_family/a17_stems.cpp)
+  target_link_libraries(test_topology_family_stem_conditions PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_stem_conditions COMMAND test_topology_family_stem_conditions)
   add_executable(test_production_attribution tests/topology_certify/production_attribution.cpp)
   target_link_libraries(test_production_attribution PRIVATE larch3_runtime)
   add_test(NAME Production_kernel_attribution COMMAND test_production_attribution)

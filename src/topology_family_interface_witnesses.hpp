@@ -241,6 +241,9 @@ struct witness_job {
            invalid("missing witness junction");
   }
   bool charts() noexcept;
+  size_t loss[88]{};
+  byte_sink coarsened{}, directed{}, decisions{};
+  bool expand() noexcept;
 };
 
 // A price key is defined on a particular named subset. Only root letters
@@ -252,6 +255,8 @@ struct response_chart {
   witness_job& w;
   bool legal, release;
   const char* domain;
+  unsigned policy{};
+  unsigned cap{10};
   using mask = witness_job::mask;
   struct cell {
     size_t start{}, count{};
@@ -324,10 +329,65 @@ struct response_chart {
     __builtin_memcpy(x.data() + old, values, width * sizeof(uint64_t));
     return true;
   }
+  // Keep the address order fixed. Only the order of attempted removals
+  // changes. The loss of a cut is the number of directed disagreements
+  // contained in it on the earlier relaxed optimum chart.
+  bool select() noexcept {
+    if (w.source.size() > 88) return invalid("too many source clades");
+    size_t costs[88]{}, order[88]{};
+    bool include[88]{};
+    const auto len = w.source.size();
+    if (!work.take(8 * len * len + len * n)) return false;
+    for (size_t i = 0; i < len; ++i)
+      for (size_t j = 0; j < n; ++j)
+        if ((w.source[i] >> j) & 1) costs[i] += w.loss[j];
+    for (unsigned arm = 1; arm <= 2; ++arm) {
+      if (!(arm & policy)) continue;
+      bool live[88]{};
+      for (size_t i = 0; i < len; ++i) {
+        order[i] = i;
+        live[i] = !banned(w.source[i]);
+        if (arm == 2)
+          for (size_t k = i; k && costs[order[k - 1]] < costs[i]; --k) {
+            order[k] = order[k - 1];
+            order[k - 1] = i;
+          }
+      }
+      for (size_t z = 0; z < len; ++z) {
+        const auto i = order[z];
+        if (!live[i] || i + 1 == len) continue;
+        const auto child = w.source[i];
+        size_t k = i + 1;
+        while (!live[k] || (child & w.source[k]) != child) ++k;
+        auto rest = w.source[k];
+        size_t count{};
+        for (size_t h = k; h-- > 0;)
+          if (h != i && live[h] && (rest & w.source[h]) == w.source[h]) {
+            ++count;
+            rest ^= w.source[h];
+          }
+        live[i] = count + pop(rest) > cap;
+      }
+      for (size_t i = 0; i < len; ++i) include[i] |= live[i];
+    }
+    const auto s = w.decisions;
+    for (size_t i = 0; i < len; ++i) {
+      auto x = w.source[i];
+      if (!s.write(domain) || !e.number(s, i) || !e.number(s, uint64_t(x >> 64)) ||
+          !e.number(s, uint64_t(x)) || !e.number(s, costs[i]) || !e.number(s, include[i]) || !s.write("\n") ||
+          (include[i] && !b.push(required, x)))
+        return false;
+    }
+    return true;
+  }
   bool prepare() noexcept {
     if (!work.take(w.source.size() * (1 + b.excluded.size()))) return false;
-    for (auto x : w.source)
-      if (!banned(x) && !b.push(required, x)) return false;
+    if (policy) {
+      if (!select()) return false;
+    } else {
+      for (auto x : w.source)
+        if (!banned(x) && !b.push(required, x)) return false;
+    }
     // Remove source requirements in ascending address order whenever
     // splitting their children at their parent still costs at most 2^10 cells.
     if (release) {
@@ -369,7 +429,7 @@ struct response_chart {
         !inputs.resize(b.rows.size() * width, err) || !vocab.resize((n + 1) * width, err) ||
         !probe.resize(width, err) || !key.resize(width, err) || !allowed.resize(width, err) ||
         !mapping.resize(b.outer, err) || !complete.resize(required.size() + n, err) ||
-        !cells.resize(1024, err) || !subsets.resize(1024, err))
+        !cells.resize(size_t{1} << cap, err) || !subsets.resize(size_t{1} << cap, err))
       return false;
     for (size_t i = 0; i < b.rows.size(); ++i)
       for (size_t k = 0; k < width * 16; ++k)
@@ -390,6 +450,49 @@ struct response_chart {
       m += u.count * u.count;
     }
     return work.take(m) && moments.resize(m, err);
+  }
+
+  // If a cheaper row can lose at most one unit per coordinate on
+  // which the expensive row offers an extra letter, every strict residual loss
+  // is unavoidable. Compact only after this subset's insertions finish.
+  bool prune(cell& c) noexcept {
+    if (c.count < 2) return true;
+    uint64_t cheapest = UINT64_MAX;
+    if (!work.take(c.count * 2)) return false;
+    for (size_t i = c.start; i < nodes.size(); ++i)
+      if (nodes[i].price < cheapest) cheapest = nodes[i].price;
+    buffer<uint8_t> dead{mem, true};
+    if (!dead.resize(c.count, err)) return false;
+    for (size_t i = c.start; i < nodes.size(); ++i) {
+      if (nodes[i].price == cheapest) continue;
+      if (!work.take(c.count)) return false;
+      for (size_t j = c.start; j < nodes.size(); ++j) {
+        if (nodes[j].price != cheapest) continue;
+        if (!work.take(width)) return false;
+        uint64_t gain = cheapest;
+        for (size_t k = 0; k < width && gain < nodes[i].price; ++k)
+          gain += __builtin_popcountll(one ^ empty(keys[i * width + k] & ~keys[j * width + k]));
+        if (gain < nodes[i].price) {
+          dead[i - c.start] = 1;
+          break;
+        }
+      }
+    }
+    size_t dest = c.start;
+    for (size_t i = c.start; i < nodes.size(); ++i) {
+      if (dead[i - c.start]) continue;
+      if (dest < i) {
+        if (!work.take(2 * width)) return false;
+        nodes[dest] = nodes[i];
+        for (size_t k = 0; k < width; ++k) {
+          keys[dest * width + k] = keys[i * width + k];
+          raw[dest * width + k] = raw[i * width + k];
+        }
+      }
+      ++dest;
+    }
+    c.count = dest - c.start;
+    return nodes.resize(dest, err) && keys.resize(dest * width, err) && raw.resize(dest * width, err);
   }
 
   bool palette(mask m) noexcept {
@@ -466,15 +569,15 @@ struct response_chart {
     for (size_t r = 0; r < required.size(); ++r) {
       if (!work.take(2 * r + n)) return false;
       mask rest = required[r];
-      size_t children[10]{}, k{};
+      size_t children[14]{}, k{};
       for (size_t j = r; j-- > 0;)
         if ((required[j] & rest) == required[j]) {
-          if (k == 10) return invalid("source junction exceeds ten children");
+          if (k == cap) return invalid("source junction exceeds arity cap");
           children[k++] = n + j;
           rest ^= required[j];
         }
       for (; rest; rest &= rest - 1) {
-        if (k == 10) return invalid("source junction exceeds ten children");
+        if (k == cap) return invalid("source junction exceeds arity cap");
         children[k++] = first(rest);
       }
       if (k < 2) return invalid("invalid witness hierarchy");
@@ -501,6 +604,7 @@ struct response_chart {
             for (size_t j = right.start; j < right.start + right.count; ++j)
               if (!insert(current, i, j)) return false;
         }
+        if (policy && !prune(current)) return false;
       }
       complete[n + r] = cells[limit - 1];
     }
@@ -624,7 +728,7 @@ struct response_chart {
         natural ways{};
         if (!math.literal(b.rows[r].ways, ways) || !math.mul(count, ways, count)) return false;
         if (price == optimum && !math.add(total, count, total)) return false;
-        auto s = w.out.exteriors;
+        auto s = policy ? w.coarsened : w.out.exteriors;
         if (!s.write(domain) || !e.number(s, r - b.outer) || !e.number(s, required.size()) ||
             !e.number(s, legal ? b.excluded.size() : 0) || !e.number(s, max_degree) || !e.number(s, volume) ||
             !e.number(s, nodes.size()) || !e.number(s, peak) || !e.number(s, joins) ||
@@ -680,7 +784,8 @@ struct response_chart {
       if (cmp) return invalid("directed contexts lost named multiplicity");
       for (size_t i = 0; i < u.count; ++i)
         for (size_t k = i + 1; k < u.count; ++k) {
-          auto s = w.out.moments;
+          if (!policy && release && !legal && (entry(i, k).sum.count || entry(k, i).sum.count)) ++w.loss[j];
+          auto s = policy ? w.directed : w.out.moments;
           if (!w.start(s) || !s.write("\t") || !s.write(domain) || !e.number(s, j) || !e.number(s, i) ||
               !e.number(s, k) || !s.write("\t-\t-") || !digits(s, entry(i, i).contexts) ||
               !digits(s, entry(i, k).sum) || !digits(s, entry(i, k).square) ||
@@ -689,7 +794,7 @@ struct response_chart {
             return false;
         }
     }
-    ++w.out.charts;
+    if (!policy) ++w.out.charts;
     return true;
   }
 };
@@ -700,7 +805,33 @@ bool witness_job::charts() noexcept {
     response_chart chart{*this, bool(m & 1), bool(m & 2), names[m]};
     if (!chart.prepare() || !chart.build() || !chart.outside() || !chart.report()) return false;
   }
-  return true;
+  return !e.job.opts.coarsen || expand();
+}
+
+bool witness_job::expand() noexcept {
+  const auto solve = [&](byte_sink s) noexcept {
+    decisions = s;
+    if (!s.write("domain\tclade\thigh\tlow\tloss\tkept\n")) return false;
+    const char* labels[] = {"address", "loss", "meet", "banned"};
+    for (unsigned i = 0; i < 4; ++i) {
+      response_chart chart{*this, i == 3, false, labels[i], i == 3 ? 2u : i + 1, 12};
+      if (!chart.prepare() || !chart.build() || !chart.outside() || !chart.report()) return false;
+    }
+    return true;
+  };
+  const auto moments = [&](byte_sink s) noexcept {
+    directed = s;
+    return s.write(
+               "box\tbranch\tdomain\tslot\tfirst\tsecond\tsigned\tsquare\tfirst_contexts\tloss_to_second\t"
+               "square_to_second\tsecond_contexts\tloss_to_first\tsquare_to_first\n") &&
+           e.job.artifact("/coarsen-requirements.tsv", solve);
+  };
+  return e.job.artifact("/coarsen-exteriors.tsv", [&](byte_sink s) noexcept {
+    coarsened = s;
+    return s.write(
+               "domain\texterior\trequired\tbanned\tarity\tcells\tstates\tpeak\tjoins\tlinks\tcontexts\tscore\tcount\n") &&
+           e.job.artifact("/coarsen-moments.tsv", moments);
+  });
 }
 
 bool branch::probe() noexcept {

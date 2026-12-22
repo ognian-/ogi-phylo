@@ -52,6 +52,8 @@ constexpr char usage[] =
     "[--protect HEX]... --samples N [--seed N]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --exchange [--union TREE.pb]... [--locality] [--compact [--directed]]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --founders LIST [--second N] [--iterations 1..64]\n"
+    "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --menus LIST [--iterations 1..64 [--second N]]\n"
+    "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --rectangles GRAMMAR.tsv [--singleton-boxes | --shared-sides]\n"
     "larch3 count-topologies --source DAG.pb --out NEW_DIR [--support] "
     "[--proof | --suffix [--cover] | --contexts [--generators] | (--moments | --lift) [--tuple-limit N]] [identity]\n"
     "larch3 query-topologies --source DAG.pb --out NEW_DIR [queries] [identity]\n"
@@ -82,13 +84,16 @@ constexpr char usage[] =
     "Continue-boxes accepts pinned continuation v1 and v2 plans. With a proved minimum,\n"
     "--responses saves tied local grammars and bounds the optimum count on --local-focus boxes.\n"
     "Separate continuation analyses (one per run):\n"
-    "  --blocks [--local-focus ID [--interfaces [--witnesses]]] [--priority SITE/BITS,...] checks common subtree replacements.\n"
-    "  --regions [--reroot] [--distinguish [--exact-marks] [--witnesses]] [--overlaps] checks d6 responses.\n"
+    "  --blocks [--local-focus ID [--interfaces [--witnesses [--coarsen]]]] [--priority SITE/BITS,...] checks common subtree replacements.\n"
+    "  --regions [--reroot] [--distinguish [--exact-marks [--capacity]] [--witnesses [--condition-probes]]] [--overlaps] checks d6 responses.\n"
     "  --transfer RECEIPTS --priority SITE/BITS,... --if-better [--reverse-delete] verifies joint absence prices.\n"
     "  --sweep balanced|mass|history|largest|signed|amended|complete --pair-focus IDS [--probe-work N].\n"
     "Exchange builds the minimum-score family within the pooled splits of the input trees.\n"
     "Directed compares the sets of optimum continuations at compact exchange boundaries.\n"
     "--founders reads one tree path per line. --second limits contacts in a separate expansion.\n"
+    "--menus reprices the named split union of TSV files listed one per line. --iterations 1 prices the union.\n"
+    "Further menu rounds sample --second orientations per round (default 65536), counting repeated draws.\n"
+    "--rectangles checks the response grammar and groups disjoint child products.\n"
     "--iterations sets the number of splice and reprice rounds (default 1).\n"
     "--contexts tests whole-tree acceptance. --generators removes redundant Boolean tests.\n"
     "Suffix compresses equivalent continuations. Moments tries low route multiplicity first.\n"
@@ -139,6 +144,11 @@ bool options::parse(int argc, char** argv) noexcept {
     if (arg == "--compact" && symbolic && !compact) { compact = true; continue; }
     if (arg == "--cover" && count && !cover) { cover = true; continue; }
     if (arg == "--lift" && count && !lift) { lift = true; continue; }
+    if (arg == "--singleton-boxes" && symbolic && !singleton_boxes) { singleton_boxes = true; continue; }
+    if (arg == "--shared-sides" && symbolic && !shared_sides) { shared_sides = true; continue; }
+    if (arg == "--capacity" && plan && !capacity) { capacity = true; continue; }
+    if (arg == "--condition-probes" && plan && !condition_probes) { condition_probes = true; continue; }
+    if (arg == "--coarsen" && plan && !coarsen) { coarsen = true; continue; }
     if (arg == "--blocks" && plan && !blocks) { blocks = true; continue; }
     if (arg == "--regions" && plan && !regions) { regions = true; continue; }
     if (arg == "--reroot" && plan && !reroot) { reroot = true; continue; }
@@ -278,6 +288,10 @@ bool options::parse(int argc, char** argv) noexcept {
       transfer = argv[i];
     else if (arg == "--founders" && symbolic && !founders)
       founders = argv[i];
+    else if (arg == "--menus" && symbolic && !menus)
+      menus = argv[i];
+    else if (arg == "--rectangles" && symbolic && !rectangles)
+      rectangles = argv[i];
     else if (arg == "--sweep" && plan && !sweep)
       sweep = argv[i];
     else if (arg == "--grammar" && read_grammar && !program)
@@ -349,7 +363,13 @@ bool options::parse(int argc, char** argv) noexcept {
   if (((reroot || distinguish || overlaps) && !regions) || (interfaces && (!blocks || !local_focus)) ||
       (exact_marks && !distinguish) || (witnesses && !distinguish && !interfaces) ||
       (reverse_delete && !transfer) || (directed && !compact) || (generators && !contexts) ||
-      ((second || (seen & 32768)) && !founders) || (founders && (unions || exchange || probes || release || samples || filters || contains)) ||
+      (capacity && !exact_marks) || (condition_probes && !(witnesses && distinguish)) ||
+      (coarsen && !(interfaces && witnesses)) ||
+      (shared_sides && (!rectangles || singleton_boxes)) ||
+      (singleton_boxes && !rectangles) ||
+      (bool(founders) + bool(menus) + bool(rectangles) > 1) ||
+      ((second || (seen & 32768)) && !founders && !menus) || (menus && second && iterations == 1) ||
+      ((founders || menus || rectangles) && (unions || exchange || probes || release || samples || filters || contains)) ||
       ((locality || compact) && !exchange) || (cover && !suffix) || (proof + suffix + moments + lift + contexts > 1) ||
       ((seen & 8192) && !moments && !lift) ||
       (exchange && (probes || release || samples || filters || contains))) return false;
@@ -432,7 +452,10 @@ run::~run() {
                       "closure.tsv", "closure.pb", "iterations.tsv",
                       "directed.tsv", "stem-probes.tsv", "stem-moments.tsv", "exact-marks.tsv", "exact-bounds.tsv",
                       "witness-baselines.tsv", "witness-scores.tsv", "witness-moments.tsv", "witness-exteriors.tsv",
-                      "witnesses.json",
+                      "witnesses.json", "transfer-queue.tsv", "stem-conditions.tsv",
+                      "coarsen-exteriors.tsv", "coarsen-moments.tsv", "coarsen-requirements.tsv", "coarsen-cover.tsv",
+                      "rectangles.tsv", "rectangles-support.tsv", "rectangle-factors.tsv", "menu-inputs.tsv",
+                      "repriced.tsv", "repriced.pb", "batches.tsv", "acquired.tsv",
                       "interfaces-prices.tsv", "interfaces.json", "interfaces-pairs.tsv", "refined.tsv",
                       "overlaps.tsv", "distinguish.tsv", "stem-prices.tsv", "messages.tsv", "swaps.tsv", "witnesses.tsv",
                       "regional.tsv", "regional-rules.tsv",
@@ -916,7 +939,8 @@ bool run::dispatch() noexcept {
   if (opts.optimal) return optimal();
   if (opts.plan) return hierarchy();
   if (opts.exchange) return exchange();
-  if (opts.founders) return expansion();
+  if (opts.founders || opts.menus) return expansion();
+  if (opts.rectangles) return rectangles();
   if (opts.symbolic) return refinements();
   if (opts.query) return query_dag();
   return counts();

@@ -201,6 +201,7 @@ constexpr string_view donor_header =
 constexpr string_view matched_header = "box\tgrow\tbundle\tomissions\tcombine\tpriority\n";
 constexpr string_view supplied_header = "box\tomissions\tcombine\treserve\n";
 constexpr string_view adaptive_header = "box\tgrow\tbundle\tomissions\tcombine\trefine\tpriority\n";
+constexpr string_view queue_header = "box\tpiece\trequired\tforbidden\tmass\tmax_cells\tranking\tpolicy\n";
 constexpr unsigned capacity = 32;
 constexpr const char* labels[] = {"input", "prefix", "singles", "pairs", "triples", "joint"};
 
@@ -239,7 +240,7 @@ struct study {
   size_t omission_tests{}, products{}, product_strict{}, combined{};
   uint64_t menu_work{}, bank_work{}, transfer_work{};
   hash_text best_pin{}, absent_pin{}, receipt_pin{};
-  bool automatic{};
+  bool automatic{}, queued{};
 
   bool invalid(size_t id, const char* message) noexcept {
     return err.code != errc::none ? false : s.invalid(id, message);
@@ -697,6 +698,76 @@ struct study {
              split(order, size, mask, "rare_first", true, live, true);
     }
 
+    // All questions are priced and counted at the current piece. The
+    // yes counts in this pool already incorporate the inherited bans.
+    bool queued(string_view ranking, string_view policy) noexcept {
+      const auto before = s.work.used;
+      if (!questions(s.input, s.state, s.need(), s.avoid(), results[0].mass,
+                     s.job.opts.max_limbs, s.totals, s.memory, s.work, pool, s.err)) return false;
+      unsigned size{};
+      size_t rows[capacity]{};
+      for (size_t j = 0; j < pool.rows.size(); ++j) {
+        const auto& item = pool.rows[j];
+        if (!s.work.take()) return false;
+        if (!item.binary) continue;
+        if (!s.work.take(size + 1)) return false;
+        unsigned rank{};
+        while (rank < size) {
+          const auto& other = pool.rows[rows[rank]];
+          int cmp{};
+          if ((ranking == "chart" && !s.totals.compare(item.yes_cells, other.yes_cells, cmp)) ||
+              (!cmp && !s.totals.compare(item.yes_mass, other.yes_mass, cmp))) return false;
+          if (cmp < 0) break;
+          ++rank;
+        }
+        if (rank == capacity) continue;
+        if (size < capacity) ++size;
+        for (auto k = size - 1; k > rank; --k) rows[k] = rows[k - 1];
+        rows[rank] = j;
+      }
+      question order[capacity]{};
+      for (unsigned j = 0; j < size; ++j) {
+        if (!s.work.take(sizeof(tags[j]))) return false;
+        order[j] = named(tags[j], pool.rows[rows[size - j - 1]]);
+      }
+      panel.menu_work += s.work.used - before;
+      auto keep = [&]() noexcept { return panel.count(5, results[5], box); };
+      ++panel.refined;
+      if (!size) return keep();
+
+      // Bisection only proposes deletions. The price need not be
+      // monotone. Keep the last strictly proved suffix throughout.
+      bool closed{};
+      unsigned mask = size == capacity ? ~0u : (1u << size) - 1;
+      if (!bundle_test(order, size, mask, "-", closed, "rare")) return false;
+      if (!closed) return keep();
+      ++panel.rare_hits;
+      if (policy == "jump") {
+        unsigned lo{}, hi = size;
+        while (lo + 1 < hi) {
+          const auto mid = (lo + hi) / 2;
+          const auto suffix = mask & (~0u << mid);
+          if (!bundle_test(order, size, suffix, order[mid].name, closed, "jump")) return false;
+          if (closed) {
+            lo = mid;
+            mask = suffix;
+          } else hi = mid;
+        }
+        // The first retained literal has either failed its deletion
+        // or is already alone. Test later ones even if a jump failed.
+        for (unsigned j = lo + 1; j < size; ++j) {
+          const auto smaller = mask & ~(1u << j);
+          if (!bundle_test(order, size, smaller, order[j].name, closed, "rare")) return false;
+          if (closed) mask = smaller;
+        }
+      } else {
+        omissions = capacity;
+        if (!reduce(order, size, false, "rare", mask)) return false;
+      }
+      unsigned live{};
+      return split(order, size, mask, "rare_first", true, live, true);
+    }
+
     bool partition(natural mass) noexcept {
       auto keep = [&]() noexcept { return finish(); };
       if (!bundle) return keep();
@@ -977,13 +1048,14 @@ struct study {
     // Replay charges the read-back of each saved artifact. Exclude that
     // I/O from the deterministic ledger, while keeping it on the job meter.
     transfer_work = work.used - start;
+    queued = text.starts_with(queue_header);
     supplied = text.starts_with(supplied_header);
     adaptive = text.starts_with(adaptive_header);
     matched = adaptive || supplied || text.starts_with(matched_header);
     bundles = matched || text.starts_with("box\tgrow\tbundle\tpriority\n");
     if (job.opts.reverse_delete && !bundles)
       return invalid(0, "reverse deletion needs a bundle request");
-    if (!bundles && !text.starts_with("box\tgrow\tpriority\n")) return run_boxes(text, seen);
+    if (!queued && !bundles && !text.starts_with("box\tgrow\tpriority\n")) return run_boxes(text, seen);
     growing = true;
     end = 5;
     return job.artifact("/transfer-screen.tsv", [&](byte_sink a) noexcept {
@@ -994,9 +1066,113 @@ struct study {
                             "denominator\tbase\tdirect_n\tdirect_d\twork\tcertificate\n") &&
                joint.write("box\tpiece\tquestion\tanswer\trequired\tforbidden\tactive_rows\tkind\t"
                            "numerator\tdenominator\tbase\tdirect_n\tdirect_d\twork\tcertificate\n") &&
-               run_boxes(text, seen);
+               (queued ? job.artifact("/transfer-queue.tsv", [&](byte_sink c) noexcept {
+                 automatic = true;
+                 return queue(text, c);
+               }) : run_boxes(text, seen));
       });
     });
+  }
+
+  // Queue totals refer only to these disjoint subdomains. A predecessor
+  // ledger is necessary to identify the pieces and retain their exterior.
+  bool queue(string_view text, byte_sink out) noexcept {
+    const auto start = work.used;
+    if (!digest(text, receipt_pin) || !reader.header(text, queue_header) ||
+        !out.write("box\tpiece\tranking\tpolicy\tpieces\tmass\tmax_cells\tprobes\tpricing_work\twork\n"))
+      return false;
+    s.families = pieces;
+    struct address { size_t box, piece, begin, middle, end; };
+    buffer<address> seen{memory, true};
+    buffer<uint64_t> keys{memory, true};
+    auto extend = [&](string_view field, buffer<uint64_t>& masks) noexcept {
+      if (!reader.list(field) || !work.take(masks.size())) return false;
+      if (reader.scratch.size() < masks.size() ||
+          (masks.size() && __builtin_memcmp(reader.scratch.data(), masks.data(),
+                                            masks.size() * sizeof(uint64_t))))
+        return invalid(selected, "queue piece outside its inherited box");
+      for (size_t i = masks.size(); i < reader.scratch.size(); i += s.width)
+        if (!s.append(masks, reader.scratch.data() + i) ||
+            !s.append(keys, reader.scratch.data() + i)) return false;
+      return true;
+    };
+    auto match = [&](natural count, string_view value) noexcept {
+      buffer<char> digits{memory, true};
+      return math.decimal(count, digits) && string_view{digits.data(), digits.size()} == value;
+    };
+    while (!text.empty()) {
+      const auto before = work.used;
+      string_view f[8];
+      uint64_t box{}, id{};
+      if (!reader.row(text, f) || !premise::number(f[0], box) || !box || box > SIZE_MAX ||
+          !premise::number(f[1], id) || !id || id > SIZE_MAX ||
+          (f[6] != "mass" && f[6] != "chart") ||
+          (f[7] != "linear" && f[7] != "jump") ||
+          !work.take(s.seeds.roots.size())) return invalid(selected, "invalid queue entry");
+      size_t i{};
+      while (i < s.seeds.roots.size() && s.seeds.roots[i].leaf != box) ++i;
+      if (i == s.seeds.roots.size()) return invalid(box, "unknown queue box");
+      const auto begin = keys.size();
+      if (!s.load(s.seeds.roots[i]) || !extend(f[2], s.required)) return false;
+      const auto mid = keys.size();
+      if (!extend(f[3], s.forbidden)) return false;
+      // Distinct IDs are insufficient. Demand an explicit incompatible
+      // literal or a crossing pair of requirements within this box.
+      for (const auto& a : seen) {
+        if (!work.take()) return false;
+        if (a.box != box) continue;
+        if (a.piece == id) return invalid(box, "duplicate queue address");
+        bool apart{};
+        for (auto l = a.begin; !apart && l < a.end; l += s.width)
+          for (auto r = begin; !apart && r < (l < a.middle ? keys.size() : mid); r += s.width) {
+            if (!work.take(s.width)) return false;
+            uint64_t common{}, left{}, right{};
+            for (size_t k = 0; k < s.width; ++k) {
+              const auto x = keys[l + k], y = keys[r + k];
+              common |= x & y;
+              left |= x & ~y;
+              right |= y & ~x;
+            }
+            apart = l < a.middle && r < mid ? common && left && right : !left && !right;
+          }
+        if (!apart) return invalid(box, "queue subdomains not demonstrably disjoint");
+      }
+      if (!reader.push(seen, address{size_t(box), size_t(id), begin, mid, keys.size()})) return false;
+      ++selected;
+      branch b{*this, size_t(box)};
+      b.pieces_seen = size_t(id);
+      auto& input = b.results[0];
+      auto& result = b.results[5];
+      if (!count(0, input, box)) return false;
+      if (!input.pieces || !match(input.mass, f[4]) || !match(input.cells, f[5]))
+        return invalid(box, "incorrect queue input count or chart");
+      input.counting = work.used - before;
+      if (!b.queued(f[6], f[7])) return false;
+      result.counting = work.used - before - input.counting - result.pricing;
+      int cmp{};
+      if (!math.compare(result.mass, input.mass, cmp)) return false;
+      if (cmp > 0) return invalid(box, "queue count increased");
+      for (unsigned k = 0; k <= 5; k += 5) {
+        const auto& src = b.results[k];
+        auto& dst = all[k];
+        if (!math.add(dst.mass, src.mass, dst.mass) || !max(src.cells, dst.cells)) return false;
+        dst.pieces += src.pieces;
+        dst.probes += src.probes;
+        dst.pricing += src.pricing;
+        dst.counting += src.counting;
+      }
+      const auto spent = work.used - before;
+      if (!write_uint(out, box) || !s.number(out, id) || !out.write("\t") || !out.write(f[6]) ||
+          !out.write("\t") || !out.write(f[7]) || !s.number(out, result.pieces) ||
+          !s.digits(out, result.mass) || !s.digits(out, result.cells) ||
+          !s.number(out, result.probes) || !s.number(out, result.pricing) ||
+          !s.number(out, spent) || !out.write("\n")) return false;
+    }
+    if (!selected) return invalid(0, "empty transfer queue");
+    if (!emit(0, 0, all[0]) || !emit(0, 5, all[5])) return false;
+    transfer_work += work.used - start;
+    return out.flush() && screen.flush() && joint.flush() && prices.flush() &&
+           clauses.flush() && counts.flush() && pieces.flush();
   }
 
   bool run_boxes(string_view text, buffer<uint8_t>& seen) noexcept {
@@ -1119,7 +1295,7 @@ struct study {
     buffer<char> mass{memory, true}, cells{memory, true};
     if (!math.decimal(all[end].mass, mass) || !math.decimal(all[end].cells, cells)) return false;
     json_writer j{sink};
-    j.object().field("schema", matched ? "larch3.transfer.v3" :
+    j.object().field("schema", queued ? "larch3.transfer.v4" : matched ? "larch3.transfer.v3" :
                                growing ? "larch3.transfer.v2" : "larch3.transfer.v1")
         .field("source_sha256", job.pin).field("ceiling", s.ceiling).field("conditional", true)
         .field("premise_sha256", job.opts.extend).field("priority", job.opts.priority)
@@ -1134,7 +1310,8 @@ struct study {
         .field("pricing_work", all[end].pricing).field("transfer_work", transfer_work);
     if (custom) j.field("overrides", custom);
     if (supplied) j.field("supplied", true);
-    if (adaptive) j.field("refined", refined).field("rare_hits", rare_hits);
+    if (queued) j.field("scope", "queue").field("omission_tests", omission_tests);
+    if (adaptive || queued) j.field("refined", refined).field("rare_hits", rare_hits);
     if (matched || job.opts.reverse_delete) j.field("reverse_delete", job.opts.reverse_delete);
     if (matched)
       j.field("combined", combined).field("omission_tests", omission_tests)

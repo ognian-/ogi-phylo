@@ -38,6 +38,8 @@
 
 [A16 and B16](../../publication/A16-B16.md) construct [whole-tree acceptance contexts](../../publication/B16-context.md) natively, with an optional reduction by Boolean generators. They reproduce all 10,824 supplied support rows. Synchronizing the d10 display automata reveals splits and mergers of acceptance classes as the grammar grows.
 
+[A17 and B17](../../publication/A17-B17.md) regroup 39,624,968 pairs in the 121-founder d10 grammar into [3,776,325 disjoint rectangles](../../publication/B17-rectangles.md), meeting a binary-rank lower bound at fixed response and named split. Shared sums preserve every named display and its clade supports. The [acceptance study](../../publication/A17-acceptance.md) separately measures which contexts change as new productions enter.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

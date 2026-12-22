@@ -1,0 +1,32 @@
+T17 prospective donor selection, frozen before viewing any new outcomes.
+Population: d10, independent acquisition seeds 33101-33118, three consecutive
+groups of six, de novo. No train/held mixing. All clocks refer to TBR scans
+including the final score-equivalent observation. Carry a stopped branch
+forward. Never infer its eventual stopping time when forecasting.
+Use the same generations 0 through 16 on every group. Observe the six parents
+and pay at each index for all 15 pair unions and four rotating triple unions
+(lexicographic triples in groups of four, periodic). Use actual named splits,
+joint Fitch responses and reference-scored tied supports. No global optimum
+or proof credit. No future measurements or unpaid combinations at prediction.
+Freeze the code and rankings before opening any grading labels.
+At indices 0,4,8,12,16 nominate sets of 2,3,4 surviving donors. Treat
+selection as a single intervention. Evaluate only the retained parents in
+the future, without further access to pruned lineages, at horizons +4,+12
+and the final available index. Report all, including ties and saturated
+or no-opportunity panels. Primary comparison: 3 donors, +12.
+Compare direct current absolute price, trailing relative pair savings,
+direct structural rights, paid third differences, price transport,
+temporal context-class changes, incidence diffusion using the shared
+production names and action identities, and shuffled alignment. Uniform
+random retention evaluated exactly over all sets. Use only causal features,
+same measurements and deterministic ordering for ties. Show observed
+variation and decision changes. Do not select a winning arm by hindsight.
+Grade best score and regret to the best same-size set and the full population,
+attainment of at least one inclusion-minimal winning donor set, fraction of
+optimal named trees retained, opportunity loss, exclusive volume, paid work,
+and seed-group sensitivity. Use a donor-mask oracle checked against independent
+subset charts. The rolling windows and repeated labels are dependent. Treat
+wall time, distribution shift and limited independent replication explicitly.
+The separate five-tip experiment is a blinded intervention with a different
+menu. Never pool its results with these forecasts. All further diagnostics
+on these outcomes are exploratory.

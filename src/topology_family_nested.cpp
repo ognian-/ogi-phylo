@@ -117,6 +117,31 @@ struct analysis {
     buffer<region> parts{a.memory, true};
     buffer<weighted_child> children{a.memory, true};
     natural all{}, kept{}, c166{};
+    // Only the original filtered hierarchy can feed the stem audit. Keep
+    // immutable arithmetic handles issued before that audit's checkpoint.
+    // Temporary placement and unrestricted tests never write this cache.
+    struct saved_histogram { size_t site{}; natural ways[16]{}; };
+    saved_histogram saved[5]{};
+    bool remember(size_t slot, size_t site, const natural (&freq)[16]) noexcept {
+      if (!a.job.opts.condition_probes) return true;
+      if (!a.work.take(16)) return false;
+      saved[slot].site = site;
+      __builtin_memcpy(saved[slot].ways, freq, sizeof(freq));
+      return true;
+    }
+    bool stem_distribution(size_t site, natural (&out)[16], size_t& hits) noexcept {
+      if (a.job.opts.condition_probes) {
+        if (!a.work.take(5)) return false;
+        for (const auto& entry : saved)
+          if (entry.site == site) {
+            if (!a.work.take(16)) return false;
+            __builtin_memcpy(out, entry.ways, sizeof(out));
+            ++hits;
+            return true;
+          }
+      }
+      return distribution(site, true, out);
+    }
     bool placement_ready{};
     uint16_t support[cross_panel::limit]{};
     uint16_t root[cross_panel::limit]{};
@@ -266,7 +291,7 @@ struct analysis {
           if (root[i] & (1u << m)) p.domain |= 1u << p.bases[m];
       }
       natural freq[16]{};
-      return distribution(166, true, freq) && sum(freq, 0xcccc, true, c166);
+      return distribution(166, true, freq) && sum(freq, 0xcccc, true, c166) && remember(0, 166, freq);
     }
 
     bool sum(const natural (&counts)[16], uint16_t mask, bool filtered, natural& out) noexcept {
@@ -377,6 +402,7 @@ struct analysis {
         for (size_t j = 0; j < 4; ++j) {
           natural freq[16]{};
           if (!distribution(sites[j], i, freq) || !sum(freq, accept[j], i, hits[i][j]) ||
+              (i && !remember(j + 1, sites[j], freq)) ||
               !a.math.add(cover[i], hits[i][j], cover[i])) return false;
         }
         int cmp{};

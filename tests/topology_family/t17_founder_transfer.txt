@@ -1,0 +1,22 @@
+T17 supplementary prospective test of a repeated two-ended move
+
+No access to 33201..33218 before this specification. These are fresh
+de novo d10 lineages with the same acquisition settings as 33101..33118.
+This supplement was selected AFTER seeing all 331xx TBR outcomes. It is
+independent of the locked menu and blinded intervention protocols.
+
+Use only the topology directly after the single-founder optimizer.
+X moves KF938752 above KY634854. Y moves {KF938752, KY634854, KC443366}
+above {AB796463, AB975983, LC465295}. Predict positive when X and Y are
+both legal named SPRs in the initial tree. Test by addresses only, no costs.
+Predict absent otherwise. Keep all 18 lineages, without retuning.
+
+On positives predict X changes score by 0, Y changes score by -1,
+XY and YX agree as named trees and change score by -2. More ambitiously
+predict one two-ended TBR event on each positive trajectory, selecting
+that bundle in one of the first five TBR scans (steps 0..4). Predict
+no two-ended TBR event on negatives and no other two-ended event on
+positives. Grade both local response and later native selection by lineage.
+Verify named bundle identity by ordered replay and independent Sankoff.
+The numeric seeds vary but the acquisition and data are fixed. A pass
+cannot establish transfer to a different alignment or different names.

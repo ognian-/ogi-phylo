@@ -138,7 +138,7 @@ class Entry:
         self.outside = Counter()
 
 
-def restricted(name, requirements, banned, units, winners):
+def restricted(name, requirements, banned, units, winners, dominance=False, shared=None):
     """Independently recover optimal outside messages in reverse subset order.
 
     No native links or choice of canonical representative are premises.
@@ -206,7 +206,20 @@ def restricted(name, requirements, banned, units, winners):
         for (a, v), freq in rows.items():
             insert(dst, p, a, v, freq)
     transitions = 0
+    peak = 0
     for node, children in tree.items():
+        # Optional reuse across experiments with identical raw units and
+        # exteriors. A node is the same problem only with its entire local
+        # hierarchy and all of its prohibitions unchanged.
+        if shared is not None:
+            cache_key = (node, frozenset(x for x in requirements if x & node == x),
+                         frozenset(y for y in banned if y & node == y))
+            stored, cached_peak, cached_joins = shared.get(cache_key, ({}, 0, 0))
+            prior_joins = transitions
+            transitions += cached_joins
+            peak = max(peak, cached_peak)
+            node_peak = 0
+            added = {}
         local = [0]
         for c in children:
             local.extend([z | c for z in local])
@@ -219,13 +232,36 @@ def restricted(name, requirements, banned, units, winners):
             changes[x] = reduce(or_, (changes[c] for c in children if c & x))
             if x in banned:
                 continue
+            if shared is not None and x in stored:
+                for k, row in stored[x].items():
+                    dst[k] = Entry(row.price, row.cost, row.raw, row.count)
+                continue
             for i, j in split(g):
                 for left in chart[local[i]].values():
                     for right in chart[local[j]].values():
                         transitions += 1
                         s, t = left.raw, right.raw
-                        price = left.cost + right.cost + misses(s & t).bit_count()
-                        insert(dst, p, price, join(s, t), left.count * right.count)
+                        common = s & t
+                        step = misses(common)
+                        price = left.cost + right.cost + step.bit_count()
+                        insert(dst, p, price, common | (s | t) & (15 * step), left.count * right.count)
+            if dominance and dst:
+                # Optional A17 strict substitution. A rival can lose at
+                # most once per site where the expensive row offers an extra letter.
+                peak = max(peak, len(dst))
+                if shared is not None:
+                    node_peak = max(node_peak, len(dst))
+                low = min(row.price for row in dst.values())
+                rivals = [k for k, row in dst.items() if row.price == low]
+                for k, row in list(dst.items()):
+                    if row.price == low:
+                        continue
+                    if any((one ^ misses(k & ~t)).bit_count() < row.price - low for t in rivals):
+                        del dst[k]
+            if shared is not None:
+                added[x] = dst
+        if shared is not None and not stored:
+            shared[cache_key] = added, node_peak, transitions - prior_joins
 
     all_min = {}
     for key, (a, m, c) in winners.items():
@@ -252,7 +288,7 @@ def restricted(name, requirements, banned, units, winners):
                     s, t = left.raw, right.raw
                     price = left.cost + right.cost + misses(s & t).bit_count()
                     k, v = norm(price, join(s, t), palette[x])
-                    if dst[k].price != v:
+                    if (dominance and k not in dst) or dst[k].price != v:
                         continue
                     for ctx, count in dst[k].outside.items():
                         if changes[local[i]]:
@@ -262,7 +298,7 @@ def restricted(name, requirements, banned, units, winners):
     for key, (score, freq) in all_min.items():
         charts.append([name, key, len(requirements), len(banned), max(map(len, tree.values())),
                        sum(1 << len(c) for c in tree.values()), sum(map(len, chart.values())),
-                       max(map(len, chart.values())), transitions, score, freq])
+                       max(peak, max(map(len, chart.values()))), transitions, score, freq])
 
     for i, u in enumerate(units):
         if len(u) == 1:
