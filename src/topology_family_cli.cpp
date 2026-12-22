@@ -53,7 +53,7 @@ constexpr char usage[] =
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --exchange [--union TREE.pb]... [--locality] [--compact [--directed]]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --founders LIST [--second N] [--iterations 1..64]\n"
     "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --menus LIST [--iterations 1..64 [--second N]]\n"
-    "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --rectangles GRAMMAR.tsv [--singleton-boxes | --shared-sides]\n"
+    "larch3 symbolic-topologies --source TREE.pb --out NEW_DIR --rectangles GRAMMAR.tsv [--singleton-boxes | --shared-sides [--rectangle-base OLD.tsv]]\n"
     "larch3 count-topologies --source DAG.pb --out NEW_DIR [--support] "
     "[--proof | --suffix [--cover] | --contexts [--generators] | (--moments | --lift) [--tuple-limit N]] [identity]\n"
     "larch3 query-topologies --source DAG.pb --out NEW_DIR [queries] [identity]\n"
@@ -84,8 +84,8 @@ constexpr char usage[] =
     "Continue-boxes accepts pinned continuation v1 and v2 plans. With a proved minimum,\n"
     "--responses saves tied local grammars and bounds the optimum count on --local-focus boxes.\n"
     "Separate continuation analyses (one per run):\n"
-    "  --blocks [--local-focus ID [--interfaces [--witnesses [--coarsen]]]] [--priority SITE/BITS,...] checks common subtree replacements.\n"
-    "  --regions [--reroot] [--distinguish [--exact-marks [--capacity]] [--witnesses [--condition-probes]]] [--overlaps] checks d6 responses.\n"
+    "  --blocks [--local-focus ID [--interfaces [--witnesses [--coarsen [--spectrum]]]]] [--priority SITE/BITS,...] checks common subtree replacements.\n"
+    "  --regions [--reroot] [--distinguish [--exact-marks [--capacity [--mixed]]] [--witnesses [--condition-probes]]] [--overlaps] checks d6 responses.\n"
     "  --transfer RECEIPTS --priority SITE/BITS,... --if-better [--reverse-delete] verifies joint absence prices.\n"
     "  --sweep balanced|mass|history|largest|signed|amended|complete --pair-focus IDS [--probe-work N].\n"
     "Exchange builds the minimum-score family within the pooled splits of the input trees.\n"
@@ -147,6 +147,8 @@ bool options::parse(int argc, char** argv) noexcept {
     if (arg == "--singleton-boxes" && symbolic && !singleton_boxes) { singleton_boxes = true; continue; }
     if (arg == "--shared-sides" && symbolic && !shared_sides) { shared_sides = true; continue; }
     if (arg == "--capacity" && plan && !capacity) { capacity = true; continue; }
+    if (arg == "--mixed" && plan && !mixed) { mixed = true; continue; }
+    if (arg == "--spectrum" && plan && !spectrum) { spectrum = true; continue; }
     if (arg == "--condition-probes" && plan && !condition_probes) { condition_probes = true; continue; }
     if (arg == "--coarsen" && plan && !coarsen) { coarsen = true; continue; }
     if (arg == "--blocks" && plan && !blocks) { blocks = true; continue; }
@@ -292,6 +294,8 @@ bool options::parse(int argc, char** argv) noexcept {
       menus = argv[i];
     else if (arg == "--rectangles" && symbolic && !rectangles)
       rectangles = argv[i];
+    else if (arg == "--rectangle-base" && symbolic && !rectangle_base)
+      rectangle_base = argv[i];
     else if (arg == "--sweep" && plan && !sweep)
       sweep = argv[i];
     else if (arg == "--grammar" && read_grammar && !program)
@@ -365,6 +369,7 @@ bool options::parse(int argc, char** argv) noexcept {
       (reverse_delete && !transfer) || (directed && !compact) || (generators && !contexts) ||
       (capacity && !exact_marks) || (condition_probes && !(witnesses && distinguish)) ||
       (coarsen && !(interfaces && witnesses)) ||
+      (mixed && !capacity) || (spectrum && !coarsen) || (rectangle_base && !shared_sides) ||
       (shared_sides && (!rectangles || singleton_boxes)) ||
       (singleton_boxes && !rectangles) ||
       (bool(founders) + bool(menus) + bool(rectangles) > 1) ||
@@ -454,6 +459,8 @@ run::~run() {
                       "witness-baselines.tsv", "witness-scores.tsv", "witness-moments.tsv", "witness-exteriors.tsv",
                       "witnesses.json", "transfer-queue.tsv", "stem-conditions.tsv",
                       "coarsen-exteriors.tsv", "coarsen-moments.tsv", "coarsen-requirements.tsv", "coarsen-cover.tsv",
+                      "spectrum-cover.tsv", "spectrum-sites.tsv", "spectrum-union.tsv", "transfer-projection.tsv",
+                      "rectangle-update.tsv", "gained.pb", "lost.pb",
                       "rectangles.tsv", "rectangles-support.tsv", "rectangle-factors.tsv", "menu-inputs.tsv",
                       "repriced.tsv", "repriced.pb", "batches.tsv", "acquired.tsv",
                       "interfaces-prices.tsv", "interfaces.json", "interfaces-pairs.tsv", "refined.tsv",

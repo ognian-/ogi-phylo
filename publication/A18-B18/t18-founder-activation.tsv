@@ -1,0 +1,13 @@
+minimum	method	transactions	forecast_steps	offered	opened	selected	actual
+1	popular	885	304	421	55	47	168
+1	shuffled	885	304	421	12	5	168
+1	source	885	304	421	290	165	168
+1	time	885	304	421	143	105	168
+4	popular	885	158	207	41	40	168
+4	shuffled	885	158	207	7	3	168
+4	source	885	158	207	157	135	168
+4	time	885	158	207	102	96	168
+12	popular	885	78	108	40	40	168
+12	shuffled	885	78	108	2	2	168
+12	source	885	78	108	76	76	168
+12	time	885	78	108	56	56	168

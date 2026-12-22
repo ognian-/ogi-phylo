@@ -40,6 +40,8 @@
 
 [A17 and B17](../../publication/A17-B17.md) regroup 39,624,968 pairs in the 121-founder d10 grammar into [3,776,325 disjoint rectangles](../../publication/B17-rectangles.md), meeting a binary-rank lower bound at fixed response and named split. Shared sums preserve every named display and its clade supports. The [acceptance study](../../publication/A17-acceptance.md) separately measures which contexts change as new productions enter.
 
+[A18 and B18](../../publication/A18-B18.md) update [shared rectangle products](../../publication/B18-rectangles.md) from an earlier response grammar, computing exact intersection, both differences and physical witnesses. The [paired contact study](../../publication/A18-acceptance.md) uses accepted exterior counts to prioritize gains. The [new d10 grammar](../../publication/A18-pool.md) retains every A17 winner and more than doubles its named family.
+
 ## What the tool would count
 
 A request starts with one immutable DAG. A display chooses a root under the unary ancestor (UA) and one target from every slot at every **reached** node. Distinct choices give physical routes. Forget internal labels, mutations, node IDs above the leaves, edge IDs and child order to obtain a rooted, leaf-identified topology. Count each topology once regardless of how many routes realize it. Equivalently, on a fixed set of tips a topology is identified by its set of nontrivial proper clades.

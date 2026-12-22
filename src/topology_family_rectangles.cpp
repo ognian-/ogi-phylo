@@ -1,5 +1,8 @@
 #include "topology_family_commands.hpp"
+#include "topology_family_sample.hpp"
 #include "topology_certify_intake.hpp"
+
+#include <errno.h>
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -57,6 +60,28 @@ word mix(word x) noexcept {
   return x ^ (x >> 32);
 }
 
+struct split_delta {
+  size_t start{}, end{};
+  word total{}, previous{}, matched{};
+  bool reuse{};
+};
+struct choice {
+  id a{}, b{};
+  bool descend_left{}, descend_right{};
+};
+struct change {
+  id prior{};  // 1-based old ID
+  bool all_before{}, all_after{};
+  natural common{};
+  choice agree{}, gain{}, loss{};
+};
+enum class want : uint8_t { skip, any, retained, exclusive };
+struct request {
+  want kind{};
+  id a{}, b{};
+  word serial{};
+};
+
 struct compiler {
   run& job;
   error& err{job.err};
@@ -81,6 +106,18 @@ struct compiler {
   word score{};
   natural total{};
   counters stats{};
+
+  // Optional update. The two compilers share one meter and memory budget.
+  compiler* old{};
+  buffer<change> changed{memory, true};
+  buffer<id> forward{memory, true}, forward_span{memory, true}, remapped{memory, true};
+  buffer<split_delta> deltas{memory, true};
+  buffer<uint8_t> referenced{memory, true};
+  buffer<char> retained{memory, true}, gained{memory, true}, lost{memory, true};
+  word base_work{}, update_work{}, mapped{}, reused{}, imported{}, reused_pairs{}, reused_products{};
+  word matched_pairs{}, mixed_rows{}, reused_splits{};
+  id base_cursor{};
+  hash_text witness_pin{}, gain_pin{}, loss_pin{};
 
   bool invalid(const char* why) noexcept { return fail(err, errc::invalid_graph, 0, why); }
   template<class T>
@@ -190,7 +227,13 @@ struct compiler {
   }
 
   bool link(id a, id b, id parent) noexcept {
-    if (!validate_pair(a, b, parent)) return false;
+    // A matched pair inherits its checked response. Check the first
+    // pair now to establish the key, all remaining novel pairs in update.
+    if (!old || incoming.empty()) {
+      if (!validate_pair(a, b, parent)) return false;
+    } else if (a >= b || b >= parent || states[a].first == states[b].first)
+      return invalid("expected earlier children with increasing disjoint masks");
+    if (!referenced.empty()) referenced[a] = referenced[b] = 1;
     size_t slot{};
     if (!find(a, b, slot)) return false;
     if (pairs[slot]) return invalid("repeated child pair");
@@ -217,6 +260,7 @@ struct compiler {
       const id key = e.x[side];
       if (states[key].input[side] != i + 1) continue;
       const id part = states[states[e.x[0]].first].split;
+      if (old && deltas[part - 1].reuse) continue;
       auto& candidate = partitions[part - 1].options[side];
       word hash{};
       id degree{};
@@ -374,7 +418,7 @@ struct compiler {
     return prove(start);
   }
 
-  bool factor() noexcept {
+  bool factor(bool unchanged = false) noexcept {
     stats.rules += incoming.size();
     stats.splits += partitions.size();
     if (job.opts.singleton_boxes) {
@@ -384,8 +428,15 @@ struct compiler {
             !prove(start)) return false;
       }
     } else {
-      if (!group(0) || !group(1)) return false;
+      if (!unchanged && (!group(0) || !group(1))) return false;
       for (const auto& s : partitions) {
+        if (old) {
+          const auto& d = deltas[states[s.left].split - 1];
+          if (d.reuse) {
+            if (!copy_products(d)) return false;
+            continue;
+          }
+        }
         const auto& a = s.options[0];
         const auto& b = s.options[1];
         // Explicit lists pay per member. With shared sums, prefer
@@ -402,6 +453,10 @@ struct compiler {
           if (!emit(blocks[j - 1], side)) return false;
       }
     }
+    return clear_links();
+  }
+
+  bool clear_links() noexcept {
     if (stats.checked != stats.rules) return invalid("incomplete child-pair cover");
     if (!work.take(incoming.size() + partitions.size())) return false;
     for (const auto& e : incoming) states[e.x[0]].input[0] = states[e.x[1]].input[1] = 0;
@@ -504,6 +559,9 @@ struct compiler {
     return true;
   }
 
+  // Update methods are kept alongside the shared tape compiler.
+#include "topology_family_rectangle_update.inc"
+
   bool parse_row(id i, const char* p, const char* end) noexcept {
     id serial{};
     if (!number(p, end, serial) || serial != i || p == end || *p++ != '\t')
@@ -522,6 +580,7 @@ struct compiler {
       if (p + 1 != end || *p != '-' || bit != terminals++) return invalid("bad grammar terminal");
       if (!work.take(width)) return false;
       for (size_t w = 0; w < width; ++w) profile(i)[w] = tip(bit)[w];
+      if (old && !align(i)) return false;
     } else {
       size_t entries = 1;
       for (auto* q = p; q != end; ++q) entries += *q == ',';
@@ -541,11 +600,12 @@ struct compiler {
         if (p == end) break;
         if (*p++ != ',') return invalid("bad grammar separator");
       }
-      if (!factor()) return false;
+      if (!(old ? update(i) : factor())) return false;
     }
     states[i + 1].start = data.size();
     digits.clear();
-    if (!unique(i) || !evaluate(i, false) || !math->decimal(r.inside, digits)) return false;
+    if (!unique(i) || !(old ? updated_count(i) : evaluate(i, false)) ||
+        !math->decimal(r.inside, digits)) return false;
     if (count != string_view{digits.data(), digits.size()}) return invalid("grammar count differs");
     if (full) {
       word extra{}, price{};
@@ -560,9 +620,9 @@ struct compiler {
     return true;
   }
 
-  bool read() noexcept {
+  bool read(const char* file) noexcept {
     buffer<uint8_t> bytes{memory, true};
-    if (!topology_receipt_detail::load_bytes(job.opts.rectangles, bytes, work, err) ||
+    if (!topology_receipt_detail::load_bytes(file, bytes, work, err) ||
         !work.take(bytes.size())) return false;
     input_bytes = bytes.size();
     ogi::sha256_digest hash{};
@@ -582,6 +642,10 @@ struct compiler {
       return invalid("rectangle state dimensions overflow");
     if (!resize(states, count + 1) || !resize(masks, m) || !resize(profiles, f)) return false;
     if (job.opts.shared_sides && (!resize(heads, count) || !resize(seen, count))) return false;
+    if (old) {
+      if (!resize(changed, count) || !resize(forward, old->states.size() - 1) ||
+          !resize(forward_span, forward.size()) || !resize(remapped, old->sums.size())) return false;
+    } else if (job.opts.rectangle_base && !resize(referenced, count)) return false;
     for (id i = 0; i < count; ++i) {
       const auto* line = p;
       while (p != end && *p != '\n') ++p;
@@ -589,6 +653,13 @@ struct compiler {
       ++p;
     }
     if (terminals != n || !roots || !total.count) return invalid("incomplete named grammar");
+    // Acyclic, all nonterminals productive. Reachability in the base
+    // follows by reverse induction from the (possibly multiple) roots.
+    if (!referenced.empty()) {
+      if (!work.take(count)) return false;
+      for (size_t i = 0; i < count - roots; ++i)
+        if (!referenced[i]) return invalid("unreachable base grammar state");
+    }
     return math->decimal(total, total_digits);
   }
 
@@ -708,7 +779,10 @@ struct compiler {
   }
 
   bool execute() noexcept {
-    if (!prepare() || !read()) return false;
+    const auto before = work.used;
+    if (!prepare() || !read(job.opts.rectangles)) return false;
+    update_work = work.used - before;
+    if (old && !finish_update()) return false;
     // The compressed tape is self-contained for all arithmetic below.
     profiles = buffer<word>{};
     leaves = buffer<word>{};
@@ -756,7 +830,8 @@ struct compiler {
           .field("collections", stats.copies);
       if (job.opts.shared_sides)
         j.field("shared_sides", true).field("factors", sums.size()).field("factor_members", members.size());
-      if (!job.opts.singleton_boxes)
+      if (old) update_report(j);
+      if (!job.opts.singleton_boxes && !old)
         j.field("row_rectangles", stats.counts[0]).field("column_rectangles", stats.counts[1])
             .field("row_entries", stats.entries[0]).field("column_entries", stats.entries[1])
             .field("column_choices", stats.transposed);
@@ -768,7 +843,13 @@ struct compiler {
 }  // namespace
 
 bool run::rectangles() noexcept {
-  compiler c{*this};
+  compiler c{*this}, base{*this};
+  if (opts.rectangle_base) {
+    const auto before = work.used;
+    if (!base.prepare() || !base.read(opts.rectangle_base)) return false;
+    c.old = &base;
+    c.base_work = work.used - before;
+  }
   return c.execute();
 }
 

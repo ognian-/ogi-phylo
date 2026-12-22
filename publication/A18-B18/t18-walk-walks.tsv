@@ -1,0 +1,13 @@
+part	panel	observations	distinct	probes	moves
+prefix	d2	252	252	515	216
+prefix	d5	252	252	314	216
+prefix	d6	252	252	621	216
+prefix	d10	252	252	401	216
+prefix	early	252	252	395	216
+prefix	terminal	252	252	410	216
+future	d2	216	216	473	216
+future	d5	216	216	330	216
+future	d6	216	216	746	216
+future	d10	216	216	391	216
+future	early	216	216	405	216
+future	terminal	216	216	392	216

@@ -1,0 +1,20 @@
+T18 d10 natural acquisition and blinded transfer
+
+34xxx reserved cohort with no perturbed, imposed or interventional arms.
+Use 34101..34130 for 30 de novo UPGMA tie seeds, then 34131..34142
+for 12 fresh natural refinements of the R21 warm witness. Use T17
+acquisition tools and unchanged TBR termination. Keep every lineage.
+
+Before generating the trajectories, designate unedited direct endpoints
+for the primary transfer forecasts. Predict on topology under a mask-only
+boundary. Do not consult future outcomes, post-direct PBs, step counts
+or scores before the predictions are sealed. Separate retrospective
+terminal control and 628 search using all 42 flat endpoints after lock.
+Training is limited to archived 33101..33118 and 33201..33218 lineages,
+the historical ABC motif and d10 tip observations.
+
+Lock the detailed algorithm and policy ranking before reading any direct
+test endpoints. Forecast later selection and measure immediate gains. In
+particular, replicate the T17 XY two-ended rule and the prior 68-tip move.
+Measure first choice, coverage of the original TBR trajectory, matched
+probe and arithmetic costs, and false positives against negative controls.

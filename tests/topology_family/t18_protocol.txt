@@ -1,0 +1,40 @@
+T18 frozen protocol, 22 December 2026
+
+Six cohorts, six groups per cohort. Each group has six named trees.
+d2, d5, d6, d10 use random binary resolutions of one pinned witness per
+alignment. Early and terminal start from the two T17 sets of 18 de novo
+lineages on d10, at six successful steps before stopping and at the end.
+Repeated backgrounds and alignments must be grouped when reporting results.
+
+Observe six accepted moves from every tree. At each step randomly permute
+the rooted NNI orientations, taking the first equal-price unvisited tree.
+Continue only donors 0,1,2. Keep the others hidden from all continuations.
+No decision before the lock can read any future move. All choices share
+the same active scans, paid charts, candidate proposals and prices.
+Masks use the source's alphabetical tip order. Each policy saves exactly
+16 or 32 distinct unused productions. A production costs two fixed-width
+masks, one per child. Store nothing else across the interval for a policy.
+
+Uniform samples all missing observed rights. Live samples the missing rights
+of earlier six-parent winners. Support ranks by mean live usage. Witness takes
+connected parts of a complementary minimum. For the other arms propose up
+to 48 distinct observed packets in shuffled order. A packet restores a choice
+at a current span down to its first available child spans. Pay on all seven
+active prefix frames. Compare encounter order, exact current log2 count lift,
+trailing mean lift, correction by availability and accepting exterior breadth,
+and three lazy steps on the packet to boundary incidence graph with the
+original and shuffled trailing signal. Before dividing by packet length add
+1024 per score point gained to log2 count lift. Greedily pack whole packets,
+use the common random order to fill spare slots. Record costs including the
+post-selection diagnostic. No price forecast is a proof.
+
+Primary outcome is the score, then distinct named optimal trees of the paid
+union at 12 steps with 16 stored records. Compare direct packet pricing with
+uniform, live and every temporal alternative. Also test 32 records and 1,4
+steps. Price all policies on the same future active sets. Impose a 50000-join
+ceiling per chart. Record actual joins and give a second comparison sharing
+a single common response-product traversal across policies. Audit overlap,
+false alarms for predicted strict savings and volume, exclusive family and
+repeated use of stored rights. Check witnesses with the full reference by
+independent Sankoff. Do not mix family-volume gains with score improvements.
+No fitting on outcomes and no learned policy.

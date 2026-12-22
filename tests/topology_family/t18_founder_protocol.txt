@@ -1,0 +1,35 @@
+T18 trial on natural d10 trajectories, supplement to the seed assignment
+
+Pinned historical 33101..33118 and 33201..33218 de novo TBR scans.
+Derive a canonical (moved span, postcut destination, optional new interior
+root edge) name by exact replay of each strict historical transition. Keep
+the entire dictionary with every address reactivated by initial geometry.
+Use no test price, current or future, to rank the dictionary. No held TBR
+outcome or terminal topology before the forecast lock. Input rows expose
+only the direct tree's clades, hash and lineage, with no price fields.
+
+The test includes 30 de novo lineages for transfer and 12 natural warm
+draws as negative controls. No synthetic founders, insertion or imposition.
+Forecast the exact T17 XY motif and the 68-tip 33211 variant independently
+by legal addresses. On positives predict the original TBR move in steps
+0..4 and immediate gain two. Record false positives, event identities,
+composite misses, activation timing and both orders of the old XY pair.
+Test the fixed ABC motif in all orders with stops. Check the original
+two-ended rule and ABC both at direct and after reaching a TBR plateau.
+
+Primary intervention-free comparison on de novo endpoints. Rank by
+historical support, rate conditional on direct legality, nearby direct
+lineages, local split agreement, shuffled order, and a negative control
+with rewired destinations. All ties and arithmetic fixed in code before
+reading the new starts. Measure first choice and best of first 5 and 20
+at equal probes, recording shorter lists. Compare immediate savings
+retaining stop and future exact adoption through step 4 and through the
+full path. Separately compare cumulative work including actual joins and
+reference scoring. Benchmark all 590 direct NNIs as an expensive control.
+Recompute native TBR baselines from authenticated witness histories.
+
+Exploratory search after unblinding. Restore missing addresses through
+joint pricing and pair evaluation, compare dynamic to fixed availability.
+Test for <629 without altering a score certificate. Further interventions
+are exploratory and separate from the primary comparison. Keep all work
+and outcomes. No conclusions about transfer across alignments.

@@ -243,6 +243,12 @@ struct witness_job {
   bool charts() noexcept;
   size_t loss[88]{};
   byte_sink coarsened{}, directed{}, decisions{};
+  struct overlap {
+    natural earlier{}, current{};
+  };
+  buffer<overlap> accepted{mem, true};
+  buffer<mask> earlier{mem, true};
+  byte_sink combined{};
   bool expand() noexcept;
 };
 
@@ -257,6 +263,7 @@ struct response_chart {
   const char* domain;
   unsigned policy{};
   unsigned cap{10};
+  bool crossing{};
   using mask = witness_job::mask;
   struct cell {
     size_t start{}, count{};
@@ -369,6 +376,14 @@ struct response_chart {
         live[i] = count + pop(rest) > cap;
       }
       for (size_t i = 0; i < len; ++i) include[i] |= live[i];
+    }
+    if (crossing) {
+      if (!work.take(len * (1 + w.earlier.size()))) return false;
+      for (size_t i = 0; i < len; ++i) {
+        for (auto v : w.earlier) include[i] |= w.source[i] == v;
+        if (include[i] && !b.push(required, w.source[i])) return false;
+      }
+      return true;
     }
     const auto s = w.decisions;
     for (size_t i = 0; i < len; ++i) {
@@ -604,7 +619,7 @@ struct response_chart {
             for (size_t j = right.start; j < right.start + right.count; ++j)
               if (!insert(current, i, j)) return false;
         }
-        if (policy && !prune(current)) return false;
+        if (policy && !crossing && !prune(current)) return false;
       }
       complete[n + r] = cells[limit - 1];
     }
@@ -711,6 +726,9 @@ struct response_chart {
   }
   bool report() noexcept {
     const auto root = complete[complete.size() - 1];
+    if (e.job.opts.spectrum && release && !legal)
+      for (auto m : required)
+        if (!b.push(w.earlier, m)) return false;
     natural total{};
     for (size_t r = b.outer; r < b.rows.size(); ++r)
       if (b.kept[r]) {
@@ -727,6 +745,29 @@ struct response_chart {
         }
         natural ways{};
         if (!math.literal(b.rows[r].ways, ways) || !math.mul(count, ways, count)) return false;
+        if (e.job.opts.spectrum && !legal && (release || policy == 3)) {
+          if (price < e.ceiling) return invalid("union needs a tight score ceiling");
+          auto& record = w.accepted[r - b.outer];
+          natural hits{};
+          if (price == e.ceiling && !b.math.import_count(math, count, hits)) return false;
+          if (crossing) {
+            natural distinct{};
+            int ca{}, cb{};
+            if (!b.math.compare(hits, record.earlier, ca) || !b.math.compare(hits, record.current, cb))
+              return false;
+            if (ca > 0 || cb > 0) return invalid("intersection exceeds a parent language");
+            auto s = w.combined;
+            if (!b.math.sub(record.earlier, hits, distinct) ||
+                !b.math.add(distinct, record.current, distinct) ||
+                !write_uint(s, b.box) || !e.number(s, r - b.outer) || !e.number(s, required.size()) ||
+                !e.number(s, joins) || !e.number(s, e.ceiling) || !e.digits(s, record.earlier) ||
+                !e.digits(s, record.current) || !e.digits(s, hits) || !e.digits(s, distinct) ||
+                !s.write("\n"))
+              return false;
+            continue;
+          }
+          (release ? record.earlier : record.current) = hits;
+        }
         if (price == optimum && !math.add(total, count, total)) return false;
         auto s = policy ? w.coarsened : w.out.exteriors;
         if (!s.write(domain) || !e.number(s, r - b.outer) || !e.number(s, required.size()) ||
@@ -736,6 +777,7 @@ struct response_chart {
             !digits(s, count) || !s.write("\n"))
           return false;
       }
+    if (crossing) return true;
     for (size_t j = 0; j < n; ++j) {
       const auto u = w.unit(j);
       if (u.count < 2) continue;
@@ -800,12 +842,24 @@ struct response_chart {
 };
 
 bool witness_job::charts() noexcept {
+  if (e.job.opts.spectrum &&
+      (!work.take(b.rows.size() - b.outer) || !accepted.resize(b.rows.size() - b.outer, err)))
+    return false;
   for (size_t m = 0; m < 4; ++m) {
     const char* names[] = {"source", "repair", "relaxed", "released"};
     response_chart chart{*this, bool(m & 1), bool(m & 2), names[m]};
     if (!chart.prepare() || !chart.build() || !chart.outside() || !chart.report()) return false;
   }
-  return !e.job.opts.coarsen || expand();
+  if (e.job.opts.coarsen && !expand()) return false;
+  return !e.job.opts.spectrum || e.job.artifact("/spectrum-union.tsv", [&](byte_sink s) noexcept {
+    combined = s;
+    // Both families use the same terminals, exteriors and local menus.
+    // Conjoin their requirements, without dominance pruning, to count
+    // precisely their intersection at the certified score.
+    response_chart chart{*this, false, false, "cross", 3, 12, true};
+    return s.write("box\texterior\trequired\tjoins\tscore\tA16\tA17\tintersection\tunion\n") &&
+           chart.prepare() && chart.build() && chart.report();
+  });
 }
 
 bool witness_job::expand() noexcept {

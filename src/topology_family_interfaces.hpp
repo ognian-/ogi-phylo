@@ -17,11 +17,25 @@ struct event_cover {
   natural prior{}, estimate{}, upper{};
 };
 
+struct spectrum_bound {
+  size_t box{}, arm{}, paid{}, threshold{};
+  natural prior{}, low{}, high{}, upper{};
+};
+
+struct spectrum_anchor {
+  size_t box{}, arm{}, site{}, color{}, a{}, b{}, limit{};
+  __uint128_t owner{}, first{}, second{};
+  natural mass{};
+  size_t stage{};
+};
+
 struct interface_panel {
   priced_extension& e;
   witness_panel witnesses{};
   run& job{e.job};
   buffer<event_cover> covers{job.memory};
+  buffer<spectrum_bound> bounds{job.memory};
+  buffer<spectrum_anchor> anchors{job.memory};
   regional_cache cache{job, e.input};
   buffer<uint64_t> masks{job.memory};
   buffer<size_t> common{job.memory};

@@ -1,0 +1,169 @@
+lineage	stage	address	origin	predict	X	Y	XY	YX	two	step	in5
+34101-de-novo	direct	XY	661	1	661	660	659	659	1	2	1
+34101-de-novo	direct	H68	661	1	662	661	661	661	0		0
+34101-de-novo	terminal	XY	631	0					0		0
+34101-de-novo	terminal	H68	631	0					0		0
+34102-de-novo	direct	XY	662	1	662	661	660	660	1	2	1
+34102-de-novo	direct	H68	662	1	663	662	662	662	0		0
+34102-de-novo	terminal	XY	630	0					0		0
+34102-de-novo	terminal	H68	630	0					0		0
+34103-de-novo	direct	XY	669	1	669	668	667	667	1	3	1
+34103-de-novo	direct	H68	669	0	668				0		0
+34103-de-novo	terminal	XY	631	0					0		0
+34103-de-novo	terminal	H68	631	0					0		0
+34104-de-novo	direct	XY	662	0					0		0
+34104-de-novo	direct	H68	662	0	663				0		0
+34104-de-novo	terminal	XY	631	0					0		0
+34104-de-novo	terminal	H68	631	0					0		0
+34105-de-novo	direct	XY	667	1	667	666	665	665	1	3	1
+34105-de-novo	direct	H68	667	0	666				0		0
+34105-de-novo	terminal	XY	631	0					0		0
+34105-de-novo	terminal	H68	631	0					0		0
+34106-de-novo	direct	XY	662	0					0		0
+34106-de-novo	direct	H68	662	0	661				0		0
+34106-de-novo	terminal	XY	631	0					0		0
+34106-de-novo	terminal	H68	631	0					0		0
+34107-de-novo	direct	XY	668	1	668	667	666	666	1	4	1
+34107-de-novo	direct	H68	668	0	667				0		0
+34107-de-novo	terminal	XY	630	0					0		0
+34107-de-novo	terminal	H68	630	0					0		0
+34108-de-novo	direct	XY	664	0					0		0
+34108-de-novo	direct	H68	664	0					0		0
+34108-de-novo	terminal	XY	631	0					0		0
+34108-de-novo	terminal	H68	631	0					0		0
+34109-de-novo	direct	XY	663	0					0		0
+34109-de-novo	direct	H68	663	0	664				0		0
+34109-de-novo	terminal	XY	631	0		631			0		0
+34109-de-novo	terminal	H68	631	0					0		0
+34110-de-novo	direct	XY	666	0					0		0
+34110-de-novo	direct	H68	666	0	666				0		0
+34110-de-novo	terminal	XY	631	0		631			0		0
+34110-de-novo	terminal	H68	631	0					0		0
+34111-de-novo	direct	XY	662	0					0		0
+34111-de-novo	direct	H68	662	0	661				0		0
+34111-de-novo	terminal	XY	631	0					0		0
+34111-de-novo	terminal	H68	631	0					0		0
+34112-de-novo	direct	XY	667	1	667	666	665	665	1	4	1
+34112-de-novo	direct	H68	667	0	666				0		0
+34112-de-novo	terminal	XY	631	0					0		0
+34112-de-novo	terminal	H68	631	0					0		0
+34113-de-novo	direct	XY	660	1	660	659	658	658	1	2	1
+34113-de-novo	direct	H68	660	1	661	660	660	660	0		0
+34113-de-novo	terminal	XY	629	0					0		0
+34113-de-novo	terminal	H68	629	0					0		0
+34114-de-novo	direct	XY	666	1	666	665	664	664	1	3	1
+34114-de-novo	direct	H68	666	0	665				0		0
+34114-de-novo	terminal	XY	631	0					0		0
+34114-de-novo	terminal	H68	631	0					0		0
+34115-de-novo	direct	XY	664	0					0		0
+34115-de-novo	direct	H68	664	0	663				0		0
+34115-de-novo	terminal	XY	631	0					0		0
+34115-de-novo	terminal	H68	631	0					0		0
+34116-de-novo	direct	XY	660	0		659			0		0
+34116-de-novo	direct	H68	660	0	660				0		0
+34116-de-novo	terminal	XY	630	0					0		0
+34116-de-novo	terminal	H68	630	0					0		0
+34117-de-novo	direct	XY	662	0					0		0
+34117-de-novo	direct	H68	662	1	662	662	661	661	0		0
+34117-de-novo	terminal	XY	630	0					0		0
+34117-de-novo	terminal	H68	630	0					0		0
+34118-de-novo	direct	XY	664	1	664	663	662	662	1	2	1
+34118-de-novo	direct	H68	664	1	665	664	664	664	0		0
+34118-de-novo	terminal	XY	629	0					0		0
+34118-de-novo	terminal	H68	629	0					0		0
+34119-de-novo	direct	XY	668	1	668	667	666	666	1	4	1
+34119-de-novo	direct	H68	668	0	667				0		0
+34119-de-novo	terminal	XY	632	0					0		0
+34119-de-novo	terminal	H68	632	0					0		0
+34120-de-novo	direct	XY	665	0					0		0
+34120-de-novo	direct	H68	665	0	666				0		0
+34120-de-novo	terminal	XY	632	0					0		0
+34120-de-novo	terminal	H68	632	0					0		0
+34121-de-novo	direct	XY	664	0					0		0
+34121-de-novo	direct	H68	664	0	665				0		0
+34121-de-novo	terminal	XY	632	0					0		0
+34121-de-novo	terminal	H68	632	0					0		0
+34122-de-novo	direct	XY	663	0					0		0
+34122-de-novo	direct	H68	663	0	664				0		0
+34122-de-novo	terminal	XY	632	0		632			0		0
+34122-de-novo	terminal	H68	632	0					0		0
+34123-de-novo	direct	XY	662	1	662	661	660	660	1	2	1
+34123-de-novo	direct	H68	662	1	663	662	662	662	0		0
+34123-de-novo	terminal	XY	631	0					0		0
+34123-de-novo	terminal	H68	631	0					0		0
+34124-de-novo	direct	XY	664	1	664	663	662	662	1	2	1
+34124-de-novo	direct	H68	664	0	663				0		0
+34124-de-novo	terminal	XY	632	0					0		0
+34124-de-novo	terminal	H68	632	0					0		0
+34125-de-novo	direct	XY	664	0					0		0
+34125-de-novo	direct	H68	664	0	665				0		0
+34125-de-novo	terminal	XY	631	0					0		0
+34125-de-novo	terminal	H68	631	0					0		0
+34126-de-novo	direct	XY	660	0					0		0
+34126-de-novo	direct	H68	660	0	661				0		0
+34126-de-novo	terminal	XY	632	0					0		0
+34126-de-novo	terminal	H68	632	0					0		0
+34127-de-novo	direct	XY	661	0					0		0
+34127-de-novo	direct	H68	661	0	662				0		0
+34127-de-novo	terminal	XY	631	0		631			0		0
+34127-de-novo	terminal	H68	631	0					0		0
+34128-de-novo	direct	XY	665	1	665	664	663	663	1	2	1
+34128-de-novo	direct	H68	665	0	665				0		0
+34128-de-novo	terminal	XY	632	0					0		0
+34128-de-novo	terminal	H68	632	0					0		0
+34129-de-novo	direct	XY	668	0					0		0
+34129-de-novo	direct	H68	668	1	667	667	666	666	1		0
+34129-de-novo	terminal	XY	630	0					0		0
+34129-de-novo	terminal	H68	630	0					0		0
+34130-de-novo	direct	XY	665	1	665	664	663	663	1	2	1
+34130-de-novo	direct	H68	665	1	666	665	665	665	0		0
+34130-de-novo	terminal	XY	631	0					0		0
+34130-de-novo	terminal	H68	631	0					0		0
+34131-natural	direct	XY	629	0		629			0		0
+34131-natural	direct	H68	629	0					0		0
+34131-natural	terminal	XY	629	0		629			0		0
+34131-natural	terminal	H68	629	0					0		0
+34132-natural	direct	XY	629	0		629			0		0
+34132-natural	direct	H68	629	0					0		0
+34132-natural	terminal	XY	629	0		629			0		0
+34132-natural	terminal	H68	629	0					0		0
+34133-natural	direct	XY	629	0		629			0		0
+34133-natural	direct	H68	629	0					0		0
+34133-natural	terminal	XY	629	0		629			0		0
+34133-natural	terminal	H68	629	0					0		0
+34134-natural	direct	XY	629	0		629			0		0
+34134-natural	direct	H68	629	0					0		0
+34134-natural	terminal	XY	629	0		629			0		0
+34134-natural	terminal	H68	629	0					0		0
+34135-natural	direct	XY	629	0		629			0		0
+34135-natural	direct	H68	629	0					0		0
+34135-natural	terminal	XY	629	0		629			0		0
+34135-natural	terminal	H68	629	0					0		0
+34136-natural	direct	XY	629	0		629			0		0
+34136-natural	direct	H68	629	0					0		0
+34136-natural	terminal	XY	629	0		629			0		0
+34136-natural	terminal	H68	629	0					0		0
+34137-natural	direct	XY	629	0		629			0		0
+34137-natural	direct	H68	629	0					0		0
+34137-natural	terminal	XY	629	0		629			0		0
+34137-natural	terminal	H68	629	0					0		0
+34138-natural	direct	XY	629	0					0		0
+34138-natural	direct	H68	629	0					0		0
+34138-natural	terminal	XY	629	0					0		0
+34138-natural	terminal	H68	629	0					0		0
+34139-natural	direct	XY	629	0		629			0		0
+34139-natural	direct	H68	629	0					0		0
+34139-natural	terminal	XY	629	0		629			0		0
+34139-natural	terminal	H68	629	0					0		0
+34140-natural	direct	XY	629	0		629			0		0
+34140-natural	direct	H68	629	0					0		0
+34140-natural	terminal	XY	629	0		629			0		0
+34140-natural	terminal	H68	629	0					0		0
+34141-natural	direct	XY	629	0		629			0		0
+34141-natural	direct	H68	629	0					0		0
+34141-natural	terminal	XY	629	0		629			0		0
+34141-natural	terminal	H68	629	0					0		0
+34142-natural	direct	XY	629	0		629			0		0
+34142-natural	direct	H68	629	0					0		0
+34142-natural	terminal	XY	629	0		629			0		0
+34142-natural	terminal	H68	629	0					0		0

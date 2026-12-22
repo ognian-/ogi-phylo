@@ -908,6 +908,35 @@ bool interface_panel::analyze_impl(size_t box, bool focus, const question_set& m
 bool interface_panel::report(byte_sink sink) noexcept {
   buffer<char> a{job.memory}, b{job.memory}, c{job.memory};
   if (!focused) return e.invalid(0, "no surviving focus for interfaces");
+  if (job.opts.spectrum) {
+    const char* arms[]{"pilot", "exact", "adaptive", "conditional"};
+    if (!job.artifact("/spectrum-cover.tsv", [&](byte_sink s) noexcept {
+          if (bounds.size() != 4 * boxes ||
+              !s.write("box\tarm\tprior\tpaid\tlow_limit\traised_target\thigh_limit\tcombined\n"))
+            return false;
+          for (const auto& r : bounds)
+            if (!write_uint(s, r.box) || !s.write("\t") || !s.write(arms[r.arm]) || !e.digits(s, r.prior) ||
+                !e.number(s, r.paid) || !e.digits(s, r.low) || !e.number(s, r.threshold) ||
+                !e.digits(s, r.high) || !e.digits(s, r.upper) || !s.write("\n"))
+              return false;
+          return true;
+        }) || !job.artifact("/spectrum-sites.tsv", [&](byte_sink s) noexcept {
+          auto put = [&](const __uint128_t m) noexcept {
+            const uint64_t bits[]{uint64_t(m), uint64_t(m >> 64)};
+            return s.write("\t") && write_mask(s, bits, 2);
+          };
+          if (!s.write("box\tarm\tsite\tcolor\towner\tanchors_left\tanchors_right\tsplit_a\tsplit_b\tlimit\tfirst_low_limit\tstage\n"))
+            return false;
+          for (const auto& r : anchors)
+            if (!write_uint(s, r.box) || !s.write("\t") || !s.write(arms[r.arm]) || !e.number(s, r.site) ||
+                !e.number(s, r.color) || !put(r.owner) || !e.number(s, r.a) || !e.number(s, r.b) ||
+                !put(r.first) || !put(r.second) || !e.number(s, r.limit) || !e.digits(s, r.mass) || !e.number(s, r.stage) ||
+                !s.write("\n"))
+              return false;
+          return true;
+        }))
+      return false;
+  }
   if (job.opts.coarsen && !job.artifact("/coarsen-cover.tsv", [&](byte_sink s) noexcept {
         if (covers.size() != boxes || !s.write(
               "box\tterminals\tjunctions\texteriors\tbase\tforced\tsites\tevents\ttarget\tprior\testimate\tupper\n"))

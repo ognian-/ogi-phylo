@@ -26,7 +26,7 @@ struct options {
   const char *source{}, *out{}, *contains{}, *certificate{}, *program{}, *reuse{};
   const char *extend{}, *focus{}, *pair_focus{}, *limited_focus{}, *split_focus{};
   const char *priority{}, *local_focus{};
-  const char *transfer{}, *sweep{}, *founders{}, *menus{}, *rectangles{};
+  const char *transfer{}, *sweep{}, *founders{}, *menus{}, *rectangles{}, *rectangle_base{};
   const char* others[7]{};
   size_t unions{}, filters{};
   uint64_t probes{}, release{}, protected_count{}, pairs{}, adaptive{}, probe_work{}, reserve_tests{};
@@ -40,7 +40,8 @@ struct options {
       propagate{}, disjoint{}, resume_boxes{}, continue_boxes{}, early_stop{}, recycle{}, chart_split{},
       responses{}, blocks{}, regions{}, reroot{}, exchange{}, moments{}, suffix{}, locality{},
       interfaces{}, overlaps{}, compact{}, lift{}, cover{}, distinguish{}, exact_marks{}, witnesses{},
-      contexts{}, generators{}, reverse_delete{}, directed{}, capacity{}, condition_probes{}, coarsen{}, singleton_boxes{}, shared_sides{};
+      contexts{}, generators{}, reverse_delete{}, directed{}, capacity{}, mixed{}, condition_probes{},
+      coarsen{}, spectrum{}, singleton_boxes{}, shared_sides{};
   bool continuation() const noexcept { return resume_boxes || continue_boxes; }
   uint64_t memory_mib{1024}, work{12'000'000'000}, seconds{120}, max_limbs{65536}, samples{}, seed{1};
   bool parse(int argc, char** argv) noexcept;

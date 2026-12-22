@@ -24,6 +24,7 @@ struct atom {
   size_t rank{}, second{SIZE_MAX}, entry{SIZE_MAX};
 };
 using marked_splits::exception;
+namespace mix = marked_splits::mixed;
 
 struct trial {
   marked_panel& parent;
@@ -41,6 +42,8 @@ struct trial {
   buffer<event> events{job.memory, true};
   buffer<exception> exceptions{job.memory, true};
   buffer<exception> projected{job.memory, true};
+  buffer<mix::coloring> colors{job.memory, true};
+  buffer<mix::rates> rates{job.memory, true};
   buffer<uint64_t> forbidden{job.memory, true};
   atom leaves[limit]{};
   size_t count{}, largest{}, asked{}, blocked{}, omitted{};
@@ -402,6 +405,7 @@ struct trial {
         if (start == events.size()) ++blocked;
         if (!rare(s + 1, masks)) return false;
         if (job.opts.capacity && !project(s + 1, masks)) return false;
+        if (job.opts.mixed && !quotients(s + 1, masks)) return false;
       }
     }
     return true;
@@ -596,6 +600,195 @@ struct trial {
     return true;
   }
 
+  // All nonconstant two-color alphabet quotients, modulo exchange of
+  // colors. More forced ports can only increase the projected score.
+  bool quotients(size_t site, const uint8_t* masks) noexcept {
+    if (!work.take(7 * (count + 1) + 49)) return false;
+    mix::coloring choices[7]{};
+    size_t n{};
+    for (unsigned split = 1; split < 8; ++split) {
+      uint64_t red{}, blue{};
+      for (size_t i = 0; i <= count; ++i) {
+        if (!(masks[i] & split)) red |= bit(i);
+        if (!(masks[i] & (15 ^ split))) blue |= bit(i);
+      }
+      if (size(red) < 3 || size(blue) < 3) continue;
+      if (red < blue) { const auto tmp = red; red = blue; blue = tmp; }
+      choices[n++] = {red, blue, site};
+    }
+    for (size_t i = 0; i < n; ++i) {
+      auto x = choices[i];
+      bool redundant{};
+      for (size_t j = 0; j < n; ++j) {
+        auto y = choices[j];
+        if (j >= i && x.red == y.red && x.blue == y.blue) continue;
+        if ((!(x.red & ~y.red) && !(x.blue & ~y.blue)) ||
+            (!(x.red & ~y.blue) && !(x.blue & ~y.red))) redundant = true;
+      }
+      if (!redundant && !push(colors, x)) return false;
+    }
+    return true;
+  }
+
+  // Orient every selected split away from the stem. A pair contributes
+  // either two distinct compatible splits or two marks on one split.
+  bool structures(buffer<mix::shape>& panel_shapes) noexcept {
+    uint64_t required[mix::vertices]{}, sides[marked_splits::max_sides]{};
+    if (!work.take(nodes.size() + events.size() * (count + 1))) return false;
+    for (size_t i = 0; i < nodes.size(); ++i) required[i] = nodes[i].mask;
+    mix::shape root{};
+    if (!mix::refine(required, nodes.size(), 0, 0, root)) return invalid("mixed required hierarchy");
+    if (!push(panel_shapes, root)) return false;
+    for (size_t i = 0; i < events.size(); ++i) {
+      const auto& edge = events[i];
+      const auto& v = nodes[edge.at];
+      uint64_t side{};
+      for (size_t j = 0; j < v.degree; ++j)
+        if (edge.side & bit(j)) side |= v.ports[j];
+      if (edge.side & bit(v.degree)) side ^= v.mask;
+      sides[i] = side;
+      mix::shape one{};
+      if (!mix::refine(required, nodes.size(), side, 0, one))
+        return invalid("mixed split violates hierarchy");
+      const auto times = __uint128_t(edge.weight) * (edge.weight-1) / 2;
+      if (times > UINT64_MAX) return invalid("mixed mark multiplicity");
+      one.single = edge.weight;
+      one.pair = uint64_t(times);
+      if (!push(panel_shapes, one)) return false;
+      if (!work.take((i+1) * 64)) return false;
+      for (size_t j = 0; j < i; ++j) {
+        const auto other = sides[j];
+        if (side == other) return invalid("duplicate mixed split");
+        if ((side & other) && (side & other) != side && (side & other) != other) continue;
+        mix::shape two{};
+        if (!mix::refine(required, nodes.size(), side, other, two))
+          return invalid("mixed pair violates hierarchy");
+        const auto mass = __uint128_t(edge.weight) * events[j].weight;
+        if (mass > UINT64_MAX) return invalid("mixed mark pair multiplicity");
+        two.pair = uint64_t(mass);
+        if (!push(panel_shapes, two)) return false;
+      }
+    }
+    return true;
+  }
+
+  bool marginal(const buffer<mix::shape>& shapes, mix::coloring color,
+                const marked_splits::polynomial& full, size_t start) noexcept {
+    auto& engine = parent.engine;
+    mix::cumulative sums[3]{};
+    const auto a = size(color.red), b = size(color.blue);
+    const auto minority = a < b ? a : b;
+    const auto levels = minority >= 8 ? 3u : 1u;
+    const auto length = levels == 1 ? 1 : shapes.size();
+    if (!work.take(length * mix::last)) return false;
+    for (size_t i = 0; i < length; ++i) {
+      const auto& x = shapes[i];
+      const mix::cumulative* curve{};
+      if (!engine.evaluate(x, color, bit(count), curve)) return false;
+      if (!i) { sums[0] = *curve; continue; }
+      for (size_t t = 2; t <= mix::last; ++t) {
+        const auto& v = curve->c[t-2];
+        if ((x.single && !engine.add_product(sums[1].c[t-2], v, engine.literal(x.single))) ||
+            (x.pair && !engine.add_product(sums[2].c[t-2], v, engine.literal(x.pair)))) return false;
+      }
+    }
+    for (size_t t = 2; t <= mix::last && t < minority; ++t) {
+      const bool fresh = rates.size() == start + t-2;
+      if (fresh && !push(rates, mix::rates{color.site, t})) return false;
+      auto& row = rates[start+t-2];
+      for (size_t j = 0; j < levels; ++j) {
+        natural value{};
+        int cmp{};
+        if (!engine.write(sums[j].c[t-2], math, value) ||
+            !math.compare(value, full.c[j], cmp)) return false;
+        if (cmp > 0) return invalid("mixed marginal exceeds its total");
+        if (!math.compare(value, row.mass[j], cmp)) return false;
+        if (cmp < 0 || (j ? !row.restricted : fresh)) row.mass[j] = value;
+      }
+      if (levels == 3) row.restricted = true;
+    }
+    return true;
+  }
+
+  bool mixed_bounds(const marked_splits::polynomial& full, const marked_splits::polynomial& hist,
+                    const marked_splits::polynomial& previous, natural (&weighted)[4],
+                    marked_splits::polynomial& counts, marked_splits::polynomial& prefix,
+                    marked_splits::polynomial& allocation, marked_splits::polynomial& orders,
+                    marked_splits::polynomial& lengths) noexcept {
+    buffer<mix::shape> shapes{job.memory, true};
+    if (!parent.engine.init() || !structures(shapes)) return false;
+    size_t start{}, site{};
+    for (auto color : colors) {
+      if (site != color.site) { start = rates.size(); site = color.site; }
+      if (!marginal(shapes, color, full, start)) return false;
+    }
+    buffer<exception> list{job.memory, true};
+    counts.degree = prefix.degree = allocation.degree = orders.degree = lengths.degree = excess.degree;
+    buffer<exception> first{job.memory, true}, second{job.memory, true};
+    for (const auto& row : rates) {
+      if (!row.restricted) continue;
+      if (!insert_volume(first, row.site, row.mass[1]) ||
+          !insert_volume(second, row.site, row.mass[2])) return false;
+    }
+    for (size_t d = 0; d <= excess.degree; ++d) {
+      const auto estimate = base + asked + d;
+      const auto k = estimate > parent.ceiling ? estimate - parent.ceiling : 0;
+      auto best = previous.c[d];
+      for (size_t degree = 0; degree <= 2; ++degree) {
+        list.clear();
+        for (const auto& row : rates) {
+          auto amount = row.mass[0];
+          for (size_t j = 1; row.restricted && j <= degree && j <= k; ++j) {
+            natural v{};
+            int cmp{};
+            if (!math.floor_divide(row.mass[j], choose(k, j), v) ||
+                !math.compare(v, amount, cmp)) return false;
+            if (cmp < 0) amount = v;
+          }
+          if (!insert_volume(list, row.site, amount)) return false;
+        }
+        size_t used{};
+        natural ways{}, term{};
+        int cmp{};
+        if (!marked_splits::capacity(job, math, hist, list.data(), list.size(), estimate, parent.ceiling,
+                                     ways, used) || !math.compare(ways, best, cmp)) return false;
+        if (cmp > 0) return invalid("weaker mixed capacity");
+        best = ways;
+        if (!math.mul(best, excess.c[d], term) ||
+            !math.add(weighted[degree], term, weighted[degree])) return false;
+        if (degree == 2 && !math.literal(used, prefix.c[d])) return false;
+      }
+      counts.c[d] = best;
+      size_t order{}, length{};
+      natural term{};
+      if (!mix::weighted_capacity(job, math, hist, first.data(), first.size(), estimate, parent.ceiling,
+                                  1, best, order, length) ||
+          !mix::weighted_capacity(job, math, hist, second.data(), second.size(), estimate, parent.ceiling,
+                                  2, best, order, length) ||
+          !math.literal(order, orders.c[d]) || !math.literal(length, lengths.c[d]) ||
+          !math.mul(best, excess.c[d], term) ||
+          !math.add(weighted[3], term, weighted[3])) return false;
+      allocation.c[d] = best;
+    }
+    return true;
+  }
+
+  bool mixed_ledger() noexcept {
+    if (!sink.write("\t")) return false;
+    bool first = true;
+    for (const auto& row : rates) {
+      if ((!first && !sink.write(",")) || !write_uint(sink, row.site) || !sink.write("/") ||
+          !write_uint(sink, row.threshold)) return false;
+      first = false;
+      for (size_t i = 0; i <= (row.restricted ? 2u : 0u); ++i) {
+        buffer<char> text{job.memory, true};
+        if (!math.decimal(row.mass[i], text) || !sink.write("/") ||
+            !sink.write({text.data(), text.size()})) return false;
+      }
+    }
+    return true;
+  }
+
   bool projections() noexcept {
     if (!sink.write("\t")) return false;
     for (size_t i = 0; i < projected.size(); ++i) {
@@ -626,6 +819,8 @@ struct trial {
              sink.write("\ta15\t-\t-\t-") && digits(a15) && digits(a15) && digits(a15) &&
              sink.write("\t-\t-\t-\t-") &&
              (!job.opts.capacity || (digits(a15) && digits(a15) && sink.write("\t-\t-\t-\t-\t-"))) &&
+             (!job.opts.mixed || (digits(a15) && digits(a15) && digits(a15) && sink.write("\t-\t-\t-") &&
+                                 digits(a15) && sink.write("\t-\t-\t-"))) &&
              sink.write("\n");
     }
     for (size_t j = 0; j <= order; ++j) {
@@ -681,11 +876,24 @@ struct trial {
       if (!capacities(hist, exceptions, best, limits, prefixes, budget) ||
           !capacities(hist, projected, limits, joint, selected, result)) return false;
     } else result = weighted;
+    const auto baseline = result;
+    natural proof[4]{};
+    marked_splits::polynomial mixed{}, chosen{}, allocation{}, orders{}, lengths{};
+    const bool supported = nodes.size()+2 <= mix::vertices && events.size() <= marked_splits::max_sides;
+    if (job.opts.mixed && supported) {
+      if (!mixed_bounds(full, hist, joint, proof, mixed, chosen, allocation, orders, lengths)) return false;
+      result = proof[3];
+    }
     return parent.output.import_count(math, result, bound) && sink.write("\texact") &&
            number(full.degree) && number(r9) && number(prefix) && digits(x) && digits(y) &&
            digits(result) && series(excess) && series(best) && series(full) && series(hist) &&
            (!job.opts.capacity || (digits(weighted) && digits(budget) && series(limits) &&
                                    series(prefixes) && series(joint) && series(selected) && projections())) &&
+           (!job.opts.mixed || (digits(baseline) && (supported ?
+                (digits(proof[0]) && digits(proof[1]) && series(mixed) && series(chosen) && mixed_ledger() &&
+                 digits(proof[2]) && series(allocation) && series(orders) && series(lengths)) :
+                (digits(baseline) && digits(baseline) && sink.write("\t-\t-\t-") &&
+                 digits(baseline) && sink.write("\t-\t-\t-"))))) &&
            sink.write("\n");
   }
 
@@ -735,6 +943,9 @@ bool marked_panel::header() noexcept {
        (local.job.opts.capacity &&
         !exact_sink.write("\ta16_upper\tcapacity_upper\tcapacity_counts\tcapacity_prefix"
                           "\tprojected_counts\tprojected_prefix\tprojections")) ||
+       (local.job.opts.mixed &&
+        !exact_sink.write("\ta17_upper\tbinary_upper\tfirst_upper\tmixed_counts\tmixed_prefix\tmixed_events"
+                          "\tmixed_upper\tallocation_counts\tallocation_order\tallocation_prefix")) ||
        !exact_sink.write("\n"))) return false;
   return sink.write("box\tclass\tports\tvertices\tbase\tquestions\tblocked\tomitted\tedges\trare"
                     "\tprefix\torder\tinteriors\tskeletons\tplain\tupper"

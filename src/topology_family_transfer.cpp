@@ -2,7 +2,7 @@
 
 #include "topology_certify_conflict.hpp"
 #include "topology_family_premise.hpp"
-#include "topology_family_priced.hpp"
+#include "topology_family_transfer_projection.hpp"
 
 namespace matsen::family {
 namespace {
@@ -202,6 +202,7 @@ constexpr string_view matched_header = "box\tgrow\tbundle\tomissions\tcombine\tp
 constexpr string_view supplied_header = "box\tomissions\tcombine\treserve\n";
 constexpr string_view adaptive_header = "box\tgrow\tbundle\tomissions\tcombine\trefine\tpriority\n";
 constexpr string_view queue_header = "box\tpiece\trequired\tforbidden\tmass\tmax_cells\tranking\tpolicy\n";
+constexpr string_view projection_header = "box\tpiece\trequired\tforbidden\tmass\tmax_cells\tranking\tprojection\n";
 constexpr unsigned capacity = 32;
 constexpr const char* labels[] = {"input", "prefix", "singles", "pairs", "triples", "joint"};
 
@@ -240,7 +241,8 @@ struct study {
   size_t omission_tests{}, products{}, product_strict{}, combined{};
   uint64_t menu_work{}, bank_work{}, transfer_work{};
   hash_text best_pin{}, absent_pin{}, receipt_pin{};
-  bool automatic{}, queued{};
+  bool automatic{}, queued{}, projected{};
+  byte_sink projection{};
 
   bool invalid(size_t id, const char* message) noexcept {
     return err.code != errc::none ? false : s.invalid(id, message);
@@ -360,7 +362,7 @@ struct study {
     unsigned prefix{};
     stage results[6]{};
     unsigned grow{}, bundle{}, spare{}, omissions{}, fixed{};
-    bool combine{};
+    bool combine{}, bare{};
     size_t provisional{}, refine_limit{};
     question reserve[capacity]{};
     question_set pool{panel.memory};
@@ -531,15 +533,28 @@ struct study {
 
     // Check an entire disjoint assignment again, with all positive and
     // negative choices present. Only strict prices remove a branch.
-    bool signed_price(string_view name, string_view value, bool& strict) noexcept {
+    bool signed_price(string_view name, string_view value, bool& strict,
+                      ranked* score = nullptr) noexcept {
       const auto before = s.work.used;
       transfer_receipt claim{panel.bank};
       buffer<repack_term> proposal{s.memory, true};
       claim.proposal = &proposal;
-      if (!price_transfer(s.input, s.ceiling, s.plan, s.price, s.state, s.need(), s.avoid(),
-                          s.memory, s.work, claim, s.err)) return false;
+      joint_state conditioned{s.memory};
+      if (panel.projected) {
+        const auto out = panel.projection;
+        state_projection test{s};
+        if (!write_uint(out, panel.joint_tests + 1) || !s.number(out, box) || !s.number(out, pieces_seen) ||
+            !out.write("\t") || !(bare ? out.write("-\n") : test.condition(conditioned, out))) return false;
+      }
+      if (!price_transfer(s.input, s.ceiling, s.plan, s.price, panel.projected && !bare ? conditioned : s.state,
+                          s.need(), s.avoid(), s.memory, s.work, claim, s.err)) return false;
       const auto delta = s.work.used - before;
       strict = claim.kind == "dual" || claim.kind == "direct";
+      if (score) {
+        *score = {0, claim.numerator, claim.denominator};
+        if (__uint128_t(claim.direct) * score->den > __uint128_t(score->num) * claim.direct_den)
+          *score = {0, claim.direct, claim.direct_den};
+      }
       ++panel.joint_tests;
       panel.joint_strict += strict;
       panel.joint_work += delta;
@@ -698,12 +713,141 @@ struct study {
              split(order, size, mask, "rare_first", true, live, true);
     }
 
+    // Same omission and deletion budget for the three ordering arms.
+    // Probe all singleton bans at this very piece. A high singleton
+    // price and low yes mass both favor retaining that literal.
+    bool ranked_deletions(const question* order, unsigned size, string_view policy,
+                          unsigned& mask) noexcept {
+      ranked scores[capacity]{};
+      unsigned rank[capacity]{}, sequence[capacity]{};
+      for (unsigned j = 0; j < size; ++j) {
+        bool closed{};
+        if (!s.child(order[j].mask, false, [&]() noexcept {
+              return signed_price(order[j].name, "singleton", closed, &scores[j]);
+            })) return false;
+      }
+      if (!s.work.take(size * size)) return false;
+      for (unsigned j = 0; j < size; ++j) {
+        unsigned price_rank{};
+        for (unsigned i = 0; i < size; ++i) {
+          const auto x = __uint128_t(scores[i].num) * scores[j].den;
+          const auto y = __uint128_t(scores[j].num) * scores[i].den;
+          price_rank += x < y || (x == y && i < j);
+        }
+        rank[j] = policy == "price" ? price_rank : policy == "blend" ? price_rank + j : j;
+        auto at = j;
+        while (at && rank[sequence[at - 1]] > rank[j]) {
+          sequence[at] = sequence[at - 1];
+          --at;
+        }
+        sequence[at] = j;
+      }
+      for (unsigned j = 0; j + 1 < size; ++j) {
+        const auto i = sequence[j];
+        const auto smaller = mask & ~(1u << i);
+        bool closed{};
+        if (!bundle_test(order, size, smaller, order[i].name, closed, "rare")) return false;
+        if (closed) mask = smaller;
+      }
+      return true;
+    }
+
+    // Multistate projections need not fit the binary 32-literal menu.
+    // Order all two-sided supports, including derived-state unions.
+    bool projected_queue(string_view ranking, string_view policy, uint64_t before) noexcept {
+      bare = policy == "bare";
+      struct candidate { size_t row; bool dropped; };
+      buffer<candidate> rows{s.memory, true};
+      const auto n = pool.rows.size();
+      if (!s.work.take(n) || !rows.resize(n, s.err)) return false;
+      for (size_t j = 0; j < n; ++j) {
+        const auto& item = pool.rows[j];
+        size_t k = j;
+        while (k) {
+          if (!s.work.take()) return false;
+          const auto& other = pool.rows[rows[k - 1].row];
+          int cmp{};
+          if ((ranking == "chart" && !s.totals.compare(item.yes_cells, other.yes_cells, cmp)) ||
+              (!cmp && !s.totals.compare(item.yes_mass, other.yes_mass, cmp))) return false;
+          if (cmp < 0) break;
+          rows[k] = rows[k - 1];
+          --k;
+        }
+        rows[k] = {j, false};
+      }
+      ++panel.refined;
+      panel.menu_work += s.work.used - before;
+      auto keep = [&]() noexcept { return panel.count(5, results[5], box); };
+      if (!n) return keep();
+      const auto rn = s.required.size(), bn = s.forbidden.size();
+      bool closed{};
+      auto test = [&](size_t head, size_t skip, string_view kind, size_t stop = 0) noexcept {
+        ++panel.omission_tests;
+        if (!s.work.take(n - head)) return false;
+        for (size_t k = head; k < n; ++k)
+          if (k != skip && (!stop || k < skip || k >= stop) && !rows[k].dropped &&
+              !s.append(s.forbidden, pool.masks.data() + pool.rows[rows[k].row].begin)) return false;
+        char tag[32]{};
+        const auto label = skip == n ? string_view{"-"} : named(tag, pool.rows[rows[skip].row]).name;
+        return signed_price(label, kind, closed) && s.forbidden.resize(bn, s.err);
+      };
+      if (!test(0, n, "rare")) return false;
+      if (!closed) return keep();
+      ++panel.rare_hits;
+      size_t low{}, high = n;
+      if (policy != "linear") {
+        while (low + 1 < high) {
+          const auto mid = low + (high - low) / 2;
+          if (!test(mid, mid - 1, "jump")) return false;
+          if (closed) low = mid;
+          else high = mid;
+        }
+      }
+      if (policy == "blocks") {
+        // If a strict certificate survives a whole contiguous deletion,
+        // skip its descendants. A failed test only splits the proposal.
+        const auto drop = [&](auto& self, size_t begin, size_t end) noexcept -> bool {
+          if (begin == end) return true;
+          if (!test(low, begin, "block", end)) return false;
+          if (closed) {
+            if (!s.work.take(end - begin)) return false;
+            for (auto k = begin; k < end; ++k) rows[k].dropped = true;
+            return true;
+          }
+          if (begin + 1 == end) return true;
+          const auto mid = begin + (end - begin) / 2;
+          return self(self, begin, mid) && self(self, mid, end);
+        };
+        if (!drop(drop, low + 1, n)) return false;
+      } else {
+        const auto first = policy == "linear" ? 0 : low + 1;
+        const auto limit = policy == "linear" ? n - 1 : n;
+        for (size_t k = first; k < limit; ++k) {
+          if (!test(low, k, "rare")) return false;
+          rows[k].dropped = closed;
+        }
+      }
+      for (size_t k = low; k < n; ++k) {
+        if (!s.work.take()) return false;
+        if (rows[k].dropped) continue;
+        char tag[32]{};
+        const auto q = named(tag, pool.rows[rows[k].row]);
+        if (!s.child(q.mask, true, [&]() noexcept {
+              natural yes{};
+              if (!s.intersect(rn, yes)) return false;
+              return !yes.count || (signed_price(q.name, "rare_first", closed) && (closed || keep()));
+            }) || !s.append(s.forbidden, q.mask)) return false;
+      }
+      return s.forbidden.resize(bn, s.err);
+    }
+
     // All questions are priced and counted at the current piece. The
     // yes counts in this pool already incorporate the inherited bans.
     bool queued(string_view ranking, string_view policy) noexcept {
       const auto before = s.work.used;
       if (!questions(s.input, s.state, s.need(), s.avoid(), results[0].mass,
                      s.job.opts.max_limbs, s.totals, s.memory, s.work, pool, s.err)) return false;
+      if (panel.projected) return projected_queue(ranking, policy, before);
       unsigned size{};
       size_t rows[capacity]{};
       for (size_t j = 0; j < pool.rows.size(); ++j) {
@@ -760,10 +904,10 @@ struct study {
           if (!bundle_test(order, size, smaller, order[j].name, closed, "rare")) return false;
           if (closed) mask = smaller;
         }
-      } else {
+      } else if (policy == "linear") {
         omissions = capacity;
         if (!reduce(order, size, false, "rare", mask)) return false;
-      }
+      } else if (!ranked_deletions(order, size, policy, mask)) return false;
       unsigned live{};
       return split(order, size, mask, "rare_first", true, live, true);
     }
@@ -1048,7 +1192,8 @@ struct study {
     // Replay charges the read-back of each saved artifact. Exclude that
     // I/O from the deterministic ledger, while keeping it on the job meter.
     transfer_work = work.used - start;
-    queued = text.starts_with(queue_header);
+    projected = text.starts_with(projection_header);
+    queued = projected || text.starts_with(queue_header);
     supplied = text.starts_with(supplied_header);
     adaptive = text.starts_with(adaptive_header);
     matched = adaptive || supplied || text.starts_with(matched_header);
@@ -1068,7 +1213,11 @@ struct study {
                            "numerator\tdenominator\tbase\tdirect_n\tdirect_d\twork\tcertificate\n") &&
                (queued ? job.artifact("/transfer-queue.tsv", [&](byte_sink c) noexcept {
                  automatic = true;
-                 return queue(text, c);
+                 if (!projected) return queue(text, c);
+                 return job.artifact("/transfer-projection.tsv", [&](byte_sink d) noexcept {
+                   projection = d;
+                   return d.write("proof\tbox\tpiece\tpositive\n") && queue(text, c) && d.flush();
+                 });
                }) : run_boxes(text, seen));
       });
     });
@@ -1078,7 +1227,7 @@ struct study {
   // ledger is necessary to identify the pieces and retain their exterior.
   bool queue(string_view text, byte_sink out) noexcept {
     const auto start = work.used;
-    if (!digest(text, receipt_pin) || !reader.header(text, queue_header) ||
+    if (!digest(text, receipt_pin) || !reader.header(text, projected ? projection_header : queue_header) ||
         !out.write("box\tpiece\tranking\tpolicy\tpieces\tmass\tmax_cells\tprobes\tpricing_work\twork\n"))
       return false;
     s.families = pieces;
@@ -1107,7 +1256,8 @@ struct study {
       if (!reader.row(text, f) || !premise::number(f[0], box) || !box || box > SIZE_MAX ||
           !premise::number(f[1], id) || !id || id > SIZE_MAX ||
           (f[6] != "mass" && f[6] != "chart") ||
-          (f[7] != "linear" && f[7] != "jump") ||
+          (f[7] != "linear" && f[7] != "jump" &&
+           (projected ? f[7] != "blocks" && f[7] != "bare" : f[7] != "price" && f[7] != "rank" && f[7] != "blend")) ||
           !work.take(s.seeds.roots.size())) return invalid(selected, "invalid queue entry");
       size_t i{};
       while (i < s.seeds.roots.size() && s.seeds.roots[i].leaf != box) ++i;
@@ -1310,6 +1460,7 @@ struct study {
         .field("pricing_work", all[end].pricing).field("transfer_work", transfer_work);
     if (custom) j.field("overrides", custom);
     if (supplied) j.field("supplied", true);
+    if (projected) j.field("projection", true);
     if (queued) j.field("scope", "queue").field("omission_tests", omission_tests);
     if (adaptive || queued) j.field("refined", refined).field("rare_hits", rare_hits);
     if (matched || job.opts.reverse_delete) j.field("reverse_delete", job.opts.reverse_delete);

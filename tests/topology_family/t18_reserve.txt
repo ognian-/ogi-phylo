@@ -1,0 +1,14 @@
+Follow-up after seeing T18. Freeze before generating continuation walks.
+Keep 16 new named productions and three continuing trees per six-donor group.
+Same neutral walk rule as before. Use 30 new T18 de novo d10 lineages at
+12, 6 and 0 successful steps from the end. Use independent random resolutions
+of the d2, d5, d6 and d10 binary plateaus. Each cohort supplies five groups.
+Group correlated outcomes by source. Primary comparison at +12 is historical
+packet pricing with and without reserving the minimum number of splits to
+reproduce the best price attainable within the 16-record prefix budget.
+Score comes first, named volume on ties second. Direct uses the last prefix
+frame, history averages the first, middle and last. Both share up to 48
+packets and identical scans. Also compare uniform, support, reserve alone
+with random fill and reserve plus support. Preserve the controls when no
+price change is available. Report all wins, ties and losses, overhead,
+false strict predictions and a fresh exact 16-record oracle at evaluation.

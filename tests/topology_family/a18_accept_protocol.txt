@@ -1,0 +1,27 @@
+A18 d10 prospective acquisition lock, 22 December 2026.
+Freeze before candidate nominations. All raw menus use 297 tips and reference edge.
+J starts from the A17 joint reprice. N1 through N4 use one A16 expansion with
+pooled founder indices 0 16 32 105 109 113 117 plus offsets 0 through 3.
+New paired NNI offers use one unseen middle span and one coherent exterior.
+Retain first encounter per span, with distinct held-out fresh spans between
+panels in order J,N1,N2,N3,N4. Exclude all A17 selected scout middle spans.
+Keep neutral offers and immediately surface any improving witness. Draw
+up to 2,000,000 moves, cap J at 32,768 and each control at 4096 offers.
+Use a fixed SplitMix64 sequence starting at 1801000+panel number, uniformly
+sampled live parent state with an internal child, parent rule, rotatable
+orientation, child rule, moving side. All panels use identical rules.
+Freeze all candidates, boundary features and static rankings before revealing
+any new grammar or evaluating the held-out neutral menu.
+
+Primary outcome is exact additional distinct 629 trees at protected incumbent
+and 16,64,256 and 1024 purchases or all offers if fewer. Also report full
+incidence, standalone yield, exterior gains, overlap vs direct, and the extra
+coverage possible by mixing menus. Preserve all old splits throughout.
+Tie break by original order. Compare first encounter, reproducible shuffle,
+direct raw witness (old parent outside times three raw child inside counts),
+inside counts only, old whole-clade inside times outside, updated clade ranking
+after every batch, and a full-response derivative reference. The latter requires
+the entire enlarged grammar. This is a prospective record of volume on one
+alignment after conditioning on neutral feasibility. It cannot measure strict
+price gains or transfer to a different alignment. Temporal rank changes,
+counterexamples and follow-up diagnostics are exploratory.

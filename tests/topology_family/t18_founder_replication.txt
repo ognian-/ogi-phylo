@@ -1,0 +1,17 @@
+T18 prospective replication, after observing the main 341xx cohort
+
+Additional UPGMA de novo d10 tie seeds 34301..34312 inclusive.
+No change to the single-founder or TBR policies. No replacements.
+Use exactly the T17 dictionary trained before the main T18 panel.
+Fix the T18 walk code to SHA-256
+858ea1c957e583251f72b69c6e5a5c0c24d9b3db691102998a7b9c16cfb1958e
+Use median historical step, ties by descending total gain and address,
+reopening every legal address after each strict improvement. Repeat full
+passes until flat. Compare against identical acceptance and probes in a
+fixed seeded shuffle order. Resume native TBR to the first flat scan.
+Compare summed native scans, work, final scores and any regression in
+each of the twelve against the ordinary TBR baseline. Repeat first
+address and XY forecasts. Anticipate at least 75% fewer native scans in
+aggregate and fewer scans than the shuffled schedule. Count increases in
+terminal score without concession. Total work must separately include
+memory bookkeeping. No end-to-end speed claim.

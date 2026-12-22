@@ -38,6 +38,8 @@
 
 [A17 and B17](../../publication/A17-B17.md) tighten the native optimum-count upper bounds on [d2](../../publication/A17-d2.md) and [d6](../../publication/A17-capacity.md) to 8.566979 × 10¹⁷⁵ and 1.569362 × 10⁷². The [joint d10 grammar](../../publication/A17-expansion.md) reaches 1.643694 × 10¹²² named trees at 629. No single rooted NNI on these trees scores 628. The [unrestricted interval](../../publication/A17-transfer.md) remains 628–629. [Retention experiments](../../publication/T17-retention.md) measure how strongly a stored split can matter later.
 
+[A18 and B18](../../publication/A18-B18.md) verify optimum-count upper bounds of 2.450767 × 10¹⁶¹ on [d2](../../publication/A18-d2.md) and 5.623048 × 10⁶⁹ on [d6](../../publication/A18-capacity.md). The [larger d10 grammar](../../publication/A18-pool.md) contains 3.353064 × 10¹²² named trees at 629. The [signed multistate ledger](../../publication/A18-transfer.md) reduces potential score-628 candidates by a factor of 11.22. The [storage experiment](../../publication/T18-memory.md) carries score-saving productions through moving plateaus.
+
 ## Exactly what gets counted
 
 The supplied `partitioned-parsimony` package keeps the **leaf names**. “Unlabeled” applies to internal vertices. We count unordered rooted binary topologies, once per distinct set of named clades. Swapping the two children or choosing another optimal ancestral assignment adds nothing. Identical sequences under different names remain distinct leaves. Forgetting the leaf names would define a different output.

@@ -28,6 +28,7 @@ struct junction_cover {
   event_cover result{};
   natural factor{};
   mask all{};
+#include "topology_family_interface_spectrum.hpp"
 
   bool project(const uint64_t* key, mask& x) noexcept {
     x = 0;
@@ -70,6 +71,7 @@ struct junction_cover {
     result.terminals = leaves.size();
     if (leaves.size() > 126 || leaves.size() < 3 || b.sites > UINT64_MAX / 1024)
       return b.invalid("unsupported event cover dimensions");
+    if (e.job.opts.spectrum && !order_terminals()) return false;
     uint64_t best = UINT64_MAX;
     if (!work.take(b.rows.size() - b.outer)) return false;
     for (size_t i = b.outer; i < b.rows.size(); ++i)
@@ -169,6 +171,7 @@ struct junction_cover {
       if (floor > 3) return b.invalid("empty child state union");
       result.base += floor;
       if (floor == 1 && !classify(s, seen)) return false;
+      if (floor == 1 && e.job.opts.spectrum && !collect(s, seen)) return false;
     }
     result.events = events.size();
     if (result.base + result.sites > e.ceiling) result.target = result.base + result.sites - e.ceiling;
@@ -179,8 +182,7 @@ struct junction_cover {
   // (2(h-k)-3)!! refinements. Crossing selections give zero. In a
   // compatible hierarchy moving all excess degree to one vertex
   // maximizes the product of odd double factorials.
-  bool upper(natural& total) noexcept {
-    const auto target = result.target;
+  bool upper(natural& total, size_t target, const spectrum_anchor* mark = nullptr) noexcept {
     if (result.base > e.ceiling) return true;
     if (target > 128) return b.invalid("event threshold too large");
     const auto width = target + 1;
@@ -198,7 +200,7 @@ struct junction_cover {
       for (auto& x : next) x = {};
       if (!math.one(counts[0])) return false;
       for (const auto& event : events) {
-        if (event.owner != owner) continue;
+        if (event.owner != owner || !event.weight) continue;
         if (!work.take(cap * width)) return false;
         for (size_t k = cap; k; --k)
           for (size_t j = 0; j <= target; ++j) {
@@ -216,6 +218,9 @@ struct junction_cover {
         if (!math.literal(2 * h - 3, v) || !math.mul(trees, v, trees)) return false;
         if (g - h <= cap) ways[g - h] = trees;
       }
+      if (mark && nodes[owner].cut == mark->owner)
+        for (size_t k = 0; k <= cap; ++k)
+          if (!conditioned(g + 1, k, *mark, ways[k])) return false;
       if (!work.take(width * width * (cap + 1))) return false;
       for (size_t k = 0; k <= cap; ++k)
         for (size_t j = 0; j <= target; ++j) {
@@ -236,12 +241,13 @@ struct junction_cover {
   }
   bool run() noexcept {
     natural bound{};
-    if (!terminals() || !sites() || !upper(bound) || !b.math.import_count(math, bound, result.estimate))
+    if (!terminals() || (e.job.opts.spectrum && !prepare_anchors()) ||
+        !sites() || !upper(bound, result.target) || !b.math.import_count(math, bound, result.estimate))
       return false;
     int cmp{};
     if (!b.math.compare(result.estimate, b.upper, cmp)) return false;
     result.upper = cmp < 0 ? result.estimate : b.upper;
-    return b.push(b.panel.covers, result);
+    return b.push(b.panel.covers, result) && (!e.job.opts.spectrum || spectrum());
   }
 };
 
