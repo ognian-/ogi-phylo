@@ -9,6 +9,15 @@ struct restricted_menu {
   buffer<uint64_t> all{p.memory, true}, charges{p.memory, true};
   uint16_t disjoint[16]{};
 
+  // Optional monotone menu update. A previous price quotient is unsafe
+  // after enlarging its exterior test domain, even with no new children.
+  struct change { bool added{}, inner{}, outer{}, refresh{}; };
+  struct counters {
+    uint64_t inner{}, outer{}, direct{}, outside_only{}, repriced{}, stable{}, work{};
+  };
+  buffer<uint16_t> inside_domain{p.memory, true}, outside_domain{p.memory, true};
+  buffer<change> changed{p.memory, true};
+
   static unsigned base(const uint64_t* profile, size_t k) noexcept {
     return unsigned(profile[k / 16] >> (4 * (k % 16))) & 15;
   }
@@ -17,12 +26,16 @@ struct restricted_menu {
 
   // Propagate all alternatives at one site, before cost minimization or
   // dominance. A bit position in a domain names a nonempty four-base mask.
-  bool extend(uint16_t* dst, const uint16_t* a, const uint16_t* b) noexcept {
+  bool extend(uint16_t* dst, const uint16_t* a, const uint16_t* b, bool* grew = nullptr) noexcept {
     if (!p.work.take(p.active)) return false;
     for (size_t s = 0; s < p.active; ++s) {
       const unsigned x = a[s], y = b[s];
       if (!x || !y) continue;
-      if (x == y && single(x)) { dst[s] |= uint16_t(x); continue; }
+      if (x == y && single(x)) {
+        if (grew && (x & ~dst[s])) *grew = true;
+        dst[s] |= uint16_t(x);
+        continue;
+      }
       if ((!single(x) || !single(y)) &&
           !p.work.take(uint64_t(__builtin_popcount(x)) * __builtin_popcount(y))) return false;
       unsigned additions{};
@@ -33,6 +46,7 @@ struct restricted_menu {
           additions |= bit(m & n ? m & n : m | n);
         }
       }
+      if (grew && (additions & ~dst[s])) *grew = true;
       dst[s] |= uint16_t(additions);
     }
     return true;
@@ -69,16 +83,76 @@ struct restricted_menu {
             (r.a >= p.n && !extend(outer(r.a), outer(m), inner(r.b))) ||
             (r.b >= p.n && !extend(outer(r.b), outer(m), inner(r.a)))) return false;
       }
-      if (!p.work.take(stride * 16)) return false;
-      sites[m].begin = track.size();
-      for (size_t k = 0; k < p.active; ++k) {
-        const auto options = outer(m)[k];
-        unsigned u{};
-        for (unsigned d = options; d; d &= d - 1) u |= unsigned(__builtin_ctz(d));
-        all[m * p.width + k / 16] |= uint64_t(u) << (4 * (k % 16));
-        if (!single(options) && !p.push(track, variable{k, options})) return false;
+      if (!describe(m, outer(m), stride)) return false;
+    }
+    if (p.job.opts.update_menu) {
+      inside_domain = static_cast<buffer<uint16_t>&&>(inside);
+      outside_domain = static_cast<buffer<uint16_t>&&>(outside);
+    }
+    return true;
+  }
+
+  bool describe(size_t m, const uint16_t* domain, size_t stride) noexcept {
+    if (!p.work.take(stride * 16)) return false;
+    sites[m].begin = track.size();
+    for (size_t k = 0; k < p.active; ++k) {
+      const auto options = domain[k];
+      unsigned u{};
+      for (unsigned d = options; d; d &= d - 1) u |= unsigned(__builtin_ctz(d));
+      all[m * p.width + k / 16] |= uint64_t(u) << (4 * (k % 16));
+      if (!single(options) && !p.push(track, variable{k, options})) return false;
+    }
+    sites[m].end = track.size();
+    return true;
+  }
+
+  template<class T>
+  bool grow(buffer<T>& values, size_t size) noexcept {
+    const auto copy = size > values.capacity() ? values.size() : 0;
+    return p.work.take(size - values.size() + copy) && values.resize(size, p.err);
+  }
+
+  bool advance(const buffer<uint64_t>& labels, size_t previous, counters& counts) noexcept {
+    const auto stride = p.active ? p.active : size_t{1};
+    const auto old = sites.size(), n = p.clades.size();
+    uint64_t space{}, width{};
+    if (!checked_mul(n, stride, space) || !checked_mul(n, p.width, width) ||
+        space > SIZE_MAX || width > SIZE_MAX) return p.invalid("updated domain size overflow");
+    changed.clear();
+    if (!p.resize(changed, n) || !grow(inside_domain, space) || !grow(outside_domain, space) ||
+        !grow(all, width) || !grow(sites, n)) return false;
+    const auto inner = [&](size_t i) noexcept { return inside_domain.data() + i * stride; };
+    const auto outer = [&](size_t i) noexcept { return outside_domain.data() + i * stride; };
+    // A site-mask fact has an acyclic justification. A new justification
+    // starts at a new split or uses at least one newly derived input fact.
+    for (auto m : labels) {
+      auto& c = changed[m];
+      if (!p.work.take()) return false;
+      for (auto j = p.clades[m].head; j != nil; j = p.splits[j].next) {
+        const auto r = p.splits[j];
+        if (!p.work.take()) return false;
+        c.added |= j >= previous;
+        if ((j >= previous || changed[r.a].inner || changed[r.b].inner) &&
+            !extend(inner(m), inner(r.a), inner(r.b), &c.inner)) return false;
       }
-      sites[m].end = track.size();
+      counts.inner += c.inner;
+      counts.direct += c.added;
+    }
+    for (size_t i = labels.size(); i--;) {
+      const auto m = labels[i];
+      if (!p.work.take()) return false;
+      const auto grew = changed[m].outer;
+      if ((grew || m >= old) && !describe(m, outer(m), stride)) return false;
+      counts.outer += grew;
+      counts.outside_only += grew && !changed[m].added && !changed[m].inner;
+      for (auto j = p.clades[m].head; j != nil; j = p.splits[j].next) {
+        const auto r = p.splits[j];
+        if (!p.work.take() ||
+            (r.a >= p.n && (grew || j >= previous || changed[r.b].inner) &&
+             !extend(outer(r.a), outer(m), inner(r.b), &changed[r.a].outer)) ||
+            (r.b >= p.n && (grew || j >= previous || changed[r.a].inner) &&
+             !extend(outer(r.b), outer(m), inner(r.a), &changed[r.b].outer))) return false;
+      }
     }
     return true;
   }

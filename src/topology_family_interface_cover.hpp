@@ -252,8 +252,12 @@ struct junction_cover {
 };
 
 #include "topology_family_interface_compatible.hpp"
+#include "topology_family_interface_thresholds.hpp"
 
 bool branch::cover() noexcept {
   junction_cover proof{*this};
-  return proof.run() && (!e.job.opts.compatible || compatible_job{proof}.run());
+  if (!proof.run()) return false;
+  if (!e.job.opts.compatible) return true;
+  compatible_job chart{proof};
+  return chart.run() && (!e.job.opts.thresholds || threshold_job{proof}.run(chart.result));
 }

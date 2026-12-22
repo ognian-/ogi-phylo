@@ -1,0 +1,17 @@
+case	reason
+width	expected one to 32 increasing pivot sites in range
+out-of-order	expected one to 32 increasing pivot sites in range
+duplicate	duplicate pivot support
+missing	expected at least two tight pivot supports
+unknown	unknown pivot premise
+polarity	duplicate or contradictory pivot clade
+cross	crossing required pivot clades
+foreign	invalid inherited mask width
+early	work limit reached
+late	work limit reached
+memory	owned-memory budget exceeded
+RESULT.json	canonical replay differs from saved result
+pivot-scan.tsv	canonical replay differs from saved result
+pivot-options.tsv	canonical replay differs from saved result
+pivot-cuts.tsv	canonical replay differs from saved result
+stale	canonical replay differs from saved result

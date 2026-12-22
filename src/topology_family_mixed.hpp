@@ -55,7 +55,7 @@ inline bool weighted_capacity(run& job, family_math& math, const polynomial& his
                               const exception* events, size_t count, uint64_t estimate,
                               uint64_t ceiling, size_t order, natural& best,
                               size_t& selected, size_t& prefix) noexcept {
-  if (order < 1 || order > 6 || hist.degree > max_degree || count > UINT64_MAX - estimate)
+  if (order < 1 || order > 11 || hist.degree > max_degree || count > UINT64_MAX - estimate)
     return fail(job.err, errc::invalid_graph, count, "invalid mixed capacity dimensions");
   if (!job.work.take(count)) return false;
   for (size_t j = 1; j < count; ++j) {
@@ -75,7 +75,11 @@ inline bool weighted_capacity(run& job, family_math& math, const polynomial& his
       if (!hist.c[w].count) continue;
       const uint64_t need = target > w ? target - w : 0;
       const uint64_t square = w*(w-1)/2, cube = w*(w-1)*(w-2)/6;
+      // Policy 7 is the fourth factorial moment, policies 8..11
+      // add it to the third with weights 1,16,256,4096 respectively.
+      const uint64_t fourth = w < 4 ? 0 : cube*(w-3)/4;
       const uint64_t times = order == 1 ? w : order == 2 ? square :
+                             order == 7 ? fourth : order >= 8 ? cube + (fourth << (4*(order-8))) :
                              cube + (order <= 3 ? 0 : order == 4 ? 1 : order == 5 ? 4 : 16)*square;
       if (times && need > UINT64_MAX / times)
         return fail(job.err, errc::overflow, w, "mixed capacity price");

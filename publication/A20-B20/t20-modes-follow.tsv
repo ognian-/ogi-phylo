@@ -1,0 +1,9 @@
+method	stage	points	ties	more	fewer	log2ratio
+dmd-new	early	0	22	2	8	-3.8300750
+dmd-new	late	-1	23	4	8	-3.1158295
+dmd-price	early	0	24	1	12	-8.0264722
+dmd-price	late	0	24	3	7	-5.5849625
+rank-new	early	0	22	0	9	-5.1520031
+rank-new	late	-1	23	3	7	-3.4377576
+rank-price	early	0	24	1	13	-12.0768156
+rank-price	late	0	24	3	9	-8.6601500

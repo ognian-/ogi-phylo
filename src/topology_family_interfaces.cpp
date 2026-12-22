@@ -909,6 +909,46 @@ bool interface_panel::analyze_impl(size_t box, bool focus, const question_set& m
 bool interface_panel::report(byte_sink sink) noexcept {
   buffer<char> a{job.memory}, b{job.memory}, c{job.memory};
   if (!focused) return e.invalid(0, "no surviving focus for interfaces");
+  if (job.opts.thresholds) {
+    auto digits = [&](byte_sink s, natural v) noexcept {
+      buffer<char> d{job.memory, true};
+      return threshold_math.decimal(v, d) && s.write("\t") && s.write({d.data(), d.size()});
+    };
+    if (!job.artifact("/thresholds-cover.tsv", [&](byte_sink s) noexcept {
+          if (threshold_bounds.size() != boxes ||
+              !s.write("box\tA19\tlow\tfixed\tupper\twork\tjoins\n")) return false;
+          for (const auto& r : threshold_bounds)
+            if (!write_uint(s,r.box) || !digits(s,r.prior) || !digits(s,r.low) || !digits(s,r.fixed) ||
+                !digits(s,r.upper) || !e.number(s,r.work) || !e.number(s,r.joins) || !s.write("\n")) return false;
+          return true;
+        }) || !job.artifact("/thresholds-low.tsv", [&](byte_sink s) noexcept {
+          if (!s.write("box\tstage\tsite\tscore\ttarget\tmaximum\tforced\tfirm\tcuts\tdebit\tprevious\tupper\n"))
+            return false;
+          for (const auto& item : lows) {
+            const auto& r = item.row;
+            if (!write_uint(s,r.box) || !e.number(s,r.stage) || !e.number(s,r.site) || !e.number(s,item.score) ||
+                !e.number(s,r.target) || !e.number(s,r.maximum) || !e.number(s,r.forced) ||
+                !e.number(s,r.firm) || !e.number(s,r.cuts) || !e.number(s,r.debit) ||
+                !digits(s,item.previous) || !digits(s,item.upper) || !s.write("\n")) return false;
+          }
+          return true;
+        }) || !job.artifact("/thresholds-paths.tsv", [&](byte_sink s) noexcept {
+          if (!s.write("box\tprefix\tstage\ttarget\ttail\tone\ttwo\tthree\n")) return false;
+          for (const auto& r : paths) {
+            if (!write_uint(s,r.box) || !e.number(s,r.prefix) || !e.number(s,r.stage) ||
+                !e.number(s,r.target)) return false;
+            for (auto v : r.count) if (!digits(s,v)) return false;
+            if (!s.write("\n")) return false;
+          }
+          return true;
+        }) || !job.artifact("/thresholds-schedules.tsv", [&](byte_sink s) noexcept {
+          if (!s.write("box\treorder\torder\thigh_thresholds\tupper\n")) return false;
+          for (const auto& r : schedules)
+            if (!write_uint(s,r.box) || !e.number(s,r.reorder) || !e.number(s,r.order) ||
+                !e.number(s,r.thresholds) || !digits(s,r.upper) || !s.write("\n")) return false;
+          return true;
+        })) return false;
+  }
   if (job.opts.compatible) {
     if (!job.artifact("/compatible-cover.tsv", [&](byte_sink s) noexcept {
           if (compatibility.size() != boxes ||

@@ -1,0 +1,9 @@
+case	literal	reported	first_excess	second_excess	saving
+chain	1	1	0	0	1
+sibling	1	1	0	0	1
+fork	1	1	0	0	1
+chain_long	1	1	0	0	1
+fork_long	1	1	0	0	1
+chain_uphill	1	1	1	1	1
+fork_uphill	1	1	2	2	1
+control	0	0	0	0	0

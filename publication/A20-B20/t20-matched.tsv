@@ -1,0 +1,13 @@
+method	stage	groups	gain	wins	ties	losses	different
+dmd-new	early	24	0	1	22	1	10
+dmd-new	final	24	-1	0	23	1	10
+dmd-new	late	24	-1	0	23	1	10
+dmd-price	early	24	0	0	24	0	9
+dmd-price	final	24	0	0	24	0	9
+dmd-price	late	24	0	0	24	0	9
+rank-new	early	24	0	1	22	1	8
+rank-new	final	24	-1	0	23	1	8
+rank-new	late	24	-1	0	23	1	8
+rank-price	early	24	0	0	24	0	11
+rank-price	final	24	0	0	24	0	11
+rank-price	late	24	0	0	24	0	11

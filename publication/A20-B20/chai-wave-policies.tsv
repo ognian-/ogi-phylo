@@ -1,0 +1,17 @@
+group	cap	policy	cases	retained	cuts	options	work
+wave	1	enumeration	98	98	0	0	1286244898
+wave	8	enumeration	98	634	0	0	1286244898
+wave	1	shuffle	98	98	0	0	1286244898
+wave	8	shuffle	98	634	0	0	1286244898
+wave	1	charge	98	98	0	0	1286244898
+wave	8	charge	98	634	0	0	1286244898
+wave	1	raw	98	98	0	0	1286244898
+wave	8	raw	98	634	0	0	1286244898
+wave	1	bridge	98	98	0	0	1286244898
+wave	8	bridge	98	634	0	0	1286244898
+wave	1	cuts	98	98	0	0	1286244898
+wave	8	cuts	98	634	0	0	1286244898
+wave	1	options	98	98	0	0	1286244898
+wave	8	options	98	634	0	0	1286244898
+wave	1	greedy	98	98	0	0	1286244898
+wave	8	greedy	98	634	0	0	1286244898

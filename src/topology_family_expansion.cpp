@@ -463,15 +463,7 @@ struct price_chart {
     return true;
   }
 
-  bool solve(stats& info) noexcept {
-    info.parents = p.parents;
-    info.splits = p.splits.size();
-    buffer<uint64_t> labels{memory, true};
-    if (!p.resize(tmp, p.width) || !p.resize(spans, p.clades.size())) return false;
-    for (size_t i = 0; i < p.n; ++i) {
-      if (!make(i, p.tip(i), 0) || !p.push(kept, i)) return false;
-      spans[i] = {i, i + 1};
-    }
+  bool ordered(buffer<uint64_t>& labels) noexcept {
     for (size_t i = p.n; i < p.clades.size(); ++i) {
       // A splice-only child has no production in the unrestricted pool.
       if (!work.take()) return false;
@@ -482,8 +474,10 @@ struct price_chart {
           cmp = p.compare(a, b);
           return true;
         })) return false;
-    if (compressed() && !restricted.prepare(labels)) return false;
-    for (auto m : labels) if (!price(m, info)) return false;
+    return true;
+  }
+
+  bool choose_roots(stats& info) noexcept {
     const auto full = spans[p.root];
     for (size_t j = full.begin; j < full.end; ++j) {
       const auto id = kept[j];
@@ -497,16 +491,37 @@ struct price_chart {
       if (!p.fitch(profile(id), p.tip(p.n), nullptr, rows[id].cost, 0, cost)) return false;
       rows[id].live = cost == info.score;
     }
-    // Trace only tied accepting productions, then freeze this language.
-    for (size_t i = rows.size(); i--;) {
+    return true;
+  }
+
+  bool mark_live(size_t i) noexcept {
+    if (!rows[i].live) return true;
+    rows[i].frozen = rows[i].head;
+    for (size_t k = rows[i].head; k != nil; k = links[k].next) {
       if (!work.take()) return false;
-      if (!rows[i].live) continue;
-      rows[i].frozen = rows[i].head;
-      for (size_t k = rows[i].head; k != nil; k = links[k].next) {
-        if (!work.take()) return false;
-        rows[links[k].a].live = rows[links[k].b].live = true;
-      }
+      rows[links[k].a].live = rows[links[k].b].live = true;
     }
+    return true;
+  }
+
+#include "topology_family_reprice_update.inc"
+
+  bool solve(stats& info) noexcept {
+    info.parents = p.parents;
+    info.splits = p.splits.size();
+    buffer<uint64_t> labels{memory, true};
+    if (!p.resize(tmp, p.width) || !p.resize(spans, p.clades.size())) return false;
+    for (size_t i = 0; i < p.n; ++i) {
+      if (!make(i, p.tip(i), 0) || !p.push(kept, i)) return false;
+      spans[i] = {i, i + 1};
+    }
+    if (!ordered(labels)) return false;
+    if (compressed() && !restricted.prepare(labels)) return false;
+    for (auto m : labels) if (!price(m, info)) return false;
+    if (!choose_roots(info)) return false;
+    // Trace only tied accepting productions, then freeze this language.
+    for (size_t i = rows.size(); i--;)
+      if (!work.take() || !mark_live(i)) return false;
     original = links.size();
     return recount(info);
   }

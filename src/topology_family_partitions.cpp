@@ -327,3 +327,5 @@ bool run::equal_partitions() noexcept {
   });
 }
 }  // namespace matsen::larch3::family_commands
+
+#include "topology_family_partition_exchange.hpp"

@@ -202,7 +202,7 @@ struct credit_chart : cut_owner {
   }
   // Evaluate the optimum of the same decision DAG under each literal.
   // Scores are never clipped at the coefficient truncation threshold.
-  bool sensitivity(size_t root, compatible_stage& row) noexcept {
+  bool sensitivity(size_t root, compatible_stage& row, buffer<compatible_test>& out) noexcept {
     const auto base = states[root].best;
     if (!work.take(length*states.size())) return false;
     for (size_t j = 0; j < length; ++j) {
@@ -227,7 +227,7 @@ struct credit_chart : cut_owner {
       }
       const auto& z = states[root];
       // Temporarily store deficits from the unconstrained maximum.
-      if (!b.push(b.panel.removals, compatible_test{b.box, row.stage, cuts[j].original, cuts[j].weight,
+      if (!b.push(out, compatible_test{b.box, row.stage, cuts[j].original, cuts[j].weight,
                                                    base - z.omitted, base - z.included})) return false;
     }
     row.maximum += base;
@@ -235,7 +235,7 @@ struct credit_chart : cut_owner {
   }
   bool count(const spectrum_anchor* mark, compatible_stage& r, natural* global) noexcept {
     size_t root{};
-    if (!prepare(r.target) || !solve((cut_mask{1} << length)-1, root) || !sensitivity(root, r)) return false;
+    if (!prepare(r.target) || !solve((cut_mask{1} << length)-1, root) || !sensitivity(root, r, b.panel.removals)) return false;
     const auto size = (n+1)*(n+1);
     if (!work.take(size) || !refinements.resize(size, err)) return false;
     buffer<natural> totals{mem, true};

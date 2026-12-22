@@ -1,4 +1,5 @@
 #include "topology_family_marked.hpp"
+#include "topology_family_marked_power.hpp"
 
 namespace matsen::larch3::family_commands {
 namespace {
@@ -1001,6 +1002,255 @@ struct trial {
            series(policies) && series(selected_prefix);
   }
 
+  // A20. One compatible selection supplies both orders. The same
+  // homogeneous restriction is used for the winning-event comparison.
+  struct measure {
+    size_t positive{}, complete{};
+    mix::number all{};
+    natural raw{}, selected{}, cover{}, overlap{}, placement{}, conditioned{};
+  };
+  struct request {
+    mix::coloring color{};
+    measure amount[2]{};
+  } power[shortlist]{};
+  size_t requests{}, selections{};
+  marked_splits::polynomial fourth_counts[5]{}, fourth_policy{}, fourth_prefix{};
+  natural fourth_result{};
+  struct unit {
+    mix::shape tree{};
+    uint64_t scale[2]{};
+    unsigned active{};
+  };
+
+  bool fourth_domain() const noexcept {
+    // At A19 these ten boxes carry most remaining mass in both filters.
+    return job.opts.fourth && nodes.size()+4 <= mix::vertices &&
+           (targeted() || box == 10 || box == 12 || box == 13 || box == 14 ||
+            box == 125 || box == 126);
+  }
+
+  bool fourth_terms(const marked_splits::polynomial& full, buffer<unit>& units) noexcept {
+    mix::clique_walk walker{job};
+    walker.fixed = nodes.size();
+    for (size_t j = 0; j < nodes.size(); ++j) walker.clades[j] = nodes[j].mask;
+    for (const auto& edge : events) {
+      const auto& v = nodes[edge.at];
+      uint64_t side{};
+      if (!work.take(v.degree + 5*count + requests)) return false;
+      for (size_t j = 0; j < v.degree; ++j)
+        if (edge.side & bit(j)) side |= v.ports[j];
+      if (edge.side & bit(v.degree)) side ^= v.mask;
+      if (!side) return invalid("empty fourth moment split");
+      unsigned eligible{};
+      if (gates && targeted()) {
+        // Test the entire clade, including nested selected descendants.
+        // No additional terminal type can be needed after contraction.
+        bool simple = true;
+        for (auto bits = side; bits; bits &= bits-1)
+          for (unsigned g = gates == 1 ? 0u : 1u; g < (gates == 1 ? 1u : 5u); ++g)
+            if (filters[g].label[__builtin_ctzll(bits)] != filters[g].label[__builtin_ctzll(side)])
+              simple = false;
+        for (size_t j = 0; simple && j < requests; ++j) {
+          const auto& c = power[j].color;
+          if ((c.site == 1665 || c.site == 1035 || c.site == 1482) &&
+              (!(side & ~c.red) || !(side & ~c.blue))) eligible |= 1u << j;
+        }
+      }
+      if (!walker.add(side, edge.weight, eligible)) return false;
+    }
+    auto& engine = parent.engine;
+    auto visit = [&](const mix::shape& x, const mix::powers& weights, unsigned active) noexcept {
+      ++selections;
+      if (!work.take(3*requests)) return false;
+      for (size_t j = 0; j < requests; ++j) {
+        auto& next = power[j];
+        const mix::cumulative* values{};
+        if (!engine.evaluate(x, next.color, bit(count), values)) return false;
+        if (!values->c[0].n) { active &= ~(1u << j); continue; }
+        for (size_t i = 0; i < 2; ++i) {
+          const auto mult = weights.c[i+3];
+          if (!mult) continue;
+          auto& q = next.amount[i];
+          ++q.positive;
+          if (!engine.add_product(q.all, values->c[0], engine.literal(mult))) return false;
+        }
+      }
+      return !active || push(units, unit{x, {weights.c[3],weights.c[4]}, active});
+    };
+    if (!walker.run_all(visit)) return false;
+    for (size_t j = 0; j < requests; ++j) {
+      for (size_t i = 0; i < 2; ++i) {
+        auto& q = power[j].amount[i];
+        int cmp{};
+        if (!engine.write(q.all, math, q.raw) || !math.compare(q.raw, full.c[i+3], cmp)) return false;
+        if (cmp > 0) return invalid("restricted fourth moment exceeds total");
+        q.conditioned = q.raw;
+      }
+      if (included) {
+        int cmp{};
+        if (!math.compare(power[j].amount[0].raw, queries[j].third, cmp)) return false;
+        if (cmp || queries[j].color.site != power[j].color.site) return invalid("changed cubic volume");
+      }
+    }
+    return true;
+  }
+
+  // The gates and placement proofs are the same as in condition().
+  // Commit only terms fully processed by all gates. Unfinished terms
+  // retain their raw cubic and quartic amounts on the same restricted site.
+  bool fourth_gate(const buffer<unit>& units, size_t j) noexcept {
+    auto& engine = parent.engine;
+    auto& joint = parent.pairing;
+    const auto color = power[j].color;
+    struct contribution {
+      size_t id{};
+      mix::number raw{}, cover{}, overlap{}, placement{};
+    };
+    buffer<contribution> terms{job.memory, true};
+    if (!work.take(units.size() + count)) return false;
+    for (size_t i = 0; i < units.size(); ++i)
+      if ((units[i].active & (1u<<j)) && !push(terms, contribution{i})) return false;
+    if (terms.empty()) return true;
+    uint64_t r{}, h{};
+    if (gates == 4) {
+      for (size_t k = 0; k < count; ++k) {
+        if (filters[2].label[k] == 1) r |= bit(k);
+        if (leaves[k].mask[0] == 0x34108000000 && !leaves[k].mask[1] && !leaves[k].mask[2])
+          h |= bit(k);
+      }
+      if (size(r) != 1 || size(h) != 1) return invalid("missing fourth moment placement");
+    }
+    size_t done = terms.size();
+    for (unsigned g = gates == 1 ? 0u : 1u; g < (gates == 1 ? 1u : 5u); ++g) {
+      if (!joint.reset()) return false;
+      for (size_t k = 0; k < done; ++k) {
+        auto& t = terms[k];
+        const auto& x = units[t.id].tree;
+        if (!work.take(32)) return false;
+        const mix::cumulative* values{};
+        if (!t.raw.n) {
+          if (!engine.evaluate(x, color, bit(count), values)) return false;
+          t.raw = values->c[0];
+        }
+        mix::shape placed{};
+        if (g == 2) {
+          if (force(x, r, placed)) {
+            if (!engine.evaluate(placed, color, bit(count), values) ||
+                !engine.add_product(t.cover, values->c[0], engine.literal(1))) return false;
+          }
+        } else if (!joint.evaluate(x, color, bit(count), filters[g], t.cover)) {
+          if (!joint.capped) return false;
+          done = k;
+          break;
+        }
+        if (g == 1 && force(x, r, placed)) {
+          if (!joint.evaluate(placed, color, bit(count), filters[g], t.overlap)) {
+            if (!joint.capped) return false;
+            done = k;
+            break;
+          }
+        }
+        if (g == 4 && force(x, h, placed)) {
+          if (!engine.evaluate(placed, color, bit(count), values)) return false;
+          t.placement = values->c[0];
+        }
+      }
+    }
+    for (size_t i = 0; i < 2; ++i) {
+      auto& q = power[j].amount[i];
+      mix::number partial{}, cover{}, overlap{}, placement{};
+      for (size_t k = 0; k < done; ++k) {
+        const auto& t = terms[k];
+        const auto m = units[t.id].scale[i];
+        if (!m) continue;
+        ++q.complete;
+        const auto times = engine.literal(m);
+        if (!engine.add_product(partial, t.raw, times) || !engine.add_product(cover, t.cover, times) ||
+            !engine.add_product(overlap, t.overlap, times) ||
+            !engine.add_product(placement, t.placement, times)) return false;
+      }
+      int cmp{};
+      natural corrected{}, saving{};
+      if (!engine.write(partial, math, q.selected) || !engine.write(cover, math, q.cover) ||
+          !engine.write(overlap, math, q.overlap) || !engine.write(placement, math, q.placement) ||
+          !math.sub(q.cover, q.overlap, corrected) || !math.sub(corrected, q.placement, corrected) ||
+          !math.compare(corrected, q.selected, cmp)) return false;
+      if (cmp < 0 && (!math.sub(q.selected, corrected, saving) ||
+                      !math.sub(q.raw, saving, q.conditioned))) return false;
+    }
+    return true;
+  }
+
+  bool fourth(const marked_splits::polynomial& full, const marked_splits::polynomial& hist,
+              const marked_splits::polynomial& previous) noexcept {
+    buffer<exception> candidates{job.memory, true};
+    for (const auto& t : rates)
+      if (t.restricted && t.threshold == 2 && !insert_volume(candidates, t.site, t.mass[2])) return false;
+    for (const auto& t : candidates) {
+      if (requests >= shortlist) break;
+      for (const auto& c : colors) if (c.site == t.site) { power[requests++].color = c; break; }
+    }
+    if (!requests) return true;
+    if (included && included != requests) return invalid("changed fourth moment shortlist");
+    buffer<unit> units{job.memory, true};
+    if (!fourth_terms(full, units)) return false;
+    for (size_t j = 0; j < requests; ++j) if (!fourth_gate(units, j)) return false;
+    for (auto& p : fourth_counts) p.degree = excess.degree;
+    fourth_policy.degree = fourth_prefix.degree = excess.degree;
+    for (size_t d = 0; d <= excess.degree; ++d) {
+      auto best = previous.c[d];
+      size_t policy{}, prefix{};
+      for (size_t rule = 0; rule < 8; ++rule) {
+        const auto order = rule < 2 ? 3 : rule < 4 ? 7 : rule+4;
+        buffer<exception> list{job.memory, true};
+        for (size_t j = 0; j < requests; ++j) {
+          const auto& a = power[j].amount[0];
+          const auto& b = power[j].amount[1];
+          natural value = rule == 0 ? a.raw : rule == 1 ? a.conditioned :
+                          rule == 2 ? b.raw : b.conditioned;
+          if (rule >= 4) {
+            if (!scale(b.conditioned, uint64_t(1) << (4*(rule-4)), value) ||
+                !math.add(a.conditioned, value, value)) return false;
+          }
+          if (!insert_volume(list, power[j].color.site, value)) return false;
+        }
+        auto candidate = previous.c[d];
+        size_t used{}, length{};
+        int cmp{};
+        if (!mix::weighted_capacity(job, math, hist, list.data(), list.size(), base+asked+d,
+                                    parent.ceiling, order, candidate, used, length) ||
+            !math.compare(candidate, best, cmp)) return false;
+        if (rule < 4) fourth_counts[rule].c[d] = candidate;
+        if (cmp < 0) { best = candidate; policy = rule+1; prefix = length; }
+      }
+      fourth_counts[4].c[d] = best;
+      natural amount{};
+      if (!math.literal(policy, fourth_policy.c[d]) || !math.literal(prefix, fourth_prefix.c[d]) ||
+          !math.mul(excess.c[d], best, amount) || !math.add(fourth_result, amount, fourth_result)) return false;
+    }
+    return true;
+  }
+
+  bool fourth_ledger(natural a19) noexcept {
+    if (!digits(a19) || !number(selections) || !sink.write("\t")) return false;
+    if (!requests) return sink.write("-\t-\t-\t-\t-\t-\t-\t-");
+    for (size_t i = 0; i < requests; ++i) {
+      const auto& q = power[i];
+      if ((i && !sink.write(",")) || !write_uint(sink, q.color.site)) return false;
+      for (const auto& m : q.amount) {
+        if (!sink.write("/") || !write_uint(sink, m.positive) || !sink.write("/") ||
+            !write_uint(sink, m.complete)) return false;
+        const natural amounts[]{m.raw, m.selected, m.cover, m.overlap, m.placement, m.conditioned};
+        for (const auto& value : amounts) {
+          buffer<char> text{job.memory, true};
+          if (!math.decimal(value, text) || !sink.write("/") || !sink.write({text.data(), text.size()})) return false;
+        }
+      }
+    }
+    for (const auto& p : fourth_counts) if (!series(p)) return false;
+    return series(fourth_policy) && series(fourth_prefix);
+  }
+
   bool mixed_bounds(const marked_splits::polynomial& full, const marked_splits::polynomial& hist,
                     const marked_splits::polynomial& previous, natural (&weighted)[4],
                     marked_splits::polynomial& counts, marked_splits::polynomial& prefix,
@@ -1061,7 +1311,8 @@ struct trial {
           !math.add(weighted[3], term, weighted[3])) return false;
       allocation.c[d] = best;
     }
-    return !targeted() || winning(shapes, full, hist, allocation);
+    if (targeted() && !winning(shapes, full, hist, allocation)) return false;
+    return !fourth_domain() || fourth(full, hist, included ? budgets[2] : allocation);
   }
 
   bool mixed_ledger() noexcept {
@@ -1112,7 +1363,8 @@ struct trial {
              (!job.opts.capacity || (digits(a15) && digits(a15) && sink.write("\t-\t-\t-\t-\t-"))) &&
              (!job.opts.mixed || (digits(a15) && digits(a15) && digits(a15) && sink.write("\t-\t-\t-") &&
                                  digits(a15) && sink.write("\t-\t-\t-"))) &&
-             (!job.opts.winning || winning_ledger(a15)) && sink.write("\n");
+             (!job.opts.winning || winning_ledger(a15)) &&
+             (!job.opts.fourth || fourth_ledger(a15)) && sink.write("\n");
     }
     for (size_t j = 0; j <= order; ++j) {
       int cmp{};
@@ -1177,6 +1429,8 @@ struct trial {
     }
     const auto a18 = result;
     if (included) result = stages[2];
+    const auto a19 = result;
+    if (requests) result = fourth_result;
     return parent.output.import_count(math, result, bound) && sink.write("\texact") &&
            number(full.degree) && number(r9) && number(prefix) && digits(x) && digits(y) &&
            digits(result) && series(excess) && series(best) && series(full) && series(hist) &&
@@ -1187,7 +1441,8 @@ struct trial {
                  digits(proof[2]) && series(allocation) && series(orders) && series(lengths)) :
                 (digits(baseline) && digits(baseline) && sink.write("\t-\t-\t-") &&
                  digits(baseline) && sink.write("\t-\t-\t-"))))) &&
-           (!job.opts.winning || winning_ledger(a18)) && sink.write("\n");
+           (!job.opts.winning || winning_ledger(a18)) &&
+           (!job.opts.fourth || fourth_ledger(a19)) && sink.write("\n");
   }
 
   bool evaluate(natural& upper, natural* exact) noexcept {
@@ -1242,6 +1497,9 @@ bool marked_panel::header() noexcept {
        (local.job.opts.winning &&
         !exact_sink.write("\ta18_upper\tgates\twinning_events\tconditional_counts\tthird_counts"
                           "\twinning_counts\twinning_policy\twinning_prefix")) ||
+       (local.job.opts.fourth &&
+        !exact_sink.write("\ta19_upper\tselections\tfourth_events\tcubic_counts\tgated_cubic_counts"
+                          "\tfourth_counts\tgated_fourth_counts\tcombined_counts\tcombined_policy\tcombined_prefix")) ||
        !exact_sink.write("\n"))) return false;
   return sink.write("box\tclass\tports\tvertices\tbase\tquestions\tblocked\tomitted\tedges\trare"
                     "\tprefix\torder\tinteriors\tskeletons\tplain\tupper"

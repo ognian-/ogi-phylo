@@ -46,6 +46,25 @@ struct compatible_test {
   size_t weight{}, omitted{}, included{};
 };
 
+struct threshold_box {
+  size_t box{};
+  natural prior{}, low{}, fixed{}, upper{};
+  uint64_t work{}, joins{};
+};
+struct threshold_low {
+  compatible_stage row{};
+  size_t score{};
+  natural previous{}, upper{};
+};
+struct threshold_path {
+  size_t box{}, prefix{}, stage{}, target{};
+  natural count[4]{};
+};
+struct threshold_schedule {
+  size_t box{}, reorder{}, order{}, thresholds{};
+  natural upper{};
+};
+
 struct interface_panel {
   priced_extension& e;
   witness_panel witnesses{};
@@ -54,6 +73,11 @@ struct interface_panel {
   buffer<compatible_box> compatibility{job.memory};
   buffer<compatible_stage> stages{job.memory};
   buffer<compatible_test> removals{job.memory};
+  family_math threshold_math{job.memory, e.work, job.opts.max_limbs, 0, e.err};
+  buffer<threshold_box> threshold_bounds{job.memory};
+  buffer<threshold_low> lows{job.memory};
+  buffer<threshold_path> paths{job.memory};
+  buffer<threshold_schedule> schedules{job.memory};
   buffer<spectrum_bound> bounds{job.memory};
   buffer<spectrum_anchor> anchors{job.memory};
   regional_cache cache{job, e.input};

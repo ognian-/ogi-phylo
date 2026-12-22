@@ -125,7 +125,55 @@ struct menu_expansion {
     return true;
   }
 
-  bool load(byte_sink out) noexcept {
+  struct checkpoint {
+    stats panel{};
+    restricted_menu::counters updates{};
+  };
+  buffer<checkpoint> history{memory, true};
+
+  bool stage(price_chart& chart, size_t previous) noexcept {
+    checkpoint point{};
+    auto& current = point.panel;
+    auto& changes = point.updates;
+    const auto start = work.used;
+    if (history.empty()) {
+      if (!chart.solve(current)) return false;
+      changes.repriced = p.parents;
+    } else {
+      if (!chart.update(previous, current, changes)) return false;
+      const auto& prior = history[history.size() - 1].panel;
+      if (current.score > prior.score) return p.invalid("updated menu lost a feasible score");
+      if (current.score == prior.score) {
+        int comparison{};
+        if (!p.math.compare(current.count, prior.count, comparison)) return false;
+        if (comparison < 0) return p.invalid("updated menu lost accepting trees");
+      }
+    }
+    current.added = p.splits.size() - previous;
+    changes.work = work.used - start;
+    return p.push(history, point);
+  }
+
+  bool changes(byte_sink out) noexcept {
+    if (!out.write("menu\tadded\tinner_changed\touter_changed\tdirect\texterior_only\trepriced"
+                   "\tstable\treused\tjoins\twork\tscore\tnamed_count\tstates\trules\n")) return false;
+    size_t i{};
+    for (const auto& entry : history) {
+      auto& c = entry.updates;
+      auto& s = entry.panel;
+      p.digits.clear();
+      const auto number = [&](uint64_t x) noexcept { return out.write("\t") && write_uint(out, x); };
+      if (!work.take() || !p.math.decimal(s.count, p.digits) || !write_uint(out, ++i) || !number(s.added) ||
+          !number(c.inner) || !number(c.outer) || !number(c.direct) || !number(c.outside_only) ||
+          !number(c.repriced) || !number(c.stable) || !number(s.parents - c.repriced) ||
+          !number(s.joins) || !number(c.work) || !number(s.score) || !out.write("\t") ||
+          !out.write({p.digits.data(), p.digits.size()}) || !number(s.states) || !number(s.rules) ||
+          !out.write("\n")) return false;
+    }
+    return out.flush();
+  }
+
+  bool load(byte_sink out, price_chart* chart = nullptr) noexcept {
     buffer<uint8_t> list{memory, true};
     if (!topology_receipt_detail::load_bytes(job.opts.menus, list, work, err) ||
         !work.take(list.size()) || !out.write("menu\ttype\tsha256\trows\tlinks\tadded\n")) return false;
@@ -154,6 +202,10 @@ struct menu_expansion {
           !out.write(pin) || !out.write("\t") || !write_uint(out, parsed - rows) ||
           !out.write("\t") || !write_uint(out, link_count - count) || !out.write("\t") ||
           !write_uint(out, p.splits.size() - before) || !out.write("\n")) return false;
+      if (chart) {
+        raw = buffer<uint8_t>{};
+        if (!stage(*chart, before)) return false;
+      }
     }
     return (p.root != nil || p.invalid("empty named menu")) && out.flush();
   }
@@ -189,6 +241,7 @@ struct menu_expansion {
         .field("witness", job.opts.compact ? "restricted.pb" : iterations == 1 ? "repriced.pb" : "closure.pb")
         .field("witness_sha256", iterations == 1 ? initial_pin : final_pin)
         .key("named_count").string({p.digits.data(), p.digits.size()});
+    if (job.opts.update_menu) j.field("update_menu", true);
     return job.ranks(j, p.tips) && j.end().finish_line();
   }
 
@@ -311,7 +364,23 @@ struct menu_expansion {
     return true;
   }
 
+  bool incremental() noexcept {
+    price_chart chart{p};
+    if (!p.prepare() ||
+        !job.artifact("/menu-inputs.tsv", [&](byte_sink out) noexcept { return load(out, &chart); }) ||
+        !job.artifact("/menu-updates.tsv", [&](byte_sink out) noexcept { return changes(out); })) return false;
+    const auto& last = history[history.size() - 1].panel;
+    return chart.save("/restricted.tsv") && chart.materialize("/restricted.pb", last, initial_pin) &&
+           job.artifact("/batches.tsv", [&](byte_sink out) noexcept {
+             return out.write("iteration\tparents\tsplits\tjoins\tpeak\tdominated\tbest\toptimum\tlive_states"
+                              "\tlive_rules\troots\toriented\ttested\tadmitted\tadded\n") &&
+                    line(out, 1, last) && out.flush();
+           }) &&
+           job.artifact("/RESULT.json", [&](byte_sink out) noexcept { return summary(out, last, 1); });
+  }
+
   bool execute() noexcept {
+    if (job.opts.update_menu) return incremental();
     if (!p.prepare() || !job.artifact("/menu-inputs.tsv", [&](byte_sink out) noexcept {
           return load(out);
         })) return false;

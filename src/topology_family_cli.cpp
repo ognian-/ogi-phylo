@@ -90,6 +90,9 @@ constexpr char usage[] =
     "  plan-topologies --certificate DIR (--pressure-census | --pressure SIGNED.tsv) replays block slack at the certified lower endpoint.\n"
     "  --pressure-arm bridge|once-subsets|fixed-subsets|once|fixed selects the signed screen (default fixed).\n"
     "  --compatible extends --spectrum. --winning requires --mixed --overlaps.\n"
+    "  --thresholds extends --compatible. --fourth extends --winning.\n"
+    "  plan-topologies --pivot-blocks FILE explores single-column exchanges under explicit signed premises.\n"
+    "  --update-menu extends --menus --compact for incremental grammar updates.\n"
     "  --lazy-probes [--any-probe] searches --condition-probes for a witness.\n"
     "  --stream-suffix or --batch-suffix extends --contexts --generators.\n"
     "  --separators extends --shared-sides without a base. --intersection-sums requires --rectangle-base.\n"
@@ -146,6 +149,9 @@ bool options::parse(int argc, char** argv) noexcept {
     if (arg == "--pivot-partitions" && optimal && !pivot_partitions) { pivot_partitions = true; continue; }
     if (arg == "--block-ranges" && optimal && !block_ranges) { block_ranges = true; continue; }
     if (arg == "--pressure-census" && plan && !pressure_census) { pressure_census = true; continue; }
+    if (arg == "--thresholds" && plan && !thresholds) { thresholds = true; continue; }
+    if (arg == "--fourth" && plan && !fourth) { fourth = true; continue; }
+    if (arg == "--update-menu" && symbolic && !update_menu) { update_menu = true; continue; }
     if (arg == "--compatible" && plan && !compatible) { compatible = true; continue; }
     if (arg == "--winning" && plan && !winning) { winning = true; continue; }
     if (arg == "--lazy-probes" && plan && !lazy_probes) { lazy_probes = true; continue; }
@@ -308,6 +314,8 @@ bool options::parse(int argc, char** argv) noexcept {
       priority = argv[i];
     else if (arg == "--local-focus" && plan && !local_focus)
       local_focus = argv[i];
+    else if (arg == "--pivot-blocks" && plan && !pivot_blocks)
+      pivot_blocks = argv[i];
     else if (arg == "--pressure-arm" && plan && !pressure_arm)
       pressure_arm = argv[i];
     else if (arg == "--pressure" && plan && !pressure)
@@ -398,7 +406,11 @@ bool options::parse(int argc, char** argv) noexcept {
   }
   if ((pressure || pressure_census) && (!certificate || (pressure && pressure_census) ||
       slack || probes || frontier || reuse || if_better || priority || multiset)) return false;
-  if ((compatible && !spectrum) || (winning && !(mixed && overlaps)) ||
+  if ((pivot_blocks && (certificate || pressure || pressure_census || slack || probes || frontier ||
+                        reuse || if_better || priority || multiset)) ||
+      (thresholds && !compatible) || (fourth && !winning) ||
+      (update_menu && !(menus && compact && iterations == 1)) ||
+      (compatible && !spectrum) || (winning && !(mixed && overlaps)) ||
       (lazy_probes && !condition_probes) || (any_probe && !lazy_probes) ||
       ((stream_suffix || batch_suffix) && !generators) || (stream_suffix && batch_suffix) ||
       (intersection_sums && !rectangle_base) || (separators && (!shared_sides || rectangle_base)) ||
@@ -507,6 +519,9 @@ run::~run() {
                       "repriced.tsv", "repriced.pb", "batches.tsv", "acquired.tsv",
                       "interfaces-prices.tsv", "interfaces.json", "interfaces-pairs.tsv", "refined.tsv",
                       "overlaps.tsv", "distinguish.tsv", "stem-prices.tsv", "messages.tsv", "swaps.tsv", "witnesses.tsv",
+                      "thresholds-cover.tsv", "thresholds-low.tsv", "thresholds-schedules.tsv",
+                      "thresholds-paths.tsv", "pivot-scan.tsv", "pivot-cuts.tsv", "pivot-options.tsv",
+                      "menu-updates.tsv",
                       "compatible-cover.tsv", "compatible-search.tsv", "compatible-stages.tsv",
                       "partitions.tsv", "bridges.tsv", "resolutions.tsv", "projections.tsv", "sample.pb",
                       "restricted.tsv", "restricted.pb", "options.tsv", "partition-core.tsv", "site-ranges.tsv", "pressure-families.tsv", "pressure-steps.tsv",
@@ -993,6 +1008,7 @@ bool run::dispatch() noexcept {
   if (opts.tight) return tight_covers();
   if (opts.optimal) return optimal();
   if (opts.pressure || opts.pressure_census) return projection_pressure();
+  if (opts.pivot_blocks) return pivot_blocks();
   if (opts.plan) return hierarchy();
   if (opts.exchange) return exchange();
   if (opts.founders || opts.menus) return expansion();

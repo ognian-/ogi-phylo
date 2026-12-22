@@ -1,0 +1,38 @@
+T20 modes, archived lineages only for model fitting
+
+Training consists of T19 acquisition groups at steps 8 and 20 (six repeated
+lineage groups) and six perturbation groups on each of d2, d5, d6 and d10.
+Predict on all T20 groups before opening held labels. An alignment and its
+score certificate are known. External parent updates at offsets -4, -2
+and 0 are observable. The next update is +4. The menu and prices are from
+t20_menu. Events mean actual use of at least one currently absent split
+from each disjoint packet. Every frame judges absence against its own
+active three-tree grammar. A free production does not count as a purchase.
+
+Primary comparisons are paired, with the same observations and budget.
+rank-price and dmd-price can buy any offered pair. Target at +4 is score
+saved times 8 plus tanh(log2(named count / baseline count)/3) plus 0.05
+times the fraction of winners requiring both bundles. rank-new and dmd-new
+restrict to pairs with zero joint winner count at purchase. Target at +4
+is any nonzero joint support. No claim that these pairs have additive or
+synergistic price gains. Require joint price less than both single prices
+to identify an indispensable strict win.
+
+Use equal menu weights, per-menu centering and scaling, ridge penalties,
+the projection features and event-specific price trajectories. dmd adds
+rank-four regularized dynamic mode decomposition of residual pair credits
+with a stationary kernel of projected conditional site responses. Retain
+tied singular groups. Residualize mode features against the scalar design
+by ridge, then regress scalar prediction residuals on these features.
+Fit on the entire training bank for held decisions. Earlier diagnostics
+on T19 are retrospective, including leave-lineage-out checks.
+
+Publish first choices for paired live adoption. Freeze all candidate orders
+for +4 grading, including direct, scalar current, live current, scalar
+history, frozen, history order reversed with the current observation fixed,
+unanchored, and 31 synchronized endpoint reassignments of both earlier
+frames within menu degree strata. Compare top-one price and count on the
+full bank. For the sparse new-support bank report top-one and top-four hits,
+average precision among menus with positives, pooled counts, per-panel
+contributions and the null distribution. Treat repeated windows as paired.
+Do not promote small differences driven by one parent group.

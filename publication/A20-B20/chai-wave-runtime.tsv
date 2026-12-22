@@ -1,0 +1,3 @@
+case	operation	work	peak_bytes	elapsed_ns
+pressure	plan-topologies	5147257795	21547934	56910099426
+pressure	verify-plan	5148020879	21547934	52098955908

@@ -43,6 +43,10 @@ class Queue:
         else:
             self.log = records(path, TRIAL.split())
 
+    def strengthen(self, cond, weights=None):
+        """A child search may add domain-specific rows before pricing and replay."""
+        cond.strengthen(weights)
+
     def trial(self, key, initial, test, yes, no):
         bank = self.bank
         need, ban = initial
@@ -56,7 +60,7 @@ class Queue:
             if strict:
                 self.writer.writerow((*head, 0, 0, 1, 0, "-"))
             else:
-                cond.strengthen()
+                self.strengthen(cond)
                 num, den, weights = self.fit.fit(cond)
                 strict = num > CAP*den
                 self.writer.writerow((*head, num, den, int(strict), self.fit.moves, terms(weights)))
@@ -67,7 +71,7 @@ class Queue:
             if strict:
                 check(list(row.values())[-5:] == ["0", "0", "1", "0", "-"], "spurious graph price")
             else:
-                cond.strengthen(parse_terms(row["packing"]))
+                self.strengthen(cond, parse_terms(row["packing"]))
                 strict = verify(bank, cond, row, len(bank.rows))
                 self.pivots += int(row["pivots"])
         self.calls["strict"] += strict

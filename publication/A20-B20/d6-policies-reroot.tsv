@@ -1,0 +1,4 @@
+mode	policy	buckets
+reroot	0	54
+reroot	3	48
+reroot	4	16

@@ -211,7 +211,7 @@ struct signed_chart : cut_owner {
     return finish(out) && b.push(cache, memo_entry{set, out});
   }
 
-  bool evaluate(size_t i, natural* totals) noexcept {
+  bool evaluate(size_t i, natural* totals, bool separate = false) noexcept {
     const bool top = i == length;
     const auto m = top ? (cut_mask{1}<<n)-1 : edges[i].cut;
     const auto slots = size_of(m), a = size_of(m & first), c = size_of(m & second);
@@ -265,7 +265,11 @@ struct signed_chart : cut_owner {
       const size_t state = t.key&255, cost = (t.key>>24)&255, credit = t.key>>32;
       if (top) {
         const size_t ext = (first>>n)&1 ? 1 : (second>>n)&1 ? 2 : 3;
-        if (cost + !(ext & state) <= 3 && !math.add(totals[credit], t.x.count, totals[credit])) return false;
+        const size_t score = cost + !(ext & state);
+        if (score <= 3) {
+          auto& dst = totals[credit + (separate ? (target + 1) * score : 0)];
+          if (!math.add(dst, t.x.count, dst)) return false;
+        }
         continue;
       }
       const auto k = key(slots-1, a-(state == 1), c-(state == 2), cost, 0);
@@ -276,7 +280,7 @@ struct signed_chart : cut_owner {
     return top || finish(edges[i].data);
   }
   bool count(const spectrum_anchor* mark, size_t demand, const buffer<cut_mask>& required,
-             natural* global) noexcept {
+             natural* global, bool separate = false) noexcept {
     target = demand;
     stride = n+1;
     if (mark) {
@@ -304,6 +308,7 @@ struct signed_chart : cut_owner {
     if (!math.one(one) || !b.push(terms, term{0,{one,false}})) return false;
     for (size_t i = 0; i < length; ++i)
       if (!evaluate(i, nullptr)) return false;
+    if (separate) return evaluate(length, global, true);
     buffer<natural> counts{mem, true};
     return counts.resize(target+1, err) && evaluate(length, counts.data()) &&
            merge(global, counts.data(), target);
