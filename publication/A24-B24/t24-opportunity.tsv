@@ -1,0 +1,11 @@
+case	price	samples	distinct	productive	changed	best
+fresh-0	631	6	6	5	6	630
+fresh-1	630	6	6	0	6	630
+fresh-2	631	6	6	4	6	630
+fresh-3	630	6	6	1	6	629
+fresh-4	631	6	6	0	6	631
+fresh-5	631	6	6	3	6	630
+fresh-6	630	6	6	0	6	630
+fresh-7	629	6	6	0	6	629
+fresh-8	631	6	6	4	6	630
+fresh-9	630	6	6	3	6	629

@@ -1,0 +1,5 @@
+T24 d10 cohorts frozen before acquisition.
+Use UPGMA tie seeds 40101 through 40140 in ten consecutive groups of four.
+Single-founder literal optimization as in T23, then two physical donor passes.
+One early menu per group. Active productions from the first two current trees.
+Bank all twelve observed trees in that group. No repeated windows.

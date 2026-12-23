@@ -1,0 +1,9 @@
+Supplement after first three completed groups. Train fresh-0,1,2. Skip groups 3 and 4.
+Grade fresh-5 through 9. Use only archived T24 terminal trials, no new calls.
+Fit the within-menu difference in named clade frequencies, successes minus
+failures, for each mixed training group. Success means a lower first physical
+score than canonical. Skip groups constant in outcome. Rank by summed clade
+weights. Also test signs strictly shared by mixed groups, and a negative
+control with each group's labels rotated one place. Break ties in draw order.
+All weights and code locked before terminal sample acquisition in group five.
+Each held prediction uses draw-stop.tsv only. No neural training.

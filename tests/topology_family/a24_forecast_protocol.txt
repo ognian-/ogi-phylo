@@ -1,0 +1,20 @@
+A24 signed d10 primary ablation. Freeze before acquisition of any A24 LP.
+
+Take the 96 largest A23 leaves-15 roots by effective count, descending,
+breaking ties by integer box, integer piece and lexical path. Work on
+the explicit signs. First separate the A23 complete pair relaxation,
+then admit one round of new disjoint-hub triples at that point and
+restore pair separation. Keep one matched dictionary per root.
+
+For every LP survivor compare independently restarted site-excess
+searches to a limit of 31 visited nodes, using the A21 split rule and
+LP solver. Compare plain search, binary circuits only, and A23 binary
+plus ternary circuits. Use up to six sequential debits per node in
+both modular arms. Charge every node and simplex pivot. Count only
+complete strict proofs. Report total scope, visits, pivots, exclusions,
+differences and the weighted score of retained roots. Record actual
+CPU spent on each search including packing. Time is diagnostic only.
+
+Outside this comparison allow exploratory deeper search, new cuts,
+additional root panels and cross-region reuse. None can alter the
+locked primary decision at a parent.

@@ -1,0 +1,7 @@
+stage	roots	trials	strict	pivots
+initial	96	1453	680	90325
+second	92	368	298	24281
+outer0	208	237	208	32421
+outer1	208	243	208	33860
+residual	256	402	248	54092
+refresh	16	242	112	16725

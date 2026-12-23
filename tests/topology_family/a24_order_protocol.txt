@@ -1,0 +1,20 @@
+A24 second-query d10 study. Lock before acquiring second-order prices.
+Freeze 96 A23 parents by actual effective volume. On each, first take the A22
+24-query disjunction search with A24 signed marginal costs. Keep untested
+members of the last proved disjunction even if trimming hits the cap.
+
+On each surviving parent remove every pivot in the first licensed disjunction.
+Buy one negative query using half the remaining menu rounded up. Compare
+(1) initial cost, (2) conditional cost among the survivors, (3) frequency
+of membership in prior A23 successful disjunctions then conditional cost,
+and (4) fixed shuffle. Treat duplicate queries as separately billed controls.
+Before buying, estimate the added value of each order as the exact volume
+which success would remove multiplied by (1 + historical hits). A hit means
+a complete earlier licensed disjunction is contained in the offered prefix.
+Weight a same-box hit fivefold. Use the last strict omission per historical
+address per trial file. Break ties in favor of conditional, initial, frequency,
+then shuffle. Select the predicted best arm per parent. Report both the
+number of prices and pivots, standalone and pooled mass, and hindsight best.
+This is prospective conditional on the observed first-stage price and on the
+archive. The original 96 cases remain the population regardless of later
+integer or higher-order exclusions. All prices must be checked as integers.
