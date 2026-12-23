@@ -1,0 +1,34 @@
+B25, 23 Dec 2026. Locked design before repricing any new d10 packet.
+This is a retrospective test on the ten T24 once paths. The selected
+packet's two frozen scores, supports and eventual ratios are known.
+
+Freeze offers at the original T24 packet wave, before using any later
+donor. Include the T24 selection, every other complete four-split offer
+from the twelve physical prefixes (T18 trim at existing clades), and
+up to eight distinct two-piece bundles per group and size class 1+3 or
+2+2. The two pieces must have disjoint roots and permit distinct donors.
+Rank these without prices by SHA256 of the sorted permission list. Keep
+costly and inactive candidates. Preserve the initial bit order when a
+later donor supplies one of these permissions for free.
+
+Follow each offer to the once stop. At each wave predict the vector
+of required-set counts divided by baseline volume one and two waves
+ahead. Recompute the price at each wave. A strict improvement changes
+layers and is a separate outcome, never an old-score volume estimate.
+Compare no additional winners, unchanged normalized coefficients and
+the forecast after augmenting today's grammar with up to the horizon
+many distinct strict NNI neighbors of today's canonical winner. Rank
+neighbors by gain then deterministic traversal order. Never feed an
+actual next donor, release or count into any forecast. Report exact
+vector matches, changed-vector hits, absolute coefficient error,
+misses and false alarms. Include opening forecasts and all eligible
+rolling starts. Group summaries by selected versus unselected packets.
+These windows are correlated. No confidence claims.
+
+Intersect each unselected offer with the T24 selection at the opening
+and terminal wave. Reprice the pooled grammar and compare its fixed
+score projections with the two individual charts and their intersection.
+Count trees requiring cooperation beyond either offer, including overlap.
+Check all 16 subsets of both frozen T24 backgrounds independently with
+the old scalar DP, the new native executable and the archived receipt.
+Compare total native work, not only pair counts. No wall-time ranking.

@@ -1,0 +1,4 @@
+T25 d10 sources. Use UPGMA tie seeds 41101..41140 in ten consecutive groups of four.
+For each founder acquire the native direct source and two single-step TBR donors with the pinned T24 executable.
+Use only these prefixes to choose which alternatives to install. Exclude all previously used seeds, including the 710101..710140 pilot.
+Do not advance any experimental branch before locking the intervention protocol.

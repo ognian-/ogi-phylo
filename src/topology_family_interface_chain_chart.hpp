@@ -1,8 +1,8 @@
 #pragma once
 
-// Included by topology_family_interface_chain.hpp. The three score axes
-// have widths 3, 3 and 2 bits. With H <= 2 the heavy third mark cannot
-// exceed two. Pure counts use bytes and the other six counts use nibbles.
+// Included by topology_family_interface_chain.hpp. H <= 2 and positive
+// weights bound each score by four. Use a single radix-five byte for the
+// triple. Pure counts use bytes and the other six counts use nibbles.
 // A retained forest creates at most 6+H new ambiguous profiles. Up to
 // four initially ambiguous tips are allowed, keeping each lane below 16.
 struct chain_chart {
@@ -14,7 +14,7 @@ struct chain_chart {
   chain_series roots{m};
   unsigned n{}, length{},  cap{};
   unsigned weight_a{}, weight_b{}, weight_c{}, budget{};
-  bool prune{true};
+  bool prune{true}, directional{};
   unsigned labels[radicals::max_tips+1]{};
   edge events[max_events]{};
   bits neighbors[max_events]{};
@@ -31,11 +31,12 @@ struct chain_chart {
   static constexpr uint32_t sites = 0xffffffu;
   static uint64_t contraction(uint64_t u) noexcept { return u & 0x00ffffffffffffffULL; }
   static uint64_t key(uint64_t u, unsigned score) noexcept {
-    return contraction(u) | (uint64_t(score&7)<<56) | (uint64_t((score>>4)&7)<<59) |
-           (uint64_t((score>>8)&3)<<62);
+    const unsigned rank = (score&15) + 5*((score>>4)&15) + 25*(score>>8);
+    return contraction(u) | (uint64_t(rank)<<56);
   }
   static unsigned scores(uint64_t key) noexcept {
-    return unsigned((key>>56)&7) | (unsigned((key>>59)&7)<<4) | (unsigned(key>>62)<<8);
+    const unsigned rank = unsigned(key>>56);
+    return (rank%5) | (((rank/5)%5)<<4) | ((rank/25)<<8);
   }
   static unsigned extra(unsigned v) noexcept { return v>2 ? v-2 : 0; }
   unsigned price(unsigned s) const noexcept {
@@ -44,7 +45,7 @@ struct chain_chart {
   unsigned bound(unsigned v) const noexcept { return v < cap ? v : cap; }
   unsigned credit(uint32_t tag) const noexcept { return tag>>24; }
   size_t cell(unsigned t, unsigned s) const noexcept {
-    return ((t*5+(s&15))*5+((s>>4)&15))*3+(s>>8);
+    return ((t*5+(s&15))*5+((s>>4)&15))*(hk+1)+(s>>8);
   }
   bool impossible(uint64_t u, unsigned s) const noexcept {
     if (!prune) return false;
@@ -145,10 +146,10 @@ struct chain_chart {
       const auto v = terms.data[k];
       const unsigned s = scores(v.key);
       const auto code = contraction(base-contraction(v.key));
-      if (!m.work.take(75)) return false;
+      if (!m.work.take(25*(hk+1))) return false;
       for (unsigned i = 0; i+(s&15) <= hi; ++i)
         for (unsigned j = 0; j+((s>>4)&15) <= hj; ++j)
-          for (unsigned l = 0; l+(s>>8) <= 2; ++l) {
+          for (unsigned l = 0; l+(s>>8) <= hk; ++l) {
             unsigned incr = i | (j<<4) | (l<<8);
             if (price(s+incr)>budget) continue;
             range r{};
@@ -185,15 +186,17 @@ struct chain_chart {
     return top || terms.finish(corrections[index]);
   }
 
-  unsigned hi{}, hj{};
+  unsigned hi{}, hj{}, hk{};
   bool run() noexcept {
     if (valid || !terms.data.empty() || !n || n > chain_series::max_tips || length > max_events ||
-        !weight_a || !weight_b || weight_c <= budget || weight_a > 255 || weight_b > 255 ||
+        !weight_a || !weight_b || !weight_c || (!directional && weight_c <= budget) ||
+        weight_a > 255 || weight_b > 255 ||
         weight_c > 255 || budget > 2 || cap > 255)
       return m.bad("unsupported chain chart dimensions");
     hi = 2+budget/weight_a;
     hj = 2+budget/weight_b;
-    const auto count = (cap+1)*75;
+    hk = 2+budget/weight_c;
+    const auto count = (cap+1)*25*(hk+1);
     if (!m.work.take(count+length*length*2+n+31) || !totals.resize(count,m.err)) return false;
     unsigned ambiguous{};
     for (unsigned i = 0; i <= n; ++i) {

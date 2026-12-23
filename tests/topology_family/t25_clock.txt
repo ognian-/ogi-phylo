@@ -1,0 +1,22 @@
+T25 diagnostic expansion, separate from the step-one combined policy.
+
+For each of the 40 native prefixes evaluate the same A18 dictionary at direct,
+one and two prior native steps, one checkpoint at a time. Compare skip, first,
+gain below two, the d10 stage rule, two and five with one size comparison.
+For the size rule replace first ID 41 at step one by equal moved, target and
+reroot cardinalities on the first two currently legal edits. Charge looking
+through the second at that step even if its price is never queried. Charge
+six mask scans for sizes. In either two-stage rule step zero gets one quote.
+Step two gets the second only if the first gain is below two. Add no entry
+IDs to the size comparison. Dictionary order remains fixed and d10-specific.
+
+Use the same 96 accepted joins, no-op, earliest-tie and 1/4 fee rules. Install
+each distinct choice and record the next TBR donor and the post hoc exact
+chart over input, installation and proposed successor. Use the existing
+literal installation receipts at step one. Run additional calls from direct
+and step two. Do not use any of these additions in the combined policy.
+
+This is exploratory. The size comparison was designed after the held sources
+and the native step-one interventions were acquired. The two example A18
+entries each move six tips onto a singleton. This relation may coincide with
+the ID guard without showing genuine cross-alignment transfer.

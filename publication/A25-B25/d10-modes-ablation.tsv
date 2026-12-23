@@ -1,0 +1,17 @@
+rank	control	bound	eligible	total	positive	pivots	strict	feasible
+8	uniform	0	1	75	1	509	0	1
+39	uniform	0	2	132	1	548	1	0
+48	uniform	0	5	498	2	525	0	1
+56	uniform	0	0	389	0	501	0	1
+58	uniform	0	3	225	2	517	1	0
+59	uniform	0	0	28	0	493	0	1
+60	depth	1	407	413	14	555	1	0
+62	depth	1	269	430	14	523	0	1
+62	depth	2	410	430	13	19	1	0
+70	depth	1	504	869	13	535	0	1
+70	depth	2	827	869	15	38	0	1
+70	depth	3	864	869	15	5	1	0
+78	uniform	0	1	64	1	561	1	0
+82	depth	1	144	192	12	487	0	1
+83	uniform	0	0	292	0	471	0	1
+94	uniform	0	3	339	3	533	0	1

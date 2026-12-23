@@ -13,7 +13,12 @@ from joint import allowed, resolutions
 
 LIB = environ.get("A23_BANS")
 if LIB:
-    local = ct.CDLL(LIB).a23_bans
+    library = ct.CDLL(LIB)
+    local = library.a23_bans
+    fast = getattr(library, "a25_bans", None)
+    if fast:
+        fast.argtypes = [ct.c_uint, ct.c_uint, ct.c_char_p, ct.c_int, ct.c_char_p, ct.c_uint]
+        fast.restype = ct.c_int
     local.argtypes = [ct.c_uint, ct.c_uint, ct.POINTER(ct.c_uint16), ct.c_char_p,
                       ct.c_int, ct.c_char_p, ct.c_uint]
     local.restype = ct.c_int
@@ -27,6 +32,11 @@ def native(n, bans, fixed):
         return allowed(n, bans)
     xs = sorted(bans,key=lambda x:(x.bit_count(),x))
     m = len(xs)
+    if fast and n <= 320 and all(x.bit_length() <= 320 for x in xs):
+        raw = b"".join(x.to_bytes(40,"little") for x in xs)
+        output = ct.create_string_buffer(2048)
+        check(fast(n, m, raw, fixed, output, len(output)) == 0, "native forbidden mask polynomial")
+        return int(output.value)
     widths = (ct.c_uint16*m)(*(x.bit_count() for x in xs))
     arcs = bytes(2 if x!=y and x&y==y else int(bool(x&y)) for x in xs for y in xs)
     output = ct.create_string_buffer(2048)

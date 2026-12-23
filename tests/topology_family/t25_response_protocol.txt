@@ -1,0 +1,40 @@
+T25 response acquisition and forecast protocol, 23 December 2026
+
+Question. Given a single receiving grammar and six co-winning trees, which one
+should send the next physical donor? Does the answer change after two calls?
+Always compare all six, starting each branch from the same unexpanded grammar.
+
+Training data are new d2 and d10 perturbation groups 0-15 (16 per alignment).
+Held data are new d2, d5, d6 and d10 groups 16-27 (12 per alignment).
+Only training outcomes can be used to develop the selector. Freeze the code
+and all held rankings before running any held donor. Separate d5 and d6 are
+unseen by the fitted selector. All use their R21 observations and base tree.
+One earlier pilot ran two consecutive TBR calls on a single unrelated
+perturbation in each alignment (seed 10012), for file and resource tests.
+
+Start from a random binary refinement of that base, then apply 2, 4, 6 or 8
+uphill NNIs chosen by seeded search. Keep the final physical tree and five
+distinct single neutral NNI variants in the same grammar. Prioritize three
+neutral rotations close to prior edits then sample the rest by seeded shuffle.
+Check that all six are tied at the grammar minimum before acquiring outcomes.
+Keep only the first such case for each seed. Reject any duplicate physical
+source key across menus within an alignment. Never filter on donor outcomes.
+All features can use the damaged tree, its preceding states, peers and
+current grammar. They cannot use R21's original tree or floor as predictors.
+
+Run the frozen native T24 tool twice in succession per candidate, one TBR pass
+per call. Use the actual first donor as second source. Give all donor splits
+to the same recipient. Score the exact named winning family after each call.
+Primary label is score of this recipient after two calls, then winning count.
+Secondary label is recipient score after one call, then count. Also report
+physical scores, best hits, paired regrets, and the same controls on tariff
+regions. No assumption of independence across candidates within a group or of
+independence between groups sharing alignment and starting reference.
+
+Compare original, deterministic random, direct newly visible NNI opportunities,
+operation identities only, anonymous response, combined responses and
+spectral models for the unexplained residual. Include current-only against
+a temporal feature, and a negative control. Count feature discovery and
+lookahead work separately from profile and physical TBR work. Tariff regions
+use exact nonnegative linear prices normalized to sum one. Gains summed over
+cases are comparative regret units and never a new score or lower bound.

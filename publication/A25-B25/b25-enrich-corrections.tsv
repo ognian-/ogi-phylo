@@ -1,0 +1,13 @@
+source_site	mode	model	rectangles	entries	winners	error	false_neutral	missed_neutral
+57	literal	anchors	214	856	33	0	0	0
+57	literal	both	214	856	33	0	0	0
+57	literal	site57	214	856	33	0	0	0
+57	realized	anchors	214	856	33	856	33	33
+57	realized	both	214	856	33	0	0	0
+57	realized	site57	214	856	33	0	0	0
+372	literal	anchors	46	184	0	0	0	0
+372	literal	both	46	184	0	0	0	0
+372	literal	site57	46	184	0	0	0	0
+372	realized	anchors	46	184	0	184	46	0
+372	realized	both	46	184	0	0	0	0
+372	realized	site57	46	184	0	184	46	0

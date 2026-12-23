@@ -1,0 +1,14 @@
+A25 d10 at 628, conditional count and order comparison
+Freeze the 96 heaviest effective A24 addresses, ordered by count then key.
+For each address and each arm start independently, four moves on the heaviest
+remaining physical child of that address. Partition first at a varying clade
+in the signed filter with maximum smaller side, falling back to site clades.
+Propagate forced signs and the fixed arithmetic pressure on each side.
+T = trim a mandatory union with only arithmetic, removing large sides first.
+L = try cheap prefixes in increasing mass budgets (1/10000, 1/100, 1/3),
+stopping at the first successful certificate. Include the empty prefix if
+no clade fits. Order within each side by exact conditional display counts.
+Compare TTLL, LLTT, TLTL, TTTT and LLLL. Charge the complete prefixes including
+the other side, failed tests, pressure, basis changes and signed recounts.
+Primary comparison is surviving count at equal rounds. Report unequal work.
+Separate any joint proofs or further search from these measurements.

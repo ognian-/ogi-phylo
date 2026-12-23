@@ -51,7 +51,7 @@ bool print(integer v) {
   while (n) if (putchar(digits[--n]) == EOF) return false;
   return true;
 }
-bool solve() {
+bool solve(bool directional) {
   uint64_t bytes{}, limit{};
   if (!read_u64(bytes) || !read_u64(limit)) return false;
   memory_budget memory{bytes};
@@ -59,6 +59,7 @@ bool solve() {
   error err{};
   meter m{memory,work,err};
   chain_chart chart{m};
+  chart.directional = directional;
   if (!read_chart(chart)) return false;
   auto start = clock_ns();
   const bool ok = chart.run();
@@ -78,7 +79,7 @@ bool solve() {
   for (unsigned t = 0; t <= chart.cap; ++t)
     for (unsigned i = 0; i <= chart.hi; ++i)
       for (unsigned j = 0; j <= chart.hj; ++j)
-        for (unsigned k = 0; k <= 2; ++k) {
+        for (unsigned k = 0; k <= chart.hk; ++k) {
           const auto& v = chart.totals[chart.cell(t,i | (j<<4) | (k<<8))];
           if (v.n && (printf("%u\t%u\t%u\t%u\t",t,i,j,k)<0 ||
                       !print(v) || putchar('\n')==EOF)) return false;
@@ -133,5 +134,6 @@ bool profiles() {
 int main(int argc, char** argv) {
   if (argc == 1) return small() ? 0 : 1;
   if (argc == 2 && !strcmp(argv[1],"--profiles")) return profiles() ? 0 : 1;
-  return argc == 2 && !strcmp(argv[1],"--chart") && solve() ? 0 : 1;
+  if (argc == 2 && !strcmp(argv[1],"--directional")) return solve(true) ? 0 : 1;
+  return argc == 2 && !strcmp(argv[1],"--chart") && solve(false) ? 0 : 1;
 }

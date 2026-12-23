@@ -1,0 +1,11 @@
+group	checkpoints	first_grant	first_usage_change	first_charge_change	usage_changes	charge_changes	usage_returns	charge_returns
+0	18	3-grant	-	3-grant	0	1	0	0
+1	23	-	20-grant	20-grant	1	1	0	0
+2	20	19-grant	-	19-grant	0	1	0	0
+3	25	20-grant	-	20-grant	0	1	0	0
+4	22	-	-	-	0	0	0	0
+5	23	22-grant	-	22-grant	0	1	0	0
+6	22	3-grant	-	3-grant	0	1	0	0
+7	24	-	21-grant	21-grant	1	1	0	0
+8	20	20-grant	-	20-grant	0	1	0	0
+9	25	3-grant	-	3-grant	0	2	0	0
