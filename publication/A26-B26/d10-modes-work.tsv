@@ -1,0 +1,10 @@
+phase	solves	pivots	strict_models	distinct_credited	fraction_A25
+transfer	96	21965	0	0	0
+adaptive	2751	403455	61	0	0
+pools	372	190997	63	16	0.0819653770329
+depth	109	59228	0	0	0
+depth-control	0	0	0	0	0
+cover-check	128	13304	8	0	0
+extra	200	18027	9	0	0
+reserve	3662	261665	44	13	0.074079431801
+total	7318	968641	185	29	0.156044808834

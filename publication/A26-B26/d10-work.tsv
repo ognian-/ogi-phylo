@@ -1,0 +1,4 @@
+arm	addresses	pressure	strict_before_lp	lp	strict_lp	pivots	multipliers
+queue	192	16460	0	0	0	0	0
+quote	96	542	48	302	143	40014	27741
+outer	671	28963	473	2140	1638	276815	195266

@@ -1,0 +1,5 @@
+group	cases	leading	dual_role	local_change	remote_change	different_sizes	intact_stops	cross_stops	switch_lead	direct_loss
+all	22524	14591	221	22524	6	21936	0	10678	213	280
+retained	22488	14581	206	22488	5	21901	0	10671	212	279
+balanced	11817	4038	106	11817	3	11230	0	0	212	279
+leading	14581	14581	141	14581	5	14156	0	10543	203	216

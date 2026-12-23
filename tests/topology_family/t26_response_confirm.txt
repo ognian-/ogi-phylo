@@ -1,0 +1,24 @@
+T26.2 separate source-grant confirmation, 23 December 2026.
+
+Fix ten new d10 histories with 48101..48140. The same shortcut arm,
+initial 12 reservations, zero to four new seats, and first eight distinct
+packets including the admitted one when available. Keep all groups.
+Hold the other reservations fixed. Use both +1 and +2 physical donations
+on the admitted path for every receiver in the group. Record the full
+donor tree, including paid rights supplied by physical grants.
+
+Lock before wave two. No training. Primary comparison is count of
+best score then highest additional winner count hits under the observed
+grant stream. Compare current exact price and extra count (direct) against
+the same quote computed as if the already known opening canonical tree
+were supplied for free (source), once for both horizons. The difference
+is exactly the set of paid rights in that tree. Use the already observed
+original d10 admission only to define that tree. This tests future value
+conditional on that path. It cannot change the purchase generating it.
+Also report the T26 training merit scalar, slot zero, reverse order,
+fewest rights used by the source, uniform selection, uniform credit over
+tied maxima, paired wins and losses and within-group concordance.
+Resolve deterministic ties in opening order. Measure which rights used by
+the opening tree are subsequently supplied, and which others are supplied.
+Skip ranking for absent packets and report support. Same ten groups at
+both horizons. No tree, proof or counterfactual path claim.

@@ -1,0 +1,8 @@
+arm	eligible	changed	new	current1	spectral1	current8	spectral8	wins	losses
+efficacy	330	299	137	0	11	1	31	74	50
+cover	431	318	326	3	63	8	109	77	58
+temporal	455	321	336	3	61	12	101	64	90
+direct+	437	316	324	5	68	12	114	82	61
+discovery	438	312	328	4	58	11	112	76	59
+spectral+	457	307	341	3	51	12	107	63	83
+all	2548	1873	1792	18	312	56	574	436	401

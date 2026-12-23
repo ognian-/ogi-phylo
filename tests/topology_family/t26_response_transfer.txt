@@ -1,0 +1,20 @@
+Follow-up to T26.2. The historical d10 training panel had no recoveries at
+either horizon. The locked d2,d5,d6 perturbations yielded recoveries. Train
+only on those three sets for this additional recovery test. Never include
+the new live T26 d10 labels. Hold out fresh perturbations on d7 and d10.
+A prefix-only feasibility pilot tried group zero on d7,d8,d9,d10. The
+original generator could not assemble enough bundles on d8 and d9.
+Use the first twelve successful fresh groups per alignment among seeds
+47201..47248, in order, and report failed input generation. Lock both
+alignments before donor acquisition. The same candidate cap, exact pair
+definition and two-call rank-zero donor source apply.
+
+Test whether simple current-source membership already explains recovery.
+Add the best positive single NNI and cumulative top two as donor proxies.
+Include the number of positive neighbors, fraction omitting both queried
+splits, first such reciprocal rank, relative and absolute best gain, and
+size of intersection with the source. Compare direct retraining, full and
+truncated temporal residuals, and their versions with these source features.
+Report recovery given that the starting source itself hits the pair too.
+Measure whether an incoming complete tree suffices to explain each positive
+case or only recombination of multiple sources can explain recovery.

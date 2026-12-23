@@ -1,0 +1,15 @@
+panel	pair	strict	profiles	grouped	cells	vertices	missed_profiles	missed_named	omitted_occurrences	named_occurrences
+reroot	0	1	5	3	18	30	30	30	104	134
+reroot	1	0	5	3	18	25	22	22	58	103
+reroot	2	1	5	3	18	30	30	30	100	130
+reroot	3	0	5	3	18	25	23	23	59	104
+reroot	4	1	5	3	9	17	17	17	56	73
+reroot	5	0	5	5	17	27	25	25	25	73
+reroot	6	1	5	3	12	20	20	20	68	88
+reroot	7	0	5	3	12	18	16	16	40	72
+reroot	8	1	5	2	4	9	9	9	34	43
+reroot	9	0	5	3	12	18	16	16	40	74
+reroot	10	1	5	2	4	9	9	9	35	44
+reroot	11	0	5	4	16	24	24	24	56	100
+palette	0	1	9	5	43	56	56	56	15400	15512
+palette	1	0	9	4	13	27	9	9	1566	5434

@@ -1,0 +1,7 @@
+stage	key	donor	price	count	language	menu	free	held	remaining_bank	packet	footprint	weights
+opening	8	-	8	8	8	8	8	9	6	10	10	10
+wave1	8	8	8	9	8	8	8	9	6	10	10	10
+wave2	8	8	8	9	8	8	8	9	6	10	10	10
+wave3	8	8	8	10	8	8	8	9	6	10	10	10
+wave8	8	8	8	9	8	8	8	9	6	10	10	10
+stop	8	8	9	9	8	8	8	9	6	10	10	10

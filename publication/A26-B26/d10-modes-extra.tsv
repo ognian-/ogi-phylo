@@ -1,0 +1,3 @@
+rank	local	donor	total	conditional_singles	before_lo	before_hi	lower	upper	best	other	donor_fits	delete_fits	hit_fits	states	possible_triples
+53	323	322	645	481,640	2	14	3	6	104,133,157,256,287,640	-	5	10	128	36345	53306
+90	119	111	230	-	2	5	3	3	129,181,229	-	0	4	53	3033	-

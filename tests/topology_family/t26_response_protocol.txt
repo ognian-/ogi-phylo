@@ -1,0 +1,29 @@
+T26.2 response experiment, 23 December 2026
+
+Fix the primary cohort at all ten d10 groups formed from 46101..46140.
+Use temporal's first-wave checkpoint before any second-wave donations.
+Use its selected packet and the first seven distinct alternative packets
+when available. Keep failed/no-change cases. Reprice each from the same
+opening menu stripped of selected packet rights. Hold its other purchases
+fixed. Apply the actual physical donors from the next wave and the wave
+after that to each counterfactual receiver. No alternate continuation runs.
+This tests incremental recipient value given a shared donor sequence.
+
+Primary panels are all groups, each split into selected and unselected.
+Report missing alternatives or donor checkpoints. Compare current exposure
+(the derivative of the packet retention polynomial at one), simple direct
+pricing, fitted direct controls and a spectral regression on temporal
+residuals. Freeze scores and rankings before held donors. Report one and
+two calls separately, both menu choices and pairwise discrimination.
+Train only on archived T25 d10 groups. Include shuffle or untruncated
+control. Charge every receiver screen, transcript and avoidance query.
+Measure additional named winners at the full grammar's best score, drift in
+normalized usage, change in finite two-split avoidance gap and recovery of
+feasible replacements for initially infeasible pairs. Preserve exact score
+and count and never convert infinity to a finite label. A pair deletion is
+a counterfactual global ban, even if an incoming donor brings the right back.
+
+An independent d2 replication uses new physically perturbed tied menus with
+two consecutive native TBR calls, locking the same models before donors.
+Report its separate support and limitations. Exploratory diagnostics and
+replication results must remain separate from the primary cohort.
