@@ -1,0 +1,36 @@
+B28 d10 local reply and known-menu reader experiment
+
+Use the paired P,Y,R histories as drawn, all four seeds independently, each
+arm pooled over its seeds and all B28 offers together. Use B27 pooled as a
+retrospective control. For each native menu repeat the B27 highest-price tie,
+reservation and disjointness rules. Compare both complete optimal reply sets,
+their intersection and ordered path selection. For a common optimum, erase
+one named permission at a time from the two second menus excluding lead rights,
+with prices held fixed. Compare the intersection shortcut to exhaustive tests.
+
+Include every balanced ambiguous native case. Independently withhold the lower
+and upper splits at each multi-state span of B27 and B28. Sample six distinct
+named rights per side, preferring different physical support sets, then fill
+in name order. Test full multiplicities and a restriction to one physical
+realization per named right. For each version take the highest priced tied
+pair of positive offers in each of three classes (same lower, same upper,
+neither), provided both admit replies. Allow all positive disjoint pairs as
+replies. Repeat on the two small d10 founder cuts and constructed controls.
+Keep these challenges distinct from new proposals.
+
+Compare exhaustive prices, within-trial endpoint caching, graph differences,
+the one-state shortcut, B27 incumbent pruning and a tie-preserving screen.
+Rebuild all caches when the trial changes. Charge graph assembly, probes,
+misses, state arithmetic and scope invalidations. Validate every price where
+claimed and both complete tie sets except where only the first winner is
+claimed. Verify original path order against archived pooled choices.
+
+For each B28 stream choose the eight most frequently repeated physical donor
+tuples (descending occurrence count with tuple order for ties). Use their
+actual rotated literal trees, merging duplicate names for the reader alone.
+Evaluate a distance-three reader only on this finite menu. Verify recovery
+under every one-answer flip. Check each single rooted NNI replacing one tree
+against its unchanged rivals, rebuilding on a failing edit when available.
+Measure construction, lookup, lookup with identity check and exact lookup.
+Report repeated-query break-even separately from observed reuse. Never reuse
+a reader across a menu change. Neither counts nor proof decisions use it.

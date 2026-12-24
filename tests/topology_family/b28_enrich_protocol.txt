@@ -1,0 +1,33 @@
+B28 prospectively paired d10 construction, from all B27 accepting states
+and all B27 paid rights, including dormant permissions. No new information
+from the B28 chart is used in proposals, rankings or the grant list.
+
+Four new SplitMix64 seeds 827ab801ee27c129, 4773ef45f52de7d3,
+3f61786733d435d1, 21f93c3d6c30e266. Each seed has three fresh histories
+of 500,000 attempts. Consume five shared random words per attempt.
+0 P uses the frozen B27 proportional parent mass.
+1 Y uses B27 exposure-weighted novelty with 50,000-draw updates.
+2 R uses the same adaptation, but every fourth attempt always samples
+from the original proportional law. Update R on its own complete history,
+including proportional attempts. Keep every rotated neutral offer and
+its physical donor. A strict improvement stops the experiment for review.
+Probe = 500000 * (3 * seed index + arm) + zero-based attempt index.
+
+For each history and each arm pooled over the four seeds compare individual
+8,192-slot menus and the full uncapped menus. Select by B27 exposure per
+unpaid named split, ties by earlier attempt. Decline an entire packet if
+any new split is already purchased or would exceed remaining capacity.
+Also compare reserving up to 2,048 slots for the R proportional substream
+and filling any remainder in ordinary exposure order. Keep the two-role
+offers intact. Compute exact intersections, both directed differences
+and recombinations against Y, separately for capped and uncapped menus.
+Always charge all attempts, CDF builds and comparisons, proposal sorting,
+selection and full forward recosts. Report net additions per unit and
+the chronological outcomes for the four paired seeds separately.
+
+Unite all offered rights with the full B27 inventory. Seal the grants
+before native scoring. Pack only the named permissions in descending order
+within each parent, coalescing any duplicates, with dummy counts ignored by
+the parser. Verify the rebuilt grammar, reprice projected portfolios,
+synchronize against the B27 acceptor and recheck donor and output witnesses.
+Expose one combined B27-format roles/ table set for the reply experiment.

@@ -1,0 +1,13 @@
+panel	column	uncollapsed_products	masks	bitset
+bridge	70	375607	4	16
+bridge	176	375607	1	2
+bridge	183	375607	1	2
+double	52	417353	4	16
+double	71	417353	2	4
+last20	52	182709	4	16
+last20	71	182709	2	4
+both	70	409769	4	16
+both	176	409769	1	2
+both	183	409769	1	2
+triple	52	451515	4	16
+triple	71	451515	2	4

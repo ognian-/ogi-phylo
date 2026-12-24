@@ -2,61 +2,37 @@
 
 ## Current checkpoint · 24 December 2026
 
-**[A27/B27/T27](../publication/A27-B27.md) is committed on `dev` at `68706f28`.**
-The [extended A28/B28/T28 scope](../publication/strassen-A28.md) is proposed.
-The recovered campaign contains exactly 260 files on top of
-[A26/B26/T26](../publication/A26-B26.md) at `56fc0d55`.
-The [local archive](../../ogi-phylo-results/larch3-A27-B27.vrbzyRru/) has the
-exact path list in `integration/files.txt` and hashes in `integration/scope.sha256`.
-The recovery notes and research proposal are separate from that snapshot.
-The pre-existing Startmat changes belong to other work.
+**[A28/B28/T28](../publication/A28-B28.md)** follows [campaign 27](../publication/A27-B27.md) at `68706f28` and the [extended scope](../publication/strassen-A28.md) at `fc4de6cd` on `dev`. See [the next classical experiments](../publication/A28-B28.md#recommended-a29-b29-and-t29). The [campaign archive](../../ogi-phylo-results/larch3-A28-B28.6yV6R34x/) has its file list in `integration/files.txt` and checksums in `integration/scope.sha256`. Keep the separate Startmat experiments, `PLAN.md` and `RS-DIRECTION.md` outside this work. The native release branch is unchanged.
 
-The [score records](../publication/A27-B27/scores.tsv) are unchanged.
-The [count ledger](../publication/A27-B27/frontier.tsv) distinguishes upper
-bounds on global optima at the certified scores for d2 and d6 from the two
-different populations on d10. The d10 interval remains **628–629**.
-The upper bound at 628 permits an empty family. The construction at 629
-gives a lower bound at that score. Neither establishes the exact global count.
+All [d1–d10 score receipts](../publication/A28-B28/scores.tsv) agree with R21. The [population ledger](../publication/A28-B28/frontier.tsv) counts named rooted binary trees. In particular **d10 remains 628–629**. Its 628 upper permits an empty family. The 629 construction counts trees at that score regardless of the eventual global optimum. The exact unrestricted counts remain open.
 
 | Line | Last result | Recommended next experiment |
 |---|---|---|
-| A · certification and optimal families | At most about 1.3394 × 10¹¹⁹ optima on [d2](../publication/A27-d2.md) at 493 and 2.7846 × 10⁴⁵ on [d6](../publication/A27-d6.md) at 853. The [d10 upper bound](../publication/A27-proof.md) at 628 fell to about 2.6211 × 10⁵⁰⁹. | Reprice the 73 leading d10 parents missed by all three follow-ups. They hold 69.80% of the upper bound. Test a joint distribution of two prices. Transfer the strongest tests to d2 boxes 91, 3 and 5 and d6 box 126. |
-| B · distinct trees and enrichment | The [enlarged d10 grammar](../publication/B27-enrichment.md) contains about 1.1462 × 10¹²⁹ named trees at 629. The [two-move proof](../publication/B27-distance.md) covers the earlier B26 construction. | Mix adaptive and proportional proposals, test ambiguous interfaces, and extend the rooted nearest-neighbor interchange audit to the new starts. |
-| T · steering over time | [Receiver forecasts](../publication/T27-response.md) distinguished changes in local winner counts on offers tied in score. | Compare equally costly early purchases with the same permission count. Continue each with its own donor history and measure subsequent score improvements, persistent winners, blocker changes and total work. |
+| A · certification and optimal families | The upper bounds are about 3.1448 × 10¹¹⁸ at 493 on [d2](../publication/A28-d2.md), 2.0327 × 10⁴⁴ at 853 on [d6](../publication/A28-d6.md) and 6.9504 × 10⁵⁰⁵ at 628 on [d10](../publication/A28-cuts.md). | Test d10 ranks 586, 1632 and 100. Try site 574 with the same 23 and 121 witnesses on d2. Add right-side site 1188 on d6 and keep the two distinct charges for 657 and 1842. |
+| B · distinct trees and enrichment | The [verified grammar](../publication/B28-enrichment.md) contains about 1.3156 × 10¹²⁹ d10 trees at 629. The [neighborhood proof](../publication/B28-distance.md) covers every B27 start at two moves and 8.1816 × 10¹¹⁹ at three. | Audit B28 starts. Compare fresh adaptive histories against the separate proportional stream at fixed work. Refresh [reply weights](../publication/B28-replies.md) after grammar changes. |
+| T · steering over time | The [founder test](../publication/T28.md) favored the free choice. [Live purchases](../publication/T28-live.md) tied on price and count through both calls. Refill separated seven of ten groups. | Freeze the cutoff-14 native fallback and sampled-winner refill control on new groups. Compare waiting and unscreened refill. Preserve outstanding charges and exact grammar versions. |
 
-For d10, resume from the archive's `proof/limits.tsv`. The 2,092 surviving
-wave-19 parents cover 2,524 wave-20 domains in 11 boxes. Apply each parent's
-scalar cap **once** across its descendants. Use the [ranking and panel keys](../publication/A27-proof.md#where-to-spend-the-next-price)
-to identify the 73 targets. The [XLIII through LI assessment](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/ASSESSMENT.md)
-at Strassen `ecbb039` includes [replays](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/REPLAY.md)
-and [questions for the collaboration](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/BRIDGE.md).
-The pilots used archived data. They do not update the A27 ledger.
+### Resume the proof
 
-Keep the next round classical. The aim is still to connect optimization,
-certification, optimal topology DAGs and distinct counting through a shared
-grammar. Before starting neural steering, establish whether a prediction
-improves actual downstream decisions against the strongest inexpensive
-controls. See [the longer-term plan](#when-to-move-to-learned-steering).
+Start at `cuts/limits.tsv` in the A28 archive. The [price-only stage](../publication/A28-proof.md) is superseded by this combined ledger. Join `cuts/domains.tsv` to the [A27 archive](../../ogi-phylo-results/larch3-A27-B27.vrbzyRru/) under `proof/` for the wave-20 signs. The 1,467 positive wave-19 parents cover 1,811 domains in 11 boxes. Sum the children before applying a parent's cap **once**. Keep exact arithmetic counts, scalar prices and integer exclusions separate. The [first 32 parents](../publication/A28-B28/d10-cuts-priorities.tsv) account for 99.46% of the remaining upper.
 
-### Verify the recovered checkpoint
+### Resume the temporal comparison
 
-Run from the research checkout with a Python interpreter that imports NumPy.
-On the recovery host, `/tmp/st34/venv/bin/python` provided Python 3.14 and
-NumPy 2.5.5. Set `PYTHON` to an equivalent interpreter if that temporary
-environment is gone.
-The research controls have their own dependencies. Production defaults
-remain unchanged.
+The [exchange index](../publication/A28-B28/t28-exchange.tsv) maps founder seeds to the 164 histories. The [linked records](../publication/T28-live.md#linking-the-founder-and-live-records) identify each grammar, paid and inherited permissions, physical proposal and parent. Keep each entire group held out. The [forecasts](../publication/T28-forecast.md) and the frozen choices exclude outcome labels. The cutoff-14 fallback and identity-donor refill were devised after observing outcomes. Use the Strassen [assessment](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/ASSESSMENT.md), [replays](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/REPLAY.md) and [questions](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/BRIDGE.md) at `ecbb039` as prior evidence.
+
+Keep the next round classical. The aim remains to connect optimization, certification, optimal topology DAGs and distinct counts through a shared grammar. Require prospective improvements over inexpensive controls at matched work before learned steering. See [the longer-term plan](#when-to-move-to-learned-steering).
+
+### Verify this checkpoint
+
+Run from the research checkout with a Python interpreter that imports NumPy. The temporary interpreter below was used during acquisition. Change it if needed.
 
 ~~~bash
-archive=../ogi-phylo-results/larch3-A27-B27.vrbzyRru
+archive=../ogi-phylo-results/larch3-A28-B28.6yV6R34x
 sha256sum --quiet -c "$archive/integration/scope.sha256"
-PYTHON="${PYTHON:-/tmp/st34/venv/bin/python}" bash publication/benchmark-a27-b27.sh --check ../ogi-phylo-results
+PYTHON="${PYTHON:-/tmp/st34/venv/bin/python}" bash publication/benchmark-a28-b28.sh --check ../ogi-phylo-results
 ~~~
 
-The archive records 95 passing CTest cases and nine rejected damaged
-ledgers. The campaign was acquired in stages. The archive check verifies
-saved results. A fresh acquisition and numerical refit are separate
-[replay options](../publication/A27-B27.md#replay-and-limitations).
+The [replay instructions](../publication/A28-B28.md#replay) distinguish archive checks, deeper proof replay and a fresh acquisition. The A28 archive includes the 95-case CTest log. The earlier archive retains the list of [A27 files](../../ogi-phylo-results/larch3-A27-B27.vrbzyRru/integration/files.txt) and their [hashes](../../ogi-phylo-results/larch3-A27-B27.vrbzyRru/integration/scope.sha256).
 
 ## Historical notes from A12 through A18
 

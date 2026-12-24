@@ -1,0 +1,8 @@
+panel	spans	states	placements	lowers	uppers	width2plus	live_rectangles	dead_rectangles
+founder5	1	3	0	3	2	1	5	1
+founder70	1	5	0	5	4	1	15	5
+constructed	4	8	0	32	32	4	224	32
+B27-cuts	243	509	847178	1244	1283	228	6100	374
+B27-units	243	509	847178	1244	1283	228	6039	435
+B28-cuts	243	509	855859	1244	1283	228	6100	374
+B28-units	243	509	855859	1244	1283	228	6039	435

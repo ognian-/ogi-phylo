@@ -1,0 +1,44 @@
+T28 founder and admission protocol. Frozen before acquisition, 24 December 2026.
+
+Use d10 UPGMA with seeds 53101 through 53140 in ten consecutive quartets.
+Group g has seeds 53101+4g through 53104+4g. No rerolls or exclusions.
+Compare seeds and topology keys against the earlier T18 through T27 panels,
+including XL held, T23 replication, T26 confirmation and both T27 response
+cohorts. Keep original IDs. Stop for investigation on a direct-key collision.
+Use the pinned single-start optimizer (seed 799403361, six rounds, 50M
+founder work including up to 10M audit, 60s) and one-pass TBR (90s, one
+thread) exactly as in T27. Allow two workers. Check literal scores.
+
+After acquisition, before any quote or donor, lock every decision on all
+forty direct trees. Select the first legal A18 address by training gain
+descending then ID ascending. The two depth observations are max(0,depth-1)
+on the source for moved and destination masks respectively, zero for absent
+or unnamed masks. Use XLVII fees, one unit per read, quote fee one, plus
+actual joins. Freeze XLVIII training grid h=0..96, k=0,1 and break training
+ties by greater h then k. Deploy the published full T27 two-stage fits
+(reward,h,k) = (6,8,1),(10,17,1),(12,96,1) without fitting on T28.
+Compare abstention, admit all, and the zero-read decisions fitted to T27
+(skip at 6, admit at 10 and 12). One read admits iff bound[k]<=h. Two
+reads pay the second only if the first passed, then require both <=h.
+Keep unsupported founders at zero gain and no reads if no legal address
+exists. Every admitted address pays actual joins and a quote even when not
+installed. Only strictly positive gains with <=96 joins are installed.
+Compute sums, paired group differences, per-founder oracle advantage over
+the frozen and both constant policies, and its maximum over all shared
+nonnegative rewards. These fees do not convert to native work.
+
+Retain both native TBR calls. Independently follow the installed action
+with a TBR call from its own exported tree. When skipping the quote, the
+later one-pass control is the first native call on the unmodified source.
+Record both one- and two-call controls, physical identities, literal scores
+and work. No reward from a future donor enters an admission decision.
+
+Reproduce the T27 common opening on full admission and two native calls.
+Use the first pair of latest donors, 12 slots at opening and at most four
+more neutral rights at wave one. Preserve all lineages. Follow each
+canonical grammar without new purchases through its first unchanged
+donation and key (wave cap 96). From the shortcut stall draw only the first
+two distinct noncanonical winners in T27 order without replacement from
+the original population (or exhaust it). Issue only those probes. Seal
+all histories and stop. No branch continuation before a separate forecast
+lock. Group-level forecasts may use this prefix, never later donors.
