@@ -1,0 +1,30 @@
+B27. 23 December 2026. Locked before loading T27 openings.
+The cohort comprises all ten d10 groups formed from 49101..49140. For the
+shortcut history use each selected four-right packet and the first seven
+other proposals available in order. Retain all groups even if fewer
+alternatives exist. The common baseline removes the purchased packet.
+
+Forecast the complete set of minimal blockers on optional named splits,
+the replacement price and avoiding count for opening blockers and the
+newly minimal named families. Use only the opening and A18 dictionary.
+At horizons one and two compare
+* no grant,
+* the known selected winner's literal splits as a free grant,
+* the first h other four-right packets in opening order,
+* the known source plus the first h other packets adding a new right,
+* the source plus h greedy nonworsening new NNI neighbors,
+* the source plus h sequential best strict historical A18 proposals,
+  testing up to 24 legal actions per step.
+In each synthetic history take the union of proposals so far. Movement
+choices operate on the selected source shared by all receivers. Ties
+keep traversal order. Use the two-wave forecast for stop diagnostics.
+These probes may exceed the active seat count and are predictors only.
+
+Freeze exact proposals before any second physical donor. Grade against
+full replay of actual donor grants to the same receivers. Keep infinity,
+finite excess and zero separate. Score exact gaps and multiplicities,
+changes, false alarms, emerging and disappearing blockers. Evaluate the
+selected and alternative panels separately. Rebuild dirty Cartesian
+factors and verify against full recomputation. Count boundary ties with
+private winners. Report any historical and constructed stress controls
+separately. Dependence within a group precludes tree-level sample claims.

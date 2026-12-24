@@ -1,0 +1,7 @@
+series	menus	max_states	grown	rebuilt	width	blockers	finite	queries	direct	repaired
+comb4	4	1	2	0	4	117	0	333	3717	2175
+comb5	5	1	3	0	5	1360	0	3896	74144	40796
+coupled	2	2	0	0	2	12	4	20	220	147
+partial	120	2	17	3	6	5749	438	30822	627434	359023
+spare4	4	1	1	0	3	36	36	78	891	465
+spare5	5	1	2	0	4	336	336	772	14752	7198

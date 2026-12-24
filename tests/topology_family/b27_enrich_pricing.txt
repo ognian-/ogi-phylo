@@ -1,0 +1,18 @@
+B27 second-purchase test defined before joining the observed offers to
+the new native chart. Follow B26 for first ties, reservations and
+disjoint offers. Retain all reserved cases admitting a second purchase
+after either lead. Direct takes the intact lead and its highest
+standalone legal second offer. Price this default once for everybody.
+
+One additional exact path quote prices two mixed interactions at the
+prefix. Compare broad order, equal-degree changed membership first, and
+a complementary ranking at the same cap, equal to the number of paths
+in the equal-degree changed-menu stratum. Also test a compressed cap
+equal to the number of positive upper bounds. The bound sums the
+products of lower and upper masses of the two cross terms without
+requiring their middle states to agree. Subtract the direct price. A
+nonpositive upper bound excludes every strict improvement for the case.
+Only replace direct on strict improvement. Break best ties by broad
+order. Reprice the selected portfolios together, measure overlap with
+direct, and report net and gross distinct additions. Report both mixed
+reprice requests and common setup work. No end-to-end speed claim.

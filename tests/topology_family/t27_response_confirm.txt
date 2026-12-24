@@ -1,0 +1,32 @@
+T27.2 source derivative confirmation. Locked protocol for 51101 through 51140,
+ten fresh d10 histories in numerical order, shortcut arm only for scoring.
+Repeat the first T26 chart reservation and the first eight packet receivers,
+retaining all through two additional physical donations on the admitted path.
+Take forecasts from wave one before any subsequent donor acquisition.
+
+Primary endpoint at +1 is within-history pair concordance for predicting
+which receivers change their exact fraction of additional winners relative
+to a virtual grant of the known current source tree. Evaluate +2 separately,
+using the same source and data. A fraction shift compares products exactly.
+Use each discordant pair once with half tie credit. Also report macro averages,
+number of informative groups, all top hits, expected uniform tie hits,
+earlier-slot ties, selected/unselected, zero-overlap subsets and detection.
+A group is the replication unit. Keep groups without changes in totals.
+
+For every known source split r compute its derivative D of this fraction
+with respect to log tilt of winners using r. Use the same frozen T26
+historical panels as the retrospective diagnostic, 46101 and 48101 starts.
+The hazard for a rule counts histories omitting it in one or more incoming
+trees through h, among histories whose opening canonical source uses it.
+Add one pseudo-observation at the global loss rate. Main risk score is
+the square root of the sum of D squared times this hazard over source rules.
+
+Compare unweighted source derivatives, clade, clade-size and literal split
+hazards, unweighted total split and state derivatives, and control for rarity
+alone. Compare historical maximum loss rate over nonzero derivatives,
+number of affected source coordinates, exposure, source fraction, absolute
+source-vs-direct difference, constant and slot-order controls. Flag any
+coordinate with historical loss as a separate binary test. On tied source
+maxima compare choosing lower versus higher predicted risk. Evaluate overall
+source and current rankings. Keep post-acquisition contact with observed
+donor losses separate. No retraining on later labels or neural fitting.

@@ -1,0 +1,4 @@
+group	cases	retained	leading	role	local_change	remote_change	changed_in_balanced
+all	41815	41485	16981	116	41814	2	2154
+balanced	32746	32746	9764	80	32745	2	2154
+same	3362	3362	1583	11	3362	0	666

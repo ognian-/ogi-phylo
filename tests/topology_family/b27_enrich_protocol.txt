@@ -1,0 +1,29 @@
+B27 d10 constructive extension. Keep the entire B26 paid inventory,
+including dormant rights. Use only its accepting states as physical donors.
+Seal this protocol before draws and seal the claims before the new chart.
+
+Four fresh paired seeds. Each policy gets 500,000 rotation attempts per
+seed with identical quantiles. P uses the B26 proportional parent weight.
+N updates that weight every 50,000 draws by (2 + novel neutral packets) /
+(40 + attempts) at that parent. Y uses the same law, weighting the successes
+by a bounded power-of-two approximation to receiver exposure. A success
+requires a new named right in that stream. F weights proportional mass by
+the square root of the number of oriented tripods, capped at 64. Use both
+a fixed full-stream rights union and B26 exposure per new slot at 8,192
+slots. Count all attempts, repeats and failed prices. Compare actual additions
+per attempt and per exact portfolio reprice. Keep the histories separate.
+
+At two million attempts pool each policy over seeds. Also try T, enumerating
+the highest donor route masses without replacement in a bounded heap.
+Charge the ordering prepass separately. Include two three-million-draw
+extensions of F and Y in the record. Require native reconstruction,
+a rescored witness and a synchronized B26 intersection.
+
+For the second move use the staged market of all observed intact double
+packets with both sides new. Test the B26 equal-size, distinct-membership
+trigger prospectively on this menu. Hold both purchases and clades fixed
+in number. Compare direct continuation, broad second pricing, and a
+complementarity ranking, including controls under a common reprice cap.
+Retain and report exact winner counts, portfolio overlap, distinct
+growth per reprice and setup costs. Keep incompatible and disjoint-right
+tests separate. No claim about unrestricted optimality.

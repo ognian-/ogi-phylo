@@ -1,0 +1,5 @@
+arm	roots	budget	nodes	pivots	terminals	residues	paid	strict
+seed	52	5292	2380	161057	1131	1292	31	29
+rescue	4	2044	248	22392	126	125	3	4
+deep	30	3042	1876	150959	895	1006	16	13
+prior	30	3042	875	96875	435	455	8	23

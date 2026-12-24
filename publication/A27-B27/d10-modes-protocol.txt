@@ -1,0 +1,31 @@
+A27 d10 prospective trial at cap 628, frozen after signed baseline and local discovery.
+
+Use A26 wave 19 mass ranks 1 to 97. Remove the single repeated physical signing
+against the A26 initial price panel. Restrict forecasting and scheduling to the
+remaining addresses with an audited base point and at least one local offer.
+All 32 entries in boxes of at most nine addresses also receive proof treatment.
+No responses from either another arm or a previous address enter any forecast.
+No imported offers enter any policy. Imported templates come from A25 outside
+the original box and increase the pool for independent proof attempts only.
+
+Primary endpoint on the one-row append trajectory through six calls, conditional
+on a weak next point with a positive arrival from among currently satisfied
+unpurchased local rows. Compare temporal-only against signed margin for mean
+top-one regret in normalized violation (strongest new violation less positive
+part captured). Round each regret to 1e-9, observe top-one and top-eight hits,
+macro mean and wins/losses by address. Also retain zero-arrival cases and report
+through twelve calls. Auxiliary trend, site and peak comparators. Use the same
+ridge 0.01, half-decay, local residualization and integer tie rule as A26.
+
+Append buys the strongest positive normalized violation each time. Every paired
+arm buys that row plus one partner if available. Direct2 buys the next largest
+active row or falls back to signed margin. Margin and temporal choose the highest
+ranked dormant row with their corresponding rule or fall back to direct2.
+Gated selects a temporal partner if it outranks the next positive active row,
+or if no second active row exists. Never repurchase. Keep all earlier rows.
+Stop on strict, missing point, exhaustion, six paired calls or twelve append
+calls. Compare cumulative strict exclusions, price improvements and pivots
+at equal row ceilings 2, 6, 12 and equal call ceiling 6. Begin each arm with
+a cleared numerical basis. Include local and expanded full pools separately.
+Require exact proof of every positive price and every purchased cut. Further
+integer search and its budgets are exploratory and separate from this trial.

@@ -1,0 +1,9 @@
+panel	step	menus	factors	blockers	binary	triples	broader	finite	finite_triples	finite_broader	queries
+alternate	0	69	1179	18380	16841	1539	0	247	0	0	27567
+alternate	1	69	1137	19645	14203	4974	468	247	0	0	34404
+alternate	2	69	1133	19605	14163	4974	468	211	0	0	34404
+alternate	stop	69	854	8537	7210	1183	144	411	0	0	34578
+selected	0	10	166	2969	2325	644	0	24	0	0	4540
+selected	1	10	158	2702	2058	644	0	8	0	0	4540
+selected	2	10	158	2702	2058	644	0	8	0	0	4540
+selected	stop	10	118	1137	1045	92	0	35	0	0	4566
