@@ -1,12 +1,74 @@
-# Larch3 research handoff after A12/B12
+# Larch3 topology research handoff
 
-**Current continuation.** [A18/B18 and T18](../publication/A18-B18.md) follow [A17](../publication/A17-B17.md). Resume with [A19/B19 and T19](../publication/A18-B18.md#next-experiments). The [joint grammar M](../publication/A18-pool.md) is verified at 629, including separate checks for one and two adjacent NNIs. The [global exclusion ledger](../publication/A18-transfer.md) still permits 628. See [restricted search](../publication/A18-conditioned.md), [incremental products](../publication/B18-rectangles.md), [natural founders](../publication/T18-founders.md) and [moving plateaus](../publication/T18-memory.md) for the other experiments. Preserve the A17 `d2-fixed` prerequisite when replaying [d2](../publication/A18-d2.md). The remaining text is the historical recovery note.
+## Current checkpoint · 24 December 2026
 
-21 December 2026 · [Optimal families](optimal-topologies/README.md) · [Distinct counts](topology-count/README.md) · [Latest results](../publication/A12-B12.md)
+**[A27/B27/T27](../publication/A27-B27.md) is committed on `dev` at `68706f28`.**
+The [extended A28/B28/T28 scope](../publication/strassen-A28.md) is proposed.
+The recovered campaign contains exactly 260 files on top of
+[A26/B26/T26](../publication/A26-B26.md) at `56fc0d55`.
+The [local archive](../../ogi-phylo-results/larch3-A27-B27.vrbzyRru/) has the
+exact path list in `integration/files.txt` and hashes in `integration/scope.sha256`.
+The recovery notes and research proposal are separate from that snapshot.
+The pre-existing Startmat changes belong to other work.
+
+The [score records](../publication/A27-B27/scores.tsv) are unchanged.
+The [count ledger](../publication/A27-B27/frontier.tsv) distinguishes upper
+bounds on global optima at the certified scores for d2 and d6 from the two
+different populations on d10. The d10 interval remains **628–629**.
+The upper bound at 628 permits an empty family. The construction at 629
+gives a lower bound at that score. Neither establishes the exact global count.
+
+| Line | Last result | Recommended next experiment |
+|---|---|---|
+| A · certification and optimal families | At most about 1.3394 × 10¹¹⁹ optima on [d2](../publication/A27-d2.md) at 493 and 2.7846 × 10⁴⁵ on [d6](../publication/A27-d6.md) at 853. The [d10 upper bound](../publication/A27-proof.md) at 628 fell to about 2.6211 × 10⁵⁰⁹. | Reprice the 73 leading d10 parents missed by all three follow-ups. They hold 69.80% of the upper bound. Test a joint distribution of two prices. Transfer the strongest tests to d2 boxes 91, 3 and 5 and d6 box 126. |
+| B · distinct trees and enrichment | The [enlarged d10 grammar](../publication/B27-enrichment.md) contains about 1.1462 × 10¹²⁹ named trees at 629. The [two-move proof](../publication/B27-distance.md) covers the earlier B26 construction. | Mix adaptive and proportional proposals, test ambiguous interfaces, and extend the rooted nearest-neighbor interchange audit to the new starts. |
+| T · steering over time | [Receiver forecasts](../publication/T27-response.md) distinguished changes in local winner counts on offers tied in score. | Compare equally costly early purchases with the same permission count. Continue each with its own donor history and measure subsequent score improvements, persistent winners, blocker changes and total work. |
+
+For d10, resume from the archive's `proof/limits.tsv`. The 2,092 surviving
+wave-19 parents cover 2,524 wave-20 domains in 11 boxes. Apply each parent's
+scalar cap **once** across its descendants. Use the [ranking and panel keys](../publication/A27-proof.md#where-to-spend-the-next-price)
+to identify the 73 targets. The [XLIII through LI assessment](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/ASSESSMENT.md)
+at Strassen `ecbb039` includes [replays](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/REPLAY.md)
+and [questions for the collaboration](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/BRIDGE.md).
+The pilots used archived data. They do not update the A27 ledger.
+
+Keep the next round classical. The aim is still to connect optimization,
+certification, optimal topology DAGs and distinct counting through a shared
+grammar. Before starting neural steering, establish whether a prediction
+improves actual downstream decisions against the strongest inexpensive
+controls. See [the longer-term plan](#when-to-move-to-learned-steering).
+
+### Verify the recovered checkpoint
+
+Run from the research checkout with a Python interpreter that imports NumPy.
+On the recovery host, `/tmp/st34/venv/bin/python` provided Python 3.14 and
+NumPy 2.5.5. Set `PYTHON` to an equivalent interpreter if that temporary
+environment is gone.
+The research controls have their own dependencies. Production defaults
+remain unchanged.
+
+~~~bash
+archive=../ogi-phylo-results/larch3-A27-B27.vrbzyRru
+sha256sum --quiet -c "$archive/integration/scope.sha256"
+PYTHON="${PYTHON:-/tmp/st34/venv/bin/python}" bash publication/benchmark-a27-b27.sh --check ../ogi-phylo-results
+~~~
+
+The archive records 95 passing CTest cases and nine rejected damaged
+ledgers. The campaign was acquired in stages. The archive check verifies
+saved results. A fresh acquisition and numerical refit are separate
+[replay options](../publication/A27-B27.md#replay-and-limitations).
+
+## Historical notes from A12 through A18
+
+The earlier plans below have been executed. Use the checkpoint above for current work.
+
+**At A18.** [A18/B18 and T18](../publication/A18-B18.md) followed [A17](../publication/A17-B17.md) and led to [A19/B19 and T19](../publication/A19-B19.md). The [joint grammar M](../publication/A18-pool.md) is verified at 629, including separate checks for one and two adjacent NNIs. The [global exclusion ledger](../publication/A18-transfer.md) still permits 628. See [restricted search](../publication/A18-conditioned.md), [incremental products](../publication/B18-rectangles.md), [natural founders](../publication/T18-founders.md) and [moving plateaus](../publication/T18-memory.md) for the other experiments. Preserve the A17 `d2-fixed` prerequisite when replaying [d2](../publication/A18-d2.md).
+
+21 December 2026 · [Optimal families](optimal-topologies/README.md) · [Distinct counts](topology-count/README.md) · [A12 results](../publication/A12-B12.md)
 
 **Update after recovery.** The 73 A12/B12 paths are committed at `a455c2a7`, with this recovery note at `8831c494`. [A13/B13](../publication/A13-B13.md) implements the campaign below. Use its [A14/B14 starting points](../publication/A13-B13.md#next-experiments--a14-and-b14) for the next continuation. The remainder of this note records the state at recovery.
 
-## Resume point
+### Resume point at A12
 
 The next campaign is **A13/B13**, with the d6 conditional grammar as
 the first scientific priority. The December 20 research discussion
