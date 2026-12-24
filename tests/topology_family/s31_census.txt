@@ -1,0 +1,34 @@
+S31 synthetic walk inputs. 24 December 2026. Registered before the new census.
+Score named unordered rooted binary topologies, with unit changes including
+the edge from the fixed unary ancestor. Count each named topology once.
+Use ACGT in that order. Do not select any alignment on solver or U31 results.
+
+28 inputs. For all, UA consists entirely of A. Encode the start as in
+u29_region.encode. The lowercase split values are ordinary and held.
+
+Ordinary (diagnostic). Use the four-, five-cycle, four-binary and five-binary
+examples in pilot cycle.log and pilot.log. Use 8 canonical structural
+witnesses selected for different obstruction classes in the census.
+For a witness of a suboptimal NNI trap, start at a member of its trap.
+Otherwise start at the first optimum. Use 4 planted cases with two private
+blocks: four+four, cycle+four, cycle+four-binary, cycle+cycle. Include one
+private indicator column per block on the first two, two per block on the
+third, and one per block on the fourth. In the first and fourth, start at
+the union of the first optimum of each block. For the other two, sample
+the starting tree with seed string S31/plant/{1 or 2}, counting from zero.
+
+Held (unconditional). Take n = 7, 8, 9. For each n use pairs (width,
+alphabet size) = (6,2), (8,3), (10,4), (12,4), once each. Create a fresh
+Python Random seeded by the string S31/held/{n}/{width}, then for each tip
+in index order and each site in position order call randrange(alphabet size).
+Allow repeated patterns, repeated rows, singleton and invariant sites, and
+rows matching the UA. Keep every generated input and start.
+Sample a uniform named rooted binary start with a separate Random seeded by
+the string S31/start/{n}/{width}. Begin at tip 0, insert tip j (1 through
+n-1) above one of the 2j-1 nodes via randrange(2*j-1), in canonical preorder.
+Order children by increasing unsigned bitmask of descendants.
+
+The walk producer receives sequences and starts. All other columns are
+offline labels. Census examples, search trajectories, and enlargements
+are development material. The held labels cannot influence their inputs,
+starts, seeds, or inclusion. Keep live scheduling rules separately sealed.

@@ -28,7 +28,7 @@ constexpr char usage[] =
     "larch3 optimal-topologies --source INPUT.pb --out NEW_DIR [--conditional | --bounded-chart "
     "[--certificate DIR [--slack [--repack]]]] [--grammar [--symbolic-replay]]\n"
     "larch3 optimal-topologies --source INPUT.pb --out NEW_DIR --direct [--factor] "
-    "[--certificate DIR --slack [--repack [--joint]]]\n"
+    "[--decompose | --certificate DIR --slack [--repack [--joint]]]\n"
     "larch3 optimal-topologies --source TREE.pb --out NEW_DIR --certificate DIR --direct "
     "--frontier [--factor] [--reuse PLAN_DIR]\n"
     "larch3 factor-grammar --source INPUT.pb --grammar FILE --out NEW_DIR\n"
@@ -114,6 +114,7 @@ constexpr char usage[] =
     "With --focus or --limited-focus, --absence-prefix K prices all-absent prefixes separately.\n"
     "With only --split-focus, it partitions at the first strict rejection (K <= 32).\n"
     "Direct frontier construction excludes forbidden clades from the chart.\n"
+    "--decompose packs multistate pairs and tries a perfect-character grammar before the direct chart.\n"
     "Default and conditional modes replay all remaining refinements.\n"
     "Bounded mode prunes by a feasible score and rescores every winner. Its optional\n"
     "certificate must match the named observations of the supplied witness.\n"
@@ -194,6 +195,10 @@ bool options::parse(int argc, char** argv) noexcept {
     }
     if (arg == "--grammar" && optimal && !grammar) {
       grammar = true;
+      continue;
+    }
+    if (arg == "--decompose" && optimal && !decompose) {
+      decompose = true;
       continue;
     }
     if (arg == "--direct" && optimal && !direct) {
@@ -396,6 +401,7 @@ bool options::parse(int argc, char** argv) noexcept {
         return false;
     }
   }
+  if (decompose && (!direct || certificate)) return false;
   if (frontier) {
     if (!certificate || (!plan && !direct) || probes || slack || repack || target || joint || residual)
       return false;

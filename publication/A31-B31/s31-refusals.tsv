@@ -1,0 +1,11 @@
+case	panel	n	width	method	reason	work	offset
+perfect-17	perfect	17	1	old	topology family region exceeds 16 units	21185	131071
+perfect-65	perfect	65	1	old	topology family region exceeds 16 units	1002019	18446744073709551615
+cycle-4-1	grid	20	12	old	topology family region exceeds 16 units	244136	1048575
+cycle-4-4	grid	20	24	old	topology family region exceeds 16 units	477770	1048575
+cycle-5-1	grid	25	15	old	topology family region exceeds 16 units	580010	33554431
+cycle-12-1	grid	60	36	old	topology family region exceeds 16 units	18487437	1152921504606846975
+path-6-1	path	15	9	decompose	work limit reached	60000000	0
+path-7-1	path	17	10	decompose	topology family region exceeds 16 units	120068	131071
+path-7-2	path	17	17	old	topology family region exceeds 16 units	214570	131071
+path-9-2	path	21	21	old	topology family region exceeds 16 units	502161	2097151

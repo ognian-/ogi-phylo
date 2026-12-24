@@ -1,0 +1,57 @@
+T31 prospective donor decisions, fresh d10 founders
+
+Use the founder route in t31_founders.txt. Ten UPGMA groups, each sharing a
+stall with two independent streams of two probes. Treat groups as the unit
+of replication. At each resulting trigger, keep outstanding inherited rights
+and the two dormant donors. Buy through four additional rights at opening,
+then through five after the first actual grant, never exceeding sixteen
+outstanding obligations overall. No withdrawals. Retain every group, even
+a singleton with no decision. Prefer lower price then higher count, fewer
+new rights then smaller mask. Use the first two mask-ordered offers tied
+on the first three criteria, falling back to the only one if necessary.
+
+Four live replicates per lane. Replicates 0 and 1 use a common random rank
+on the two offers. Replicates 2 and 3 use independent random streams per
+mask. For each of these two strata independently choose offer order by
+Random('T31/order/{group}/{lane}/{stratum}').randrange(2) in the even
+replicate and its complement in the odd one. Order 0 means smaller mask
+first. Keep candidate streams attached to masks under reversal. Sample
+uniformly from the current named winners using Python Random seeded by
+'T31/live/{group}/{lane}/{replicate}/{step}/{stream}' with step 1 or 2 and
+stream 'common' when matched, otherwise 'low', 'high' or 'wait'. Every
+branch gets a second draw from its own actual repaired grammar.
+
+Release counts newly purchased rights in the sampled first winner, and
+switches from first to second only if the latter would release strictly
+more. On a proposed switch veto it if first has at least TWO more neutral
+exterior rooted NNI rotations than second. Use the actual sampled tree and
+count each directed rotation leaving that offer's installation. Compute
+this signed difference by cancelling equal ordered local profiles retaining
+multiplicities. Check against two independent full scans on every pair.
+Compare veto to Release, full-scan veto, taking positional first, positional
+second, either fixed mask order and waiting one grant before buying five.
+Also report what the opposite presentation would have chosen on the same
+two physical paths. This last analysis is paired and does not add samples.
+
+Seal the policy before generating any founder. Seal every individual choice
+and all first candidate draws before any post-trigger native call. Each
+branch evolves on its own donors with one native TBR pass per grant. Install
+all granted productions for free, releasing overlapping rights. Score then
+named volume at two grants is the primary comparison. A loss of price takes
+priority over any volume change. Record score losses and gains separately
+from volume. Use all registered groups and report the two rank regimes
+separately. Compare eligibility for the veto, its actual application, its
+hits and failures, neutral differences and fresh rights of actual donors.
+
+Apply the T30 tariff including both sampled trees, counting comparisons,
+NNI screen only on proposed switches, credit for the chosen draw once,
+full native costs, additive quotation and actual installed charts. Use
+T30's paired signature and full scan work counters. Record standalone CPU
+and wall observations for both screen computations. Charge experiments
+that deploy only the needed scan, separately from unused audit calculations.
+Evaluate last completed state at quarter, half and all of the 4M TBR,
+3M profile and 64M grammar caps per post-trigger path, the exact First and
+Release bills on each path, and uncapped. No fitting on these observations.
+Reconstruct literal menus, separate inherited and optional obligations and
+native provenance. Independently validate the full funded proposal and
+additive response, including the limits of reuse on the same grammar.

@@ -37,7 +37,7 @@ struct options {
   char** args{};
   bool optimal{}, plan{}, symbolic{}, query{}, verify{}, node_ids{}, support{}, proof{}, conditional{},
       bounded{}, slack{}, tight{}, multiset{}, if_better{}, grammar{}, read_grammar{}, repack{}, target{},
-      random_release{}, stars{}, direct{}, factor{}, refactor{}, joint{}, residual{}, frontier{}, partitioned{},
+      random_release{}, stars{}, direct{}, decompose{}, factor{}, refactor{}, joint{}, residual{}, frontier{}, partitioned{},
       propagate{}, disjoint{}, resume_boxes{}, continue_boxes{}, early_stop{}, recycle{}, chart_split{},
       responses{}, blocks{}, regions{}, reroot{}, exchange{}, moments{}, suffix{}, locality{},
       interfaces{}, overlaps{}, compact{}, lift{}, cover{}, distinguish{}, exact_marks{}, witnesses{},

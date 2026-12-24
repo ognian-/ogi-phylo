@@ -1,0 +1,7 @@
+B31 prescoring controls. In addition to the 22M budgets, compare both
+extensions through 500,000 attempts, giving each 100,000 attempts after
+the switch. Separately replay these same B30 donors and B31 seeds with
+the original B30 credit implementation under 22M, proving the new credits
+preserve the draw sequence through its earlier stop. Compare single-pair
+and cumulative menus to measure the return from the savings.
+Treat these as diagnostic readings. No new grants or selection feedback.

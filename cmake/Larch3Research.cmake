@@ -85,6 +85,7 @@ target_sources(larch3_runtime PRIVATE
   src/topology_family_upper.cpp
   src/topology_family_force.cpp
   src/topology_family_chart.cpp
+  src/topology_family_decompose.cpp
   src/topology_family_replay.cpp
   src/topology_family_input.cpp
   src/topology_family_count.cpp
@@ -123,6 +124,9 @@ if(BUILD_TESTING)
   add_executable(test_topology_family_responses tests/topology_family/responses.cpp)
   target_link_libraries(test_topology_family_responses PRIVATE larch3_runtime)
   add_test(NAME TopologyFamily_responses COMMAND test_topology_family_responses)
+  add_executable(test_topology_family_decompose tests/topology_family/s31_decompose.cpp)
+  target_link_libraries(test_topology_family_decompose PRIVATE larch3_runtime)
+  add_test(NAME TopologyFamily_decompose COMMAND test_topology_family_decompose)
   foreach(arm IN ITEMS events regions)
     add_executable(test_topology_family_${arm} tests/topology_family/a14_${arm}.cpp)
     target_link_libraries(test_topology_family_${arm} PRIVATE larch3_runtime)

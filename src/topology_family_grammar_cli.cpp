@@ -1,4 +1,5 @@
 #include "topology_family_direct.hpp"
+#include "topology_family_decompose.hpp"
 #include "topology_family_factor.hpp"
 #include "topology_family_verify_direct.hpp"
 #include "topology_family_commands.hpp"
@@ -164,13 +165,20 @@ void write_factor(json_writer& j, const family_grammar& before, const family_gra
 }  // namespace
 
 bool run::direct_optimal(topology_bound_input input, uint64_t upper, const buffer<uint64_t>& tips,
-                         const topology_bound_report& basis, const buffer<forced_clade>& required,
+                         const topology_bound_report& basis, const buffer<forced_clade>& initial,
                          const dual_report& evidence, const hierarchy_plan& plan, size_t joint_clades,
                          symbolic_masks forbidden) noexcept {
   direct_result result{memory};
   const auto& original = result.grammar;
   const auto start = work.used;
-  if (!direct_chart(input, upper, required, memory, work, result, err, forbidden)) return false;
+  buffer<forced_clade> augmented{memory};
+  decomposition proof{memory};
+  if (opts.decompose &&
+      !decompose_family(input, upper, initial, augmented, memory, work, result, proof, err)) return false;
+  const auto& required = opts.decompose ? augmented : initial;
+  const auto prepass = work.used - start;
+  if (!proof.compiled && !direct_chart(input, upper, required, memory, work, result, err, forbidden))
+    return false;
   const auto chart_work = work.used - start;
   if (result.score > upper || result.score < certificate_lower)
     return fail(err, errc::invalid_graph, result.score, "direct minimum outside verified bounds");
@@ -243,6 +251,26 @@ bool run::direct_optimal(topology_bound_input input, uint64_t upper, const buffe
         .field("profiles", replay.profiles)
         .field("joins", replay.joins).end();
     if (opts.factor) write_factor(j, original, reduced, stats);
+    if (opts.decompose) {
+      j.key("decomposition").object()
+          .field("work", prepass)
+          .field("site_floor", proof.floor)
+          .field("packed_floor", proof.packed)
+          .field("relaxed_floor", proof.relaxed)
+          .field("markers", proof.markers)
+          .field("grid_clades", proof.grid_clades)
+          .field("added_clades", required.size() - initial.size())
+          .field("active_tips", proof.active)
+          .field("compiled", proof.compiled)
+          .field("partitions", proof.partitions)
+          .key("pairs").array();
+      for (const auto& pair : proof.pairs) {
+        if (!work.take()) return false;
+        j.object().field("left", pair.left).field("right", pair.right)
+            .field("copies", pair.copies).field("extra", pair.extra).end();
+      }
+      j.end().end();
+    }
     if (opts.joint) j.field("joint_clades", joint_clades);
     if (opts.frontier)
       j.field("forbidden_clades", forbidden.count)

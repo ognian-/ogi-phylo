@@ -1,0 +1,6 @@
+panel	runs	pairs	low_first	switches	vetoes	informative	reversed_choices	signed	full	first_hits	first_informative	second_hits	second_informative	low_hits	low_informative	high_hits	high_informative	release_hits	release_informative	veto_hits	veto_informative	full_hits	full_informative	reverse_hits	reverse_informative
+all	80	56	52	18	0	32	21	17612628	46732059	63	15	65	17	62	14	66	18	78	30	78	30	78	30	79	31
+shared	40	28	26	7	0	15	12	5219758	18169243	34	9	31	6	31	6	34	9	40	15	40	15	40	15	40	15
+independent	40	28	26	11	0	17	9	12392870	28562816	29	6	34	11	31	8	32	9	38	15	38	15	38	15	39	16
+low_first	40	28	40	10	0	17	10	9609070	25978930	30	7	33	10	30	7	33	10	39	16	39	16	39	16	39	16
+high_first	40	28	12	8	0	15	11	8003558	20753129	33	8	32	7	32	7	33	8	39	14	39	14	39	14	40	15

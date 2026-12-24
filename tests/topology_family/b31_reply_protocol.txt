@@ -1,0 +1,56 @@
+B31 pricing by measured update size
+
+Freeze this design before B30 development. Use only a fixed accepting
+chart at score 629, monotone grants and every physical product attached
+to each activated name. At activation the exact number of newly enabled
+products is available. Use this integer for both decisions before any
+new counts, prices, winners or clocks are observed.
+
+B30 development on the inherited projection:
+  First intact double of adaptive stream 0 and its first
+  1,4,8,16,32,64,128,512,2048 distinct rights in arrival order.
+  Full union and pooled adaptive base from the same projection.
+  From the base add the shared first 400,000 draws of extension 0.
+  Extend that prefix to C0 and Y0 separately.
+B31 fresh test:
+  From the inherited projection repeat the first double and prefixes
+  1,8,64,512 of each of the four independent adaptive streams.
+  Full union and base. Each of four shared prefixes and their pool on
+  that base, with both individual and pooled extensions C and Y from
+  their corresponding prefixes. No price feedback to acquisition.
+
+Keep the B29 historical panel (773 cases) fixed for comparison.
+Measure the current B30-style main and extra ambiguous menus and
+current unpaid double menu. Add a denser ambiguous panel with up to 12
+remaining splits per side in increasing literal order. Remove both
+contemporary panels and, on B31, every ambiguous split used in any of
+the B30 panels at this middle. Take the first 24 qualifying middles
+with at least eight choices per side, or all if fewer. Keep support-zero
+physical placements of a selected split. Audit cross-chart overlap.
+
+Count options are direct and the B29 contiguous difference scan.
+Alternate which runs first on each update and check every physical
+inside and outside value and changed-state mask. Local options are
+direct, B30 state proof, that proof with equal current vectors, and a
+guarded proof retaining a whole immutable table for an unchanged menu
+with unchanged physical inputs. A paid term is a nonnegative summand
+of a middle count, so unchanged middle totals suffice on paid panels.
+Check every unpaid role's own inputs as well as current availability.
+Repeat four choices in rotated order eight times. Charge construction,
+proof, checking for sharing, reservation and result disposal. Include
+activation once in combined costs. Separate one-time setup, audits and
+timing repeats. Verify all numeric answers, ordered actions and ties.
+
+For counts and each price panel separately choose a constant method
+or split at 2,8,32,128,512,2048 new products with at least three
+nonempty observations per side. Minimize the mean of within-update
+CPU ratios relative to direct. Use median paired ratios across local
+rounds, rounded to parts per million. Clip each ratio at 2 to limit
+clock interruptions. Charge a switch penalty of 0.02 in that mean.
+Break ties in favor of a constant, smaller split and earlier methods
+in the order above. For counts only allow scan below and direct above
+a split. Freeze the B30 calibration and fit before B31 pricing. Native
+replay uses that calibration so fresh clock noise cannot change routing.
+
+Test a synthetic unpaid menu on an explicitly enumerated small grammar.
+Require a real strict loss when trusting unchanged paid middle totals.

@@ -1,0 +1,7 @@
+panel	cut	small	large
+counts	8	scan	direct
+historical	128	guard	direct
+ambiguous	0	proof	proof
+unpaid	0	guard	guard
+heldout	0	vectors	vectors
+dense	0	guard	guard

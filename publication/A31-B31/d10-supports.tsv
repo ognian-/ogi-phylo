@@ -1,0 +1,4 @@
+sites	reference	cells	edges	trees	matching	excess
+367,496	1,8	6	9	75	36	1,1
+367,575	1,8	6	9	75	36	1,1
+367,496,575	1,8,8	8	9	11	5	1,1,1

@@ -1,0 +1,36 @@
+T31 paired developer controls and independently sampled histories.
+24 December 2026. Freeze the live neutral veto rule and this protocol
+before acquiring any founder. Keep all groups, even if they coincide.
+
+Use exactly 40 d10 UPGMA starts 56101..56140 in 10 consecutive groups of
+four. Keep the T29 optimization, first-legal A18 address, cutoff 14,
+two-native-pass control and published admission prices. Lock offers and
+both depth observations on all 40 direct trees before any quote or TBR.
+Pay for the destination observation and the legal-address scan on all
+offered rows. When destination depth minus one, floored at zero, is at
+most 14, quote once, retain only a positive move through 96 joins and run
+one native TBR call. Otherwise use both native calls. Compare both named
+checkpoints and both work counters. Preserve actual paths on disagreement.
+
+Use the chosen paths for the shortcut arm. Take its last two dormant
+lineages as the later optional donor bank. Separately retain both native
+calls. For each grammar seed with the first two latest donors, reserve
+through 12 rights, permit one neutral four-right packet after the first
+donor, then stop on unchanged free productions and key by wave 96.
+
+From the canonical shortcut stall, draw two independent streams indexed
+by lane 0 or 1. Within each, use the fixed stalled winner population,
+sample two distinct noncanonical winners uniformly without replacement,
+or stop on exhaustion. Use Python Random initialized with the integer
+SHA-256 of UTF-8 T31/{group}/{lane}/fixed. Each stream has its own RNG
+and its own physical state. No exclusion, replacement or merging across
+lanes. Lock all forty draws before issuing any of these probe calls.
+Charge sampling, each physical call and the exact chart on each path.
+Install every returned production, distinguishing fresh additions,
+releases of outstanding rights, and existing free productions. Track
+states by named grammar and obligations, including all resulting payments.
+
+Seal both two-probe paths and hand them to the live experiment. Leave
+further calls and prospective forecasts to that separate experiment.
+The unit of replication is the founder group. Lanes are conditional on
+its shared stall. No live outcome may direct a draw or a founder choice.

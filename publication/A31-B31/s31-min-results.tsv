@@ -1,0 +1,11 @@
+case	event	bound	rows	n	sites	colors	complete_to	evidence	optimum	count	ua	tips
+clades	clades	4	all	4	2	2	5	certified	3	6	AA	AA,AC,CA,CC
+islands	islands	4	all	4	5	3	5	local	8	2	AAAAA	AAACC,CAAAA,CCCAA,GCCCC
+pooled	pooled	4	all	5	2	2	4	certified	3	10	AA	AA,AC,CA,CC,CC
+unique_trap	unique_trap	4	all	4	4	3	5	certified	6	1	AAAA	AAAC,CAAA,CCCA,GCCC
+pairs	pairs	2	all	5	3	2	6	certified	5	22	AAA	AAC,ACA,CAA,CAC,CCA
+combined	combined	2	distinct	5	3	2	6	certified	5	6	AAA	AAC,ACA,CAC,CCA,CCC
+two_rules	two_rules	2	distinct	7	3	2	3	certified	7	852	AAA	AAC,ACA,ACC,CAA,CAC,CCA,CCC
+local	unique_trap	4	all	4	5	2	5	local	7	1	AAAAA	AAACC,AACAC,CCACA,CCCAA
+copy	unique_trap	4	all	4	4	3	5	certified	6	1	AAAA	AAAC,CAAA,CCCA,GCCC
+replicated	unique_trap	4	both	6	4	3	3	certified	8	1	AAAA	AAAA,ACCC,ACCC,AACG,CCGA,CGGG

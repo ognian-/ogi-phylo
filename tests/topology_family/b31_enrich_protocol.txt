@@ -1,0 +1,35 @@
+B31 d10 allocation test, fixed B30 donors, all B30 paid rights including
+dormant permissions. Preserve literal donor IDs and every neutral offer.
+Stop on strict improvement. No B31 price enters acquisition.
+
+Start four fresh adaptive Y histories, 500,000 attempts each. SplitMix64
+seeds c41ef3727c8e59ad, 936b243a5a2d185b, eeb33e874be94840,
+f0c12ec36671288e. Their union is the common base.
+Four extension seeds 84f545d7db165403, 9ca25f98b4ac2a89, 042d64df43019d56,
+e59c4ddade422315 each supply a pair of histories C (arm 0) and Y (arm 1),
+both starting afresh, with the same five quantiles per attempt through
+the shorter run. Same log fields and stream order as B30. Each extension
+gets 22 million acquisition units. Draws 1 through 400,000 use the same
+adaptive Y rule on both arms. Compare two uses of the smaller remainder.
+
+Y continues rewarding a parent for each internally novel offer by its
+B30 exposure bonus. C switches at 400,000 to rewarding each distinct right
+first offered by that parent anywhere in this history, weighted by that
+offer's exposure bonus, provided the common base lacks that right. Charge
+a right only to its first offer. Reuse all pulls in either case. Apply
+the ordinary adaptive parent formula every 50,000 draws. Keep all rights.
+
+Charge the B30 ordinary acquisition units. Each time the existing seen
+test adds a new right, C pays one comparison with the last common ID.
+Until 400,000, C pays two more units if an internally novel offer adds
+zero or two marginal rights, to save and later apply one signed adjustment
+to the same parent credit. After the switch a single credit update uses
+the marginal multiplicity directly. Reserve space for any scheduled
+rebuild plus the worst-case attempt (42 C, 38 Y), safety limit 750,000.
+
+Rebuild and natively verify the union. Check the synchronized intersection
+and both differences with B30. Price individual and pooled extensions
+and their shared prefixes. Compare net named winners per work unit and
+the exclusive additions of each arm, including recombinations. Charge
+one full forward scan per evaluated menu separately from acquisition.
+Recheck physical witnesses, endpoint multiplicities, and small controls.
