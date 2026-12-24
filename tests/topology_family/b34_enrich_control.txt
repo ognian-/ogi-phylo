@@ -1,0 +1,8 @@
+B34 prescoring controls. Independently replay the paid histories using
+B27 offers with a separate novelty set and dense credit vector. Check
+the first 50,000 attempts, reprice all first, second and paired grants
+at 500,000 attempts per history, and check endpoint incidence. Compare
+individual and pooled historical marginal, duplicate and recombination
+volumes. Test portfolio operators on a literal language and reconstruct
+physical witnesses from all streams. No retrospective price affects
+acquisition.

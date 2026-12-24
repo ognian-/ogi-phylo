@@ -1,0 +1,83 @@
+T34. Lock protocol, ranking, retry reserve and alternative eligibility
+before collecting any new founder. Unchanged T31 d10 instrument. Start
+58101..58140, cutoff-14 prefix and both physical control checkpoints.
+Ten consecutive groups of four. Two streams per canonical stall with
+two distinct noncanonical winners each, seeded T34/{group}/{lane}/fixed
+as in T33. Groups 8 and 9 are the reserved founder subset. Separately
+report the informative reserve of ALL fresh repairs whose sampled
+neutral counts vary, identified before second returns. Keep every repair
+in the primary comparison. Also use the six T33 new-panel trigger lanes
+that yielded any different second prices as a separate transfer panel.
+Use fresh draws there. Do not select or refit rules on these data.
+
+On all 26 histories open the two least masks tied at best score, count
+then purchase size through four, or the sole best. Four first draws per
+history, paired random order followed by reverse, as in T33, no first
+offer filtering. One paid native grant on each. Refill through five,
+no withdrawals, inherited and optional rights distinct, sixteen total.
+Take four independent draws with replacement on each repair. Apply
+all four sibling second grants, a real purchase through five on each
+and an actual third grant even when the quote installs nothing. Use
+one common third random stream within each repair, so equal menus draw
+the same physical source. Lock ALL first draws before first grants,
+ALL second draws, prices of screens and choices before second grants,
+ALL purchases, funded seed preferences and third ranks before any
+third return. All outcomes conditional on measured d10 menus.
+
+Main policy Tolerance. Pay for four samples, the ordered residual
+neutral NNI test and three comparisons. Keep samples within one
+rotation of the maximum, then prefer more predicted OPTIONAL releases,
+then higher neutral count, then earlier. Charge the eight tolerance
+operations and two comparisons per extra survivor plus optional release
+tests on survivors only when multiple remain. Compare T33 Screen
+(neutral then all outstanding releases), Neutral, Release (all),
+optional tolerance zero and two, and one to four fixed attempts.
+Charge every physical attempt including duplicates. Match lower score
+then larger count, more room and earlier draw among second outcomes.
+Never use unpaid siblings. Publication of predicted features is not
+authority for an arm to read them.
+
+Reserve protects the incumbent continuation. Pay the first attempt.
+For each of three possible extras demand enough remaining budget for
+that transaction plus (1100000 TBR,580000 profile,5000000 grammar),
+rounded up from all prior T33 observed purchase plus grant ranges.
+Do not use the actual subsequent fee to admit a retry. If the next
+attempt cannot fit, keep earlier paid attempts. Release the reserve
+at purchase. The envelope is empirical, not a bound.
+
+Duo uses Reserve. Among paid attempts with score exactly one worse
+and strictly more room than the champion, prefer more room, then
+more winners, then earlier. Any removes the strict room constraint.
+Pair uses Duo with twice the envelope for extra retries. Retain the
+incumbent and first pay its ordinary purchase and third grant. Only
+after completing that path try to fund the challenger's entire
+purchase AND third grant in addition. Swap is an opportunity cost
+control, funding the chosen Duo challenger instead of the usual
+purchase and grant if that bundle fits. Keep the second champion
+even then. If the swap does not fit continue the champion as usual.
+Keep the better completed paid result by score then count, retaining
+the incumbent on an exact tie. Never transfer productions or payments
+between siblings. Report eligible and funded alternatives, incidence
+of price recovery, winner gains, displacement losses and work. Debit
+the separate selection fee and endpoint comparison in t34_rule.py.
+No known third price, count or charge to choose the challenger.
+
+Base ceilings after trigger 6M TBR,4M profile,64M grammar. Also T32
+4/3/64, half 3/2/32, mid 3/2.5/32, tight 2/1.5/16 million, unlimited
+and each literal standalone bill of First, Screen, Tolerance, Four
+and Duo. Test whole transactions on measured charges. Stop on failure
+except for retry fallback and declined alternative as above. Paid
+screens stay charged on failure. Report all-funded checkpoints and
+jointly completed comparisons. Check underfunding, stale identities
+and substitutions of payments. Price reuse of additive answers on
+equal active menus and room separately from standalone quotes. Retain
+explicit payment identity through all grants and commits.
+
+Regression, separate from both panels. Reapply the same rules to
+T33 fresh-2-0-1 including original third grants. On its exact
+purchases after grant two, take 32 fresh paired third draws on
+champion 2 and challenger 3. Lock all before either grant. Use tokens
+T34/regression/{j}/third with j=0..31, one common stream bound to each
+winner count. Recheck source, rights, actual native donor, prices,
+cost, and retained endpoint per pair. Do not pool these with either
+primary or transfer estimates.

@@ -1,0 +1,5 @@
+event	case	lock	tips	rows	masks	supports	witnesses	trees
+marginal	mini-4-3	?	4	AA,CA,AA,CC,AC	3,4,7	1,6,1	3,c,f;3,c,f;5,7,f	6
+opposite	mini-5-7	-	5	AA,CA,AA,CC,AC,CC	5,a	1,1	5,15,1d,1f;a,14,15,1f	5
+two_internal	mini-5-7	?	5	AA,CA,AA,CC,AC,CC	3,14,17	1,6,1	3,14,1c,1f;3,14,1c,1f;14,15,17,1f	10
+fixed_mixed	mini-6-16	+-	6	AAA,CAA,AAA,CCA,ACA,CCC,ACC	7,30,37	1,9,1	5,7,30,38,3f;5,7,30,38,3f;30,34,35,37,3f	9

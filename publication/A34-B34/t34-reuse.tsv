@@ -1,0 +1,5 @@
+panel	pairs	equal	equal_grammar	different_paid	different_room	different_buy	changed_value	changed_price	same_grammar_room	different_id	swaps_rejected	different_fee	after_paid_diff	after_room_diff	aligned_different_id	aligned_after_room_diff	quotes	hit	other_payment	explicit	direct	access	cached
+new	480	423	423	343	323	280	280	0	100	20	40	20	18	14	20	14	400	172	60	333314327	283624436	1775130	163184263
+fresh	384	342	342	284	266	226	226	0	76	18	36	18	18	14	18	14	320	139	53	270180961	228884229	1447318	130435290
+reserve	96	81	81	59	57	54	54	0	24	2	4	2	0	0	2	0	80	33	7	63133366	54740207	327812	32748973
+repeat	144	113	113	96	77	68	68	0	36	19	38	13	17	10	19	10	120	52	24	106024623	83159598	605228	47453404

@@ -1,0 +1,5 @@
+chart	grant	old_count	new_count	old_A	old_C_stored	A	C	AC	marked	restored_edges	new_parent_edges
+B33	0	1	1	1	0	1	1	0	4	1	0
+B33	1	1	2	1	0	2	2	1	5	3	1
+B34	0	1	1	1	0	1	1	0	4	1	0
+B34	1	1	2	1	0	2	2	1	5	3	1

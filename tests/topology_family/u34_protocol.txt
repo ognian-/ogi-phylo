@@ -1,0 +1,40 @@
+U34. Freeze before input selection and solving.
+
+Take the same twelve real sources as U33. Select twelve blocks by the
+same rule excluding all seven previous spans per source where possible.
+Take twelve different pre-grant T33 donors, one per fresh group 0..5
+and lane 0..1 in that order. Take the first second-grant source by
+ordinal then t33-seconds.tsv order excluding U32 and U33 donor sources
+and those already selected. If exhausted use remaining fresh lanes in
+group and lane order. Use the same eleven-block rule as U33. Retain
+both natural and shuffled starts, seed U34/<name>/start using names
+d1-founder etc or donor-<group>-<lane>. Mark any repeated spans.
+Conditional observations from existing runs, no claims of independence.
+
+Random inputs exactly as U33 with new seeds U34/new-<n>-<width>-<j>
+and name new-<n>-<width>-<j>, ancestor first then tips, insertion seed
+plus /start. Include all 36. Separate regression panel of seven U33
+random refusals under PR with COVER, both U32 full hold cases from U33
+and their two U33 reductions, preserving exterior and physical start.
+
+Cross PR and BOTH from U33 with plain BLOCKS, greedy disjoint pairs
+and exact COVER on singleton inputs of width 1..20. On all other inputs
+run both plain prefixes. Rotate physical run order by row within panel.
+Independently execute SELECT after the first P. Use BOTH if twice the
+gap between the P price and the original independent floor exceeds
+the compact width, else PR. For eligible inputs with width >=12 use
+pairs at n=11 and COVER at n=12, otherwise plain. No full label enters
+any arm. Charge 216 Q including prefix and witness, Q = n times 2^(n-1).
+Record committed outcomes at 6,18,54,216 Q and process and wall time
+at 100,500,2000,10000 ms. No publication from refused charts. Count
+scalar screen preparation, lookups, conflict work and support separately
+from vector joins. Measure native chart time and complete transaction
+time. Cross-check literal optimum and multiplicity, exact names where
+tractable, physical costs and full grafts. Reopen refusals and use
+retrospective optimal price caps as diagnostics only.
+
+Repeat the four U33 steering queues with U34 seeds, including both
+blind controls and refunded full trials. Use the same six-block sample,
+same fee rules, 1,4,16,64 trials. Lock choices before reading any full
+answers. Compare separately within panels, start types and sizes.
+Any post hoc refinements and further minimization stay separate.

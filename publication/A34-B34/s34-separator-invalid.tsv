@@ -1,0 +1,19 @@
+case	flags	reason
+twin	--clade 0	empty clade
+twin	--clade 10	bad query partition
+twin	--rule 3,2	bad query partition
+twin	--rule 1,0	empty daughter
+twin	--rule 1,2,4	bad hexadecimal mask
+twin	--clade 3 --rule 1,2	one query per index
+twin	--present 5	unrecognized marker constraint
+twin	--absent c --present c	duplicate marker
+twin	--hidden --present c	unrecognized marker constraint
+twin	--tree 6	index out of range
+twin	--clade 5 --rank 3,c,f	condition absent
+twin	--clade 9 --tree 0	index out of range
+twin	--rank 3,3,f	duplicate clade
+twin	--rank 3,5,f	nonbinary tree
+twin	--all 5	enumeration limit
+chain	--cap 1	range limit
+vary-16	--prefix --cap 1000	prefix limit
+limit-8	--ungrouped --cap 1000	range limit

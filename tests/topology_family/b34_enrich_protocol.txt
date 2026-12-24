@@ -1,0 +1,28 @@
+B34 preregistration. Use the fixed B33 d10 physical donor chart with
+every paid split including dormant rights. Stop on strict improvement.
+Retain all rotations offering new named rights. Acquisition uses no
+B34 prices and each stream starts with fresh credit, pulls and history.
+
+Cross independent first and second histories in four paired panels.
+First seeds f19083ec9d2bf925 fea292189edf070c 9cc65b9bba9fe97f
+a3382b44e73e2647. Second seeds 936f634a5bd7cbd4 5c2a23af7c1252c5
+d35cd7c0cb3cdbbd 2aed2001cbb6b0b6. SplitMix64, five words per attempt.
+Each seed is reused across arms. First streams 3*i+j for panel i=0..3
+and j=0..2. Seal all first menus before acquiring second streams
+12+2*i+k for panel i and k=0..1. No first menu enters second rewards.
+
+Let t be the number of rights new to this stream in a neutral offer.
+For t=0 award zero parent credits and for t=1 award one. For t=2 award
+the arm number, 1 for Y, 2 for R, 3 for X. First arm j+1. Second arm
+k+1. Multiply credits by the B33 exposure bonus, reweight cumulative
+credits against pulls as in B33 after each block of 50,000 attempts.
+Use the same acquisition charges as unfiltered B33. Each history has
+22 million units, reserve any due CDF rebuild and 38 per attempt.
+Safety limit 750,000 attempts.
+
+Compare R versus Y for the first history, and R then R versus Y then R
+at 44 million units, on each panel and pooled. Test the extra double
+bonus on first draws and all six pair combinations. Use added named
+winners at score 629, with and without a final forward scan. Include
+recounting after each grant as a separate pricing regime. Rebuild and
+natively verify the union, synchronized intersection and differences.
