@@ -1,0 +1,38 @@
+U29 classical walk and d10 exchange, before policy comparisons
+==============================================================
+d10. Take every recorded A28 integer site vector on a surviving rank, including
+the display bridge. Separate known violations from still feasible points.
+Use the signed requirements alone, propagated common event requirements,
+and a single compatible realization of all zero-slack alternatives. Project
+the same cold 629 topology into each, resolve holes and allow up to 12 full
+rooted NNI scans at fixed requirements and bans. Break score ties by named
+topology. Record site mismatches, including repeated physical sites, from the
+actual output tree. Test whether large mismatches direct valid separations of
+the original point. Neither a failed realization nor a cut of a single point
+can drop the parent. Rerun any stronger tests as exploratory, separately.
+
+Common walk. Use both cold founder and R21 cold solution on d1 through d10.
+Resolve input polytomies in fixed name order. Select two distinct eight-block
+subtrees per case and start by the greatest excess over their independent
+site floors, with a second region disjoint when possible. All comparisons
+are conditional on the recorded boundary. Reserve d5, d7, d8 and d9 for
+history. Hold out entire remaining datasets, including both starts.
+
+Provide a native-like metered adapter for physical exploration P, proof B and
+grammar G. Count one vector join as one unit. Charge an m-way relaxed site
+response as m-1. Include the reference and winner checks. Reserve 1024 units
+per call. Compare after 12, 36 and 108 calls. Never recycle unspent quotas.
+Publish actual debits and measured process costs separately. Each group of
+12 has two mandatory P,B,G cycles and six flexible calls. Policies
+  independent    P,B,G in order with separate states, final readout only
+  round          same quotas with immediate shared updates
+  greedy         prioritize measured recent gain per work
+  history        average gain per work by action and incoming gap on dev
+  lookahead      try PG, BP, GB on copies, charge all six, retain one pair
+Use score, certified score floor, volume and constructed support as separate
+endpoints. Order short continuations first by score, then by floor, then by
+smaller candidate volume and finally by larger verified construction.
+Compare the same alternatives offline at round checkpoints. Keep their future
+outcomes away from policy selection. Validate with exhaustive enumeration
+after scheduling. Test deterministic replay and deliberate damaged inputs.
+No neural model, production change or pooling of overlapping regional counts.

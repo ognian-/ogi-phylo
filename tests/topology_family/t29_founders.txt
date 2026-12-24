@@ -1,0 +1,33 @@
+T29 founder study. Frozen before acquisition, 24 December 2026.
+
+Use d10 seeds 54101..54140 in consecutive UPGMA quartets 0..9.
+Use the exact T28 direct optimization procedure and limits with one
+worker. Keep all founders and their original identifiers. Stop on any
+seed or direct tree overlap with the earlier founder cohorts.
+
+Before measuring any action or TBR intervention, lock the frozen T28
+admission observations, including the first legal A18 move by training
+gain then dictionary ID. On every source with an offer pay one read for
+the depth of its destination minus one, floored at zero. Pay the mask
+scan on all sources. The primary policy admits if the observation is
+at most 14. Do not look at the moved clade depth or the quote result in
+this decision. Use one quote plus one native TBR call on admission,
+retaining only positive improvements that use at most 96 joins. Use
+two native TBR calls from the direct tree otherwise.
+
+Measure both alternatives on every source as paired controls. Use the
+archived T28 admission policy and fee conventions at rewards 6, 10 and
+12 as secondary controls. The primary endpoint is exact equality of the
+named trees after each of the two steps against the native control.
+Record scores and work separately. Include screening and reads even
+when a historical offer is rejected. No retuning or switch to another
+cutoff on a failed replication.
+
+Use the actual cutoff-14 paths as shortcut in the T28 opening and the
+two-native-call paths as native. Use 12 opening permissions and at most
+four neutral refill rights after the first donation, then no purchases
+to the canonical stop at unchanged grants and tree, capped at wave 96.
+Draw only the first two noncanonical winners from the original stalled
+shortcut population, without replacement in the T28 order. Stop after
+those two donations or earlier exhaustion. No live continuation before
+a separate prediction lock.

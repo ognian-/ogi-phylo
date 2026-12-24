@@ -1,0 +1,6 @@
+method	hits	expected_under_ties	informative	informative_hits	macro	uniform	uniform_tail	lost_score	lost_count	forecast_work
+first	4	4	9	3	313/798	43/8	475/512	0	1884160	0
+draw	10	19/2	9	9	17/18	43/8	7/24576	0	0	62893838
+average	3	113/24	9	2	4/9	43/8	145811/147456	0	1890304	39163417
+released	10	19/2	9	9	17/18	43/8	7/24576	0	0	23731141
+pair	10	10	3	3	1	17/2	1/8	0	0	19312883

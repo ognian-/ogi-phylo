@@ -1,0 +1,33 @@
+B29 d10 extension budget. Use all B28 accepting states as donors and all
+28,692,637 B28 named permissions, including dormant ones. Retain every
+neutral physical offer. Stop on strict improvement. No B29 scores or
+prices enter any selection. Base permissions and extensions use different
+histories. Charge acquisition exactly as uncapped B28, with no ranking.
+
+Common base streams 0 through 3 are independent B28 Y adaptive histories
+of 500,000 attempts each, on SplitMix64 seeds 1623ad90e5742670,
+28569b467dcd7041, d69bc7b429dea4ec, 92d2812bb6625ab4.
+The next four paired seeds are 004ccf02f63d77ef, db65a3da1bdf648b,
+082cf9fe99a80298, 54d91e4f0121b161. Each pair starts two fresh
+histories P (proportional) and Y (adaptive), using the same five random
+words per attempt through the shorter history. Start all histories with
+the B28 proportional CDF. Update only Y each 50,000 attempts, using
+exposure-weighted novelty in that history alone. Probe IDs increase
+across streams in order. Seed IDs 0..3 are base, 4..7 are paired.
+
+Give each extension 22,000,000 acquisition units. Charge one per CDF
+build, table entry, draw attempt, random word, Fitch join, binary search
+comparison, old permission lookup, offer, submitted unpaid slot and
+distinct submitted right in that history. Check that the next build
+(if due) and a maximum-cost attempt (38 units) fit before continuing.
+Stop at first refusal. Safety ceiling 750,000 attempts. Take all grants.
+
+Rebuild and natively verify the union of all twelve histories. Intersect
+with B28, check both differences, and verify physical donors and named
+endpoint multiplicities. Reprice the common base, each paired extension
+on it and each policy pooled on it. Also measure adding one extension
+to the corresponding policy prefix in seed order. Each measured menu
+pays for one exact forward pass of the shared union chart. Count the
+intersection, both differences and recombination in each paired test.
+Report acquisition-only and end-to-end marginal yields separately.
+The full union serves as the chart for a separate reply experiment.

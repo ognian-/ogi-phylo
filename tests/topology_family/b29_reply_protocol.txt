@@ -1,0 +1,56 @@
+B29 exact price refresh experiment
+
+Develop on B27 to B28. Keep the same decisions for the B28 to B29 test.
+Use the verified accepting chart of each larger construction. Disable every
+newly offered right to recover the prior grammar. An update enables all
+physical placements of purchased named rights, with unchanged split and
+state IDs within this chart. Rebuild on a different chart. The control
+recomputes every inside and outside state from scratch. Verify the prior and
+final totals, every intermediate state, all sampled contact values, named
+menu membership, complete tie sets and deterministic choices exactly.
+
+Run from the inherited grammar to the first intact double of the first base
+stream, to the first 128 distinct proposed rights of that stream, to the
+pooled adaptive base and to the final union. Also add each paired extension
+separately on the common base and pool each arm there. B28 development uses
+Y as base with P and R extensions. B29 uses streams 0 through 3 as the base
+then four matched P and Y extensions. These are comparison branches and
+cannot be summed. No choice uses the result of a competing price method.
+
+Compare full recount against exact inside and outside differences, charging
+initialization, changed input detection, propagation, lookups, graph storage
+and cache invalidation. Test a new calculation against price reuse only on
+an unchanged menu with a common, strictly positive scale factor on all the
+terms used to derive the decision. Re-run any global reservation in the
+current price order even when decisions within a middle can be shared.
+Keep full recomputation if recognition or maintenance costs erase the gain.
+
+Three menu populations.
+1. Reopen the prior B27 or B28 balanced trials in archived order, taking
+   the first 773. Withhold the named rights used in either lead and any
+   offered legal second in that trial. Restore every other right active at
+   the current update. Keep both historical prefixes even if a tie breaks.
+2. Withhold all incident rights at every ambiguous middle and offer the
+   six rights per side selected on the prior projection as in B28. Freeze
+   this challenge menu across the updates, always repricing its contacts.
+3. At each new middle with two or more observed doubles, offer all still
+   unpaid intact doubles. Repeat the crossed-lead, reservation and disjoint
+   continuation rule of B27. Validate initial purchases against the native
+   price ledger. No calculations here add any trees to the construction.
+
+For each family record work, CPU time and reasons for invalidation. Keep
+the value of a decision separate from its named actions and tie ordering.
+
+Development addendum before the B29 price run. A B28 first-double and
+bulk probe justified including an intermediate 2,048-right diagnostic.
+Charge a reverse incidence index on the first double, 128 and base updates.
+Run the contiguous scan and full recount on every update. All small probes
+start independently from the inherited grammar. The final union is also
+compared directly to that grammar. No time-based admission changes a result.
+
+B28 development probes favored the delta scan on the first double. The
+128 update already changed 392,593 outside entries and the 2,048 update
+took more than a full pass. On B29 test the scan on the double and use full
+recomputation for the other fourteen branches as a fixed candidate policy.
+Keep fresh local prices and decisions throughout. Still run all competitors
+on the stated transitions and check all their answers, even on a loss.

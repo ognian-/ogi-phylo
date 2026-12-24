@@ -1,0 +1,20 @@
+Post-test local timing control
+
+The B28 aggregate refresh was slower despite a faster ambiguous panel.
+Isolate sharing a local decision from the cost of caching physical inputs.
+Always compute counts and all prices from scratch. Either make every
+decision again or reuse the earlier decision only if every price and
+contact passes the unchanged or positive-scale test on an identical menu.
+Run all three panels at the first double, 128 grants, the common base,
+the first paired extensions and the final union in each chart. Alternate
+which method runs first over eight pairs. Compare every table and decision
+with the fresh calculation. Charge evaluation and disposal but exclude the
+comparison and the common count pass from this local control. Keep the
+original branch policy unchanged. This is exploratory timing on the
+existing menus and does not provide a new independent test.
+
+Exploratory follow-up after the unbuffered control. The historical menu
+in B28 showed much larger scale-test costs than the original refresh.
+Repeat the same eight-pair control with two GMP integers allocated once
+per panel to hold all cross products. Include creation and disposal of
+these temporaries in the measured price and decision pass.
