@@ -1,0 +1,56 @@
+B30 incremental price and action reuse
+
+Use B29 as development. Fix the comparisons before the B30 price run.
+Work on each larger accepting chart. Project the inherited inventory,
+then allow only monotone additions of named grants on that chart.
+Verify all inside and outside counts at the final union and the changes
+for the first intact double against a complete recount. Full passes on
+bulk changes are common to all price methods.
+
+B29 comparisons from the inherited grammar are the first double of
+stream zero, common base and union. Add P0 and Y0 separately to the base.
+Repeat these controls on B30, with the following extension branches.
+For each paired seed add the common 400,000-attempt prefix to the base,
+then compare C and Y from the same prefix. Also pool the four prefixes on
+the base and compare both pooled extensions from those common rights.
+Check all overlapping endpoints against the separate enrichment counts.
+
+Four test panels on each branch.
+1. The first 773 prior balanced cases, both old leads retained.
+2. Up to six slots per side at each old ambiguous span as in B29.
+3. Observed intact doubles still unpaid, with B29 purchase and conflict rules.
+4. Additional ambiguous menus of up to eight slots per side in reverse
+   literal order. Remove all slots of panel 2 at the same middle and side
+   before selection and require at least two slots per side. Freeze panels
+   2 and 4 at the inherited projection. These tests are separate from
+   acquisition. Every branch recalculates its current physical inputs.
+
+Test five methods in a rotating order with five repetitions per update.
+All methods use the same materialized price and complete decision contract.
+Direct computes every active product and decides afresh. Post runs B29's
+buffered proportionality check after direct pricing. Current compares
+current physical vectors for exact equality. Prior checks only a saved
+equal-vector representative before reusing its current result. The fifth
+method first tests positive proportionality of each state on each side,
+including withheld bases when present, with the same product of factors
+across all contributing states. On success it can reprice one current
+representative of each previously equal contact price and scatter to all
+members. All shortcuts must fail closed on invalidation. The last three
+use Post's decision check wherever needed. Always rerun global ordering
+and reservations. Record preparation costs for the two saved indexes.
+Charge fresh menu assembly, current weights, decisions and disposal.
+Keep the common recount, one-time setup and external checks separate.
+Do not assume that a previous value, order or tie persists. Compare
+all methods to native direct recomputation on every test. Use paired
+thread CPU measurements alongside deterministic work and reject broad
+use where the charge for recognition and preparation erases the saving.
+
+B29 development amendment before the B30 price test. Include a sixth
+method called Proof with exactly the same state certificate and decision
+reuse as Factor, computing every contact and single directly. This tests
+whether numerical price reuse itself pays relative to the same decision
+shortcut. Rerun development and use six equally rotated repetitions in
+both panels of histories. Expect the ambiguous menus to benefit most.
+Compare against Post and Direct. Use a single preparation per parent and
+also report charging it separately to every update. Keep direct pricing
+for historical and unpaid bulk updates unless the complete cost improves.

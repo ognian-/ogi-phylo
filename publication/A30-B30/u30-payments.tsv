@@ -1,0 +1,5 @@
+key	requests	charts	entries	repairs	choices	collisions	ambiguous	different_values	ordered_pairs	stale	over_capacity
+grammar	560	139	139	120	40	88	74	74	2548	670	335
+payment	560	139	196	120	40	54	54	46	2398	766	0
+grammar_room	560	139	237	120	40	24	0	0	1732	0	0
+both	560	139	262	120	40	0	0	0	1632	0	0

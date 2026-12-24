@@ -1,0 +1,13 @@
+U30 exploratory continuation, selected after observing the five arms.
+One physical turn reached every fixed-window optimum. Test an exact
+profile chart over the entire remaining proof cover, with the current
+witness as a pruning threshold. Try all 24 windows under four starts
+  start     full chart with original price
+  physical  full chart after one paid P turn
+  shared    after two paid PBG cycles, use the actual pending proof cover
+  uncut     same PBG prefix, restart chart on the full universe
+Charge all prefix debits. Retain U30's three work ceilings and add an
+exploratory maximum of 216 allowances for each trajectory. A partial
+chart cannot certify, update or withdraw any count. At completion export
+the grammar of every winner, recheck full min/count, and return a physical
+representative. Record the full bill separately from the prospective run.

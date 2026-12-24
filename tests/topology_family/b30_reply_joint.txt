@@ -1,0 +1,16 @@
+Exploratory follow-up on the two ambiguous panels
+
+Development and early B30 branches suggested the state proof alone
+could save more time than using an ordered index of old equal prices.
+Replay the entire comparison. Keep the primary six methods. Add a
+separate test with the same state proof and decision semantics for
+every method. Compare fresh products, merging equal current vectors,
+checking previously equal vectors, and materializing one contact per
+certified old price class. Only these panels have fixed rectangular
+menus of at most 64 cells. Prepare their price index by a short linear
+scan and require exactly the same representatives as the ordered map.
+Charge this alternative preparation, the original preparation for the
+prior-vector method, and no index for either other method. Rotate the
+four methods over eight rounds per update. Require exact agreement on
+the full numeric tables and the complete named decisions. These are
+additional observations on the same updates.

@@ -1,0 +1,42 @@
+U30. Prospective classical walk. Register before selecting windows or running arms.
+
+Use d1 d2 d3 d4 d6 d10, founder and R21 cold starts as in U29. For each
+start take one nine-block and one ten-block window. Exclude both previous
+spans on this input and the just-selected nine-block span if possible.
+Choose lowest independent floor, then smallest mask. Keep the exterior
+fixed. Selection, balance, compression and start score are common inputs.
+These are new windows on known datasets. They are paired within dataset.
+
+Five arms, 144 turns each. Rotate execution order by window. Each 12
+turns open with PBG PBG. The six remaining slots use
+    independent  PBG PBG, boards isolated throughout, merge at readout
+    round        PBG PBG, sharing throughout
+    bp           BP BP BP, sharing throughout
+    greedy       guarded last exact gain/work
+    history      guarded exact pooled U29 development gain/work by gap
+Preserve the U29 guard against idle P in flexible rate decisions only.
+Keep a strict BP test even if it wastes a turn. No speculative execution.
+Meter vector joins as in U29, including all relaxed, root and winner costs.
+Reserve 2^blocks / 2 times blocks per turn. Compare committed prefixes at
+    calls      12, 36, 108
+    work       6, 18, 54 times the per-turn allowance
+    cpu        100, 500, 2000 milliseconds of process time
+Report elapsed wall at the same time caps as a diagnostic. Timers include
+initializing the walk and scheduling, exclude common preparation, audit
+and serialization. Keep turn boundaries atomic. Report any censoring at
+144 and the cost of the next incomplete turn. Do not select policies or
+tune deadlines after observing timings. Timing observations are local.
+Measure price, lower bound, strictly cheaper slots, count upper, named
+construction, full recovery against exhaustive truth and own certification.
+Never use oracle labels in a trajectory or combine overlapping counts.
+
+d10. Carry rank 502's priced frontier through U29's returns and beyond.
+Compare cold restarts under the same bank. Count only complete branch
+coverage as exclusion. Exploratory extensions and any other parents stay
+separate. Record actual surviving points and remaining boxes.
+
+T30. Use the grammar and payment state together at an offer. Check what
+is still payable before a proposal. Measure collisions if either key is
+lost and replay the registered two-offer choice without later outcomes.
+Keep incompatible state spaces and their costs separate throughout.
+No neural steering or release changes.

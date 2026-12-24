@@ -1,0 +1,4 @@
+step	state	tips	budget	old_open	old_closed	new_open	new_closed	missing_open	missing_closed	work
+3	16115	31	0	6	1	6	1	0	0	11591621
+3	16115	31	1	99	10	99	10	0	0	11591621
+3	16115	31	2	1292	38	1292	38	0	0	11591621

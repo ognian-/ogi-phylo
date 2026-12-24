@@ -1,0 +1,6 @@
+B30 prescoring sensitivity control. In addition to the 22M budgets,
+compare both extensions through the last complete 50,000-attempt block
+they can both afford. This separates changed parent weights from differences
+in the number of proposals. Match that prefix separately within each pair
+and compare both single-pair and four-pair unions. These are diagnostic
+readings of the original streams. No new grants or selection feedback.

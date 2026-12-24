@@ -1,0 +1,12 @@
+region	outside	distance	setup	work	states	status	price	count	roots	champion
+d4-founder-10	0	265	2271	1105810	35628	refused	-	-	-	-
+d4-founder-10	1	232	2271	1105920	36682	refused	-	-	-	-
+d4-founder-10	2	342	2271	1105920	45318	refused	-	-	-	-
+d4-founder-10	4	242	2271	1105920	36900	refused	-	-	-	-
+d4-founder-10	8	243	2271	1105920	46027	refused	-	-	-	-
+d4-founder-10	16	340	2271	1105920	54197	refused	-	-	-	-
+d4-founder-10	32	202	2271	1105920	34359	refused	-	-	-	-
+d4-founder-10	64	280	2271	1105920	46251	refused	-	-	-	-
+d4-founder-10	128	383	2271	1105920	67192	refused	-	-	-	-
+d4-founder-10	256	200	2271	1069421	29333	complete	14495	4	19,21,26,28	1023,258,765,53,17,36,712,200,192
+d4-founder-10	512	213	2271	1081663	34564	complete	14495	4	19,21,25,29	1023,53,17,36,970,714,712,192,520
