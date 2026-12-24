@@ -1,0 +1,9 @@
+case	reason
+cross	crossing markers
+mono	need both signal colors in each bag
+states	nonbinary active column
+alphabet	require complete DNA
+pivot	large pivot
+ports	large segment boundary
+nodes	chart node limit
+trials	pivot trial limit

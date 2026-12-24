@@ -1,0 +1,4 @@
+method	anchors	mass	paid	purchases	payment_changed	room_changed	offer_changed	price_changed	count_changed	screen_win	screen_loss	weighted_quote	weighted_grammar	weighted_count	weighted_room	weighted_win	weighted_loss
+screen	152	1	106389046	143	0	0	0	0	0	0	0	200435837/288	84140241809/6912	2117056/3	45887/13824	0	0
+earliest	152	1	106389046	135	76	73	62	0	62	49	13	200435837/288	187346486281/13824	647584	5155/1728	133/384	1333/13824
+room	152	1	106389046	151	45	43	28	0	28	0	28	200435837/288	187346527583/13824	2519104/3	18253/4608	0	2167/13824

@@ -1,0 +1,31 @@
+B32 d10 paired menus, fixed B31 donors, all B31 paid rights including
+dormant permissions. Preserve literal donor IDs and every neutral offer.
+Stop on strict improvement. No B32 price enters acquisition.
+
+Start four fresh adaptive Y histories, one per panel. SplitMix64 seeds
+e5d1a6737552db5f, 51d65e206f65ca02, 2bbb5e3479712c40, 70ce634a42b7eccf.
+Freeze their separate new rights before any second history. The second
+seed in each panel is respectively ebdf4af25f668f62, 4f1fe8c1d4b6aad1,
+4ad20a6884fb960f, f8dd8761764aab21. Use it twice, once on C (arm 0)
+and once on Y (arm 1), sharing all five quantiles through the shorter
+history. Same log fields and stream order as B31. Each first and second
+history gets 22 million acquisition units. Retain all rights.
+
+Y rewards a parent for each internally novel offer by its B31 exposure
+bonus. C rewards each distinct right once if this panel's frozen first
+history lacks it, weighted by that offer's exposure bonus. Use the existing
+first-appearance check. The parent law starts with B31 exposure masses
+and updates every 50,000 attempts. C uses marginal credits from the first
+block, so the first 50,000 attempts coincide. Reset pulls, credits and
+local seen sets at the start of every history.
+
+Use B31 ordinary acquisition charges and add one membership check per
+distinct right on C. Reuse the first history's seen set. Reserve for
+each scheduled rebuild plus the worst-case attempt (40 C, 38 Y),
+safety limit 750,000 attempts.
+
+Rebuild and natively verify the union. Check the synchronized intersection
+and both differences with B31. Compare Y then Y against Y then C on each
+new menu and in aggregate. Report shared, exclusive and recombined winners.
+Charge one full forward scan per evaluated menu separately from acquisition.
+Recheck physical witnesses, endpoint multiplicities and small controls.

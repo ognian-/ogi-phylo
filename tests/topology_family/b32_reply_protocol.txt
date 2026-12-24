@@ -1,0 +1,37 @@
+B32 d10 unpaid reply experiment. The chart and original offer set stay fixed
+within a run. Inherit the previous score-629 grant set. An offer is a distinct
+observed intact pair and survives while neither right is paid. Start with the
+B31 Live convention (at least two distinct offers per middle). Preserve the
+identities of equally priced rights. Never admit new offers. Do not equate a
+current lack of ties, a reservation conflict, or a zero current path count
+with permanent retirement.
+
+B31 development replays: first double of stream 2 and first eight distinct
+rights of stream 0, pooled base, pooled 400k prefixes and both pooled
+extensions. Compare against original B31 records. Use all balanced joint
+purchases at start as an extra control. Buy all grants from the root as a
+retirement endpoint.
+B32 test: first double and first eight distinct rights of each first stream.
+At stage F, activate each first adaptive stream alone, and separately all
+four. Extend each by the first 50k attempts of its paired second streams
+(stage S). Branch from that prefix to the full complementary and adaptive
+extensions (C, Y). At the pooled C endpoint replay its last grants again
+as a no-op, then acquire all remaining rights. Separately, purchase the first
+reserved balanced best reply from the original book and (on a new branch)
+buy all such decisions at once. Repeat the latter on the updated book once
+if balanced purchases remain. Count actual gains, including joint effects.
+
+Full-chart verification uses exact integer physical counts. Price every
+active menu and recompute the full reference, including all tied intact
+and crossed leads, legal continuations and conflict reservations. Compare
+the two original B31 scans (all-proof and all-guard) with four compact
+methods. For each compact method, first retain only previously active
+menus with at least two surviving intact offers, charging their screening.
+Compare Direct, Proof and Guard from B31 plus Screen, a direct method
+that skips decision sorting when every cell is intact or an exhaustive
+small scan shows there is no tie (at most eight offers and 64 cells).
+Screen is carried to the next query. Timing uses six rotations over six
+methods, including output disposal. Separate the compact filter, live
+quotes and reservation pass. Keep activation and physical counts separate.
+Report work as well as local clocks. B31 is a comparison set. No test
+outcome changes the policy or which menus the next history buys.

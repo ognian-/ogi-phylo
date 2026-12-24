@@ -1,0 +1,7 @@
+B32 prescoring controls. Separately replay the funded draws using the
+explicit second set and credit vector to verify every grant and meter
+under the fused implementation's stops. Check the first 50,000 proposals
+in both continuations and compare them at a fixed 500,000 attempts.
+Compare each second history on the original B31 grammar and after its
+panel's first history, measuring duplication and recombination. Controls
+cannot alter funded histories or grants.

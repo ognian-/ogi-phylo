@@ -1,0 +1,54 @@
+U32 prospective walk. Register before selecting windows or scheduling runs.
+
+Use the U31 panels separately as regression, including all 52 starts.
+Use fresh paired 11-block spans of d1 d2 d3 d4 d6 d10 on each founder
+and R21 cold solution. Follow the U31 largest-first rule. Prefer spans
+unused in U29 through U31 on that source, then smallest independent
+floor and span mask. Use both the natural start and one uniform edge
+insertion resolution with seed U32/<case>-<source>/11.
+
+Separately take T31 pre-grant paid offers, replicate zero, lane zero in
+each of ten groups. Take the low mask if present, else the only offer.
+Read the physical input to its first grant and retain its install and
+payment identity. Use independent ten-block local problems within each
+of these fixed exteriors. Prefer the lowest independent floor, then the
+smallest span mask. Start naturally and with U32/donor-<group>/10.
+No permission to spend an additional grant or change a prior state follows
+from a candidate improving a score. Handle groups as clusters.
+
+For n in 8,9,10 and (width, alphabet) in (8,2),(12,3),(16,4),(20,4),
+take three independent cases numbered j=0,1,2. Use Python Random with
+seed U32/random-<n>-<width>-<j>, first the ancestor and then each tip in
+row order using choice on ACGT[:alphabet]. Use a uniform insertion start
+with the same seed plus /start. Keep every draw, including identical rows.
+
+Use five arms. P pays one physical search. PR adds up to three complete
+rooted SPR scans. PBGP and PBGPR use U31's proof and grammar prefix,
+then either no scans or up to three scans from the resulting champion.
+BOTH uses PBGP then keeps the original P seed as well as that champion.
+In each round scan the current champion lineage first, then the old P
+lineage. Each persists independently and continues only on strict local
+improvement. Use lexicographic tree order on ties. Skip identical seeds.
+Stop scanning at global equality with a proved floor. Each physical trial
+is paid once per arm, including repeated physical proposals across scans
+and both lineages. Keep the U31 charges for proof domains, restricted
+grammar joins and witness verification. Do not equate paid joins with
+full tree trials. Use the best committed upper for the final chart.
+
+Every arm uses the U31 reversible minimum mismatch direction and sibling
+screened chart on the full domain. No proof restriction on that chart.
+Keep earlier proof and grammar returns on refusal. Reject only strict
+excess, charge refusals and return the entire DAG including ties or none.
+Rotate the arm order by input. Work snapshots at 6, 18, 54, 216 times
+n*2^(n-1) vector joins. Maximum is 216. Process and wall snapshots at
+100, 500, 2000, 10000 milliseconds. Include initialization, physical
+pricing, donor handling, direction, chart, trace and return. Exclude input
+preparation, offline checks and serialization. At earlier caps take the
+last fully committed transaction. No oracle may be used for scheduling.
+
+Measure physical scores, proof, exact family completion, tie coverage,
+work and times. Check scores and counts by the independent U31 centroid
+enumerator. Expand every completed DAG and compare named sets. Reattach
+each physical winner on the original exterior. Use prior U31 scores and
+work for paired replay. Keep the seven-tip reversal as a separate test.
+Retrospective follow-ups must leave prospective results unchanged.

@@ -1,0 +1,3 @@
+predicate	n	sites	alphabet	ua	tips	mask1	mask2	optimum	neither	first	second	both
+never_both_missing	4	4	2	AAAA	AAAC,ACCA,CCAC,CCCC	12	14	6	0	1	1	1
+together	4	4	2	AAAA	AACC,ACAA,CCAA,CCCC	12	14	6	3	0	0	1

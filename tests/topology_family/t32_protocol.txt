@@ -1,0 +1,53 @@
+T32. Register fresh rank sampling on the three fixed T31 two-probe states
+with positive prior independent veto mass. No selection using any new donor.
+Use group 3 lanes 0,1 and group 5 lane 1. Treat lanes sharing founders as
+dependent. This is inference conditional on those states and two possible
+presentations, with independent uniform ranks for each of the two offers.
+
+From the T31 opening chart lock the same first two optimal purchases through
+four. Before any TBR compute all rank masses. Partition each order by switch
+(Second releases strictly more than First) or no switch. Pool no-switch.
+Within proposed switches condition on the two release counts, then split by
+whether First has >=2 more neutral exterior NNIs. Retain every nonempty
+cell. Draw two fresh pairs with replacement uniformly in every cell. Match
+veto pairs one to one with no-veto controls of the same lane, order,
+release counts and draw ordinal. Preserve the remaining cells. Use exact
+conditional mass for comparisons under uniform sampling, giving all three
+lanes and both presentations equal weight. Do not transport to other lanes.
+
+Group 3 replicate 3 in each lane from T31 is a separate retrospective
+control. Repeat those two first pairs literally but use fresh independent
+second donors. Never pool them in the prospective estimates.
+
+Use Python Random with T32/first/{trial} for the first pair and
+T32/second/{trial}/{offer}/{ordinal} for every second rank. See t32_plan.py
+for trial identifiers. Lock all first choices before any new physical call.
+For each alternative buy through four, grant the real one-pass TBR donor,
+install every grant for free, then quote and buy through five without any
+withdrawal. Retain at most sixteen payments including inherited rights.
+Freeze all second ranks before any second grant. Run FOUR independent second
+grants per first outcome, EIGHT for each historical control. Each starts
+from the same repair with its exact obligations. Never merge siblings.
+
+Primary policies are Release and the paired neutral Veto. Also run positional
+First, Second and the independent full-scan veto. Retain the frozen trigger
+as fallback. Minimize grammar price then maximize the count of named winners.
+The primary comparison uses each first pair's first second draw and a
+post-trigger limit of 4M TBR, 3M profile and 64M grammar units. Also evaluate
+all four single-second outcomes, score losses separately, quarter and half
+limits, and exact matching on Release's own bills. For a retry policy pay
+once for the funded repair, then pay the full cost of each second attempt in
+order. Stop on the first unaffordable attempt. Keep the best completed
+branch and all of its obligations intact. Report one, two and four attempts
+under identical spending ceilings. Rank incumbents before any equal tie.
+
+Use the T31 tariff and charge the policy only for its own operations. Charge
+a paired scan or a full scan only when Release proposes switching. Credit a
+chosen draw only once at its actual use. Separately report the exact rank
+census, conditional drawing and physical acquisition costs. Repeat comparisons
+also charging the entire required census to each conditional selection,
+without amortizing it. Account for all workers by literal donor and chart.
+The full acquisition is an experiment with no work deadline. Only complete
+funded actions may enter the budget comparison. Check the literal menus,
+payments, ranks, costs, native receipts and stale and underfunded attempts.
+No learned policy or retrospective tuning of this rule.

@@ -1,0 +1,8 @@
+group	cases	certified	expanded	pivots	supports	restricted
+cross	128	0	0	0	0	0
+orders	30	30	2966	30	15780	732
+pair	1461	1164	8118	3321	42861	16
+regression	1	0	0	0	0	0
+single	258	185	6299	596	16292	0
+ternary	1	0	0	0	0	0
+weighted	288	52	682	132	3538	1

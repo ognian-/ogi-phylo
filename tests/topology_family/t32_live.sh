@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# Recompute the T32 conditional panel or verify its paid paths.
+set -euo pipefail
+export LC_ALL=C PYTHONDONTWRITEBYTECODE=1 OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MKL_NUM_THREADS=1
+here=$(cd -- "$(dirname -- "$0")" && pwd -P)
+mode=run
+if [[ ${1:-} == --* ]]; then
+    mode=${1#--}
+    shift
+fi
+if [[ $# != 2 ]]; then
+    echo "usage: $0 [--check|--audit|--native|--acquire|--report|--publish] OUTDIR/temporal RESULTS_ROOT" >&2
+    exit 2
+fi
+"${PYTHON:-python3}" -B "$here/t32_live.py" "$mode" "$1" "$2"

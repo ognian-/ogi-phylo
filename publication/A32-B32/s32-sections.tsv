@@ -1,0 +1,8 @@
+group	cases	outside	empty	exact	trees
+cross	128	128	0	0	0
+joint	90	0	70	20	492
+pair	1461	105	93	1263	8553
+regression	1	0	1	0	0
+single	258	0	0	258	8204
+ternary	1	1	0	0	0
+weighted	288	198	24	66	1206

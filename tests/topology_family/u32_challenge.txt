@@ -1,0 +1,17 @@
+U32 second registration after seeing the retrospective results on the
+first 80 starts. Freeze the centroid implementation and the PR baseline.
+Select no cases by outcome. Use a fresh Cartesian panel of 24 random
+starts with n=10,11, (width,alphabet)=(8,2),(12,3),(16,4),(20,4),
+replicate 0,1,2. Use Python Random seeded by U32/hold-<n>-<width>-<j>,
+drawing the ancestor then the named rows using choice on ACGT[:alphabet].
+Use insertion with an independent seed formed by appending /start.
+
+Compare the same PR prefix through the last full scan, then either
+the screened direction-selected chart or the centroid chart. The
+centroid uses its own exterior as a tip with no direction charge.
+Apply 216*n*2^(n-1) joins in total. Record work, named family completion,
+score, multiplicity, paid refusals, process and wall time. Time each
+suffix once plus the common prefix. Keep all ties, charge every tested
+profile join and each OR in a price bucket. Clock time also includes
+partition generation and scalar pruning. Run a separate literal centroid
+oracle outside the schedule and rescore all named returns independently.
