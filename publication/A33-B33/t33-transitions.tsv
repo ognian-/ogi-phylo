@@ -1,0 +1,15 @@
+panel	cap	second	purchase	third	n	same_menu	same_room	same_after_buy	same_final	gain
+new	primary	0	0	0	69	69	61	69	69	0
+new	primary	0	1	1	11	11	0	0	0	0
+new	unlimited	0	0	0	69	69	61	69	69	0
+new	unlimited	0	1	1	11	11	0	0	0	0
+fresh	primary	0	0	0	53	53	45	53	53	0
+fresh	primary	0	1	1	11	11	0	0	0	0
+fresh	unlimited	0	0	0	53	53	45	53	53	0
+fresh	unlimited	0	1	1	11	11	0	0	0	0
+reserve	primary	0	0	0	16	16	16	16	16	0
+reserve	unlimited	0	0	0	16	16	16	16	16	0
+fixed	primary	0	0	0	9	9	8	9	9	0
+fixed	primary	0	1	1	3	3	0	0	0	0
+fixed	unlimited	0	0	0	9	9	8	9	9	0
+fixed	unlimited	0	1	1	3	3	0	0	0	0

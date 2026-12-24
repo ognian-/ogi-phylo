@@ -1,0 +1,5 @@
+panel	pairs	equal	equal_grammar	different_paid	different_room	different_buy	changed_value	changed_price	same_grammar_room	different_id	different_fee	after_paid_diff	after_room_diff	aligned_different_id	different_optional	different_inherited	aligned_after_room_diff	aligned_after_paid_diff
+new	480	438	438	361	311	277	277	0	127	50	41	38	19	50	46	6	19	38
+fresh	384	342	342	282	241	209	209	0	101	41	32	32	16	41	37	6	16	32
+reserve	96	96	96	79	70	68	68	0	26	9	9	6	3	9	9	0	3	6
+fixed	72	48	48	37	29	20	20	0	19	8	6	7	6	8	6	2	6	7

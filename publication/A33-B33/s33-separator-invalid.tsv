@@ -1,0 +1,19 @@
+test	solver	reason
+nonbinary	native	nonbinary active column
+incomplete	native	incomplete DNA
+ragged	native	incomplete DNA
+crossing	native	crossing markers
+one-color	native	missing bag color
+too-many	native	tip limit
+too-wide	native	site limit or signal absent
+rank-too-large	native	index out of range
+rank-negative	native	bad integer
+invalid-tree	native	nonbinary tree
+suboptimal	native	no legal signal change
+duplicate	native	duplicate clade
+nonmarker	native	unrecognized marker constraint
+contradiction	native	duplicate marker
+cell-limit	native	cell limit
+expand-limit	native	enumeration limit
+crown-4	S32	large pivot
+offset-4	S32	large pivot

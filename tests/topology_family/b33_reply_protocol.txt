@@ -1,0 +1,47 @@
+B33 d10 unpaid menus. Commit before reading the new chart. Compare two
+output contracts with the same original offer bank on all branches.
+All choices below are fixed from B32, including the cutoffs. The broad
+histories are an offline evaluation. Only the purchase branch feeds the
+selected decisions back into physical grants.
+
+For complete quotes carry every still live menu. For purchase-only requests
+compute degrees on the unpaid intact pairs and close structurally possible
+menus under conflicts by shared enabled names. Rebuild from the complete
+bank as a control. Compare the static restriction to the initial retained
+set and an incremental restriction to the parent's retained set. For the
+incremental calculation reuse degree answers only on unchanged offer sets.
+Always recompute ordered conflicts. Compare every retained price, tie,
+continuation, local order and reservation with a full direct reference.
+All variants must reproduce every ordered balanced purchase. Verify cold
+filtering as well as updates and the six- and seven-tip counterexamples.
+
+For complete quotes compare compact Guard, compact Screen, Size and Probe.
+Size uses Guard through four newly enabled physical products and Screen
+above four. Probe uses Screen above 64 products. Otherwise sample up to
+64 rows in the parent book at indexes floor(j*n/k), j from 0 to k-1,
+k=min(64,n). Check equality of all paid inside and outside counts at
+each of these middles. If at least one quarter of sampled rows have the
+same paid counts, use Guard, else Screen. Use Screen for an empty parent
+or a cold start. This is a cost prediction only. Paid equality cannot
+justify keeping an unpaid quote. Guard still checks the exact role inputs.
+For purchase-only requests time static Screen, rebuilt Screen, incremental
+Screen and incremental Probe. Use the same Probe rule on the parent's
+retained book. Carry both Probe answers. Buy only from the purchase book.
+
+Charge the route after counting and before any quotes, including probes,
+filtering, live prices, global reservation, purchase extraction and disposal.
+Use eight rotations over all eight routes. Report startup independently.
+Separate count work and activation from local charges. Counts use the B31
+rule of difference scan through eight activated products, full thereafter.
+Check both implementations and compare the complete union state by state.
+Keep B32 frozen results as development controls. Never refit on B33.
+
+From the projected B32 grammar take the first intact double alone and the
+first 1, 4, 8 and 32 distinct rights of each first stream, all separately.
+Pay the first reserved balanced best purchase alone. On a new branch pay
+all such purchases, then pay the new balanced set once if nonempty.
+For each first history activate that history, extend to the common 50k
+attempts of its four second streams, then branch to each full endpoint.
+Repeat with all four pools. Offer pooled C again as a no-op, then separately
+activate all remaining rights from pooled C. Report small, purchase, history
+and retirement controls separately. No speed claim from an empty output.

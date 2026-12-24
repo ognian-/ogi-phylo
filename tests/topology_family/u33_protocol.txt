@@ -1,0 +1,58 @@
+U33. Freeze before generating alignments or scheduling any new walk.
+
+Primary panel. Use sources d1,d2,d3,d4,d6,d10 from U32 (founder and
+cold). Expose twelve blocks by the prior largest-first rule. Prefer spans
+unused in U29 through U32 on that source, then smallest independent
+floor and smallest span mask. Mark any repeats. For each of the three
+T32 live lanes take the first four different physical inputs in file
+order among second grants with offer a and ordinal 1 registered in
+t32-second.tsv. Exclude T31 donors used in U32. Retain the pregrant
+state, payment identity and committed native input pin. Expose eleven
+blocks, preferring spans not used across these U33 donors, then smallest
+floor and mask. These are held out of the walk, conditional on T32,
+not new independent grants. Keep the two starts on each physical input.
+Use natural followed by uniform insertion seeded U33/<name>/start,
+names d1-founder etc or donor-<group>-<lane>-<zero-based sample>.
+
+Synthetic panel. For n=10,11,12 and (width,alphabet)=(8,2),(12,3),
+(16,4),(20,4), draw replicates j=0,1,2. Keep every observation. Use
+Python Random seeded U33/test-<n>-<width>-<j> with choice on ACGT
+truncated to alphabet, ancestor then named rows. Start with uniform
+insertion using the same seed plus /start. Keep hold-11-20-0 and
+hold-11-20-2 from U32 as regressions, outside the primary outcomes.
+
+Compare U32 PR with the U32 direction chart, CENTER and BLOCKS.
+Compare BOTH with BLOCKS. Use the same charged prefixes and 216 Q cap
+(Q = n times 2^(n-1)). Separate SELECT policy, after PR use direction
+when twice the difference between the champion score and initial
+independent bound is at most the compact width, BLOCKS otherwise.
+Use only these observations, charge each chosen transaction in full.
+Rotate the order of the four physical arms by input, including prefix
+cost, no cross-arm reuse of chart outcomes except accounting for this
+selector. Record work snapshots at 6,18,54,216 Q and process and wall
+snapshots at 100,500,2000,10000 ms. Use only committed transactions.
+At refusal keep previously purchased outcomes, pay spent work and
+publish no partial DAG. Measure prefix, first correct score and first
+proof by grading offline, complete chart and physical rule frequencies.
+Keep separate frequency fees in scalar operations, one visit per
+reachable node and one per production plus one per physical leaf,
+and report end-to-end times. Never turn a scalar fee into a vector join.
+Certify by independent literal counts and physical rescoring, including
+full grafts for physical windows. Recovery runs are accuracy checks only.
+
+Separate steering experiment, before using any full answers. Begin at
+the first P champion. Project to six named blocks sampled without
+replacement by Random("U33/"+name+"/focus"), sorted by input order.
+Retain the exterior. Solve the projected problem with BLOCKS at the
+projected champion price. Read clade and whole-rule counts. Use the
+unpriced rooted SPR neighbors of the full P champion. Rank decreasing
+by summed frequencies of the projected proper internal clades or all
+projected rules. Break ties by an independent uniform shuffle of the
+sorted unpriced neighbors with seed U33/<name>/queue. Compare blind
+order on the same paid projection and blind order refunded the projection
+join fees, retaining its own physical pricing charges. Report strict
+gains, best prices, optimum hits and ties at 1,4,16,64 additional trials.
+Count each new physical name once. Report projection joins, scalar
+support work, priority reads and clocks separately. No inferred payment
+or promotion across exteriors. All new rules or further exploration
+must remain separate from this panel.

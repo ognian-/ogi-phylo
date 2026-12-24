@@ -1,0 +1,35 @@
+B33 d10 factorial acquisition. Reuse fixed B32 physical donors and all
+B32 paid rights including dormant permissions. Keep literal donor IDs
+and every neutral offer. Stop on strict improvement. No B33 price enters
+acquisition.
+
+Four first adaptive Y histories, one per panel, SplitMix64 seeds
+093bf843f4093c80, 56358883626aeff6, 3dc81a523134968d, b441ba30744e07b4.
+Freeze their separate new rights before any second history. The second
+seed in each panel is respectively 3a28d8a67b3580fb, 826aa85a9b06ee7f,
+0483c4e738d675bc, c5a58f24a225b49a. Use it four times. First streams
+0..3, second streams 4+4*panel+arm in ascending order. Each first and
+second history gets 22 million acquisition units. Retain all rights.
+
+On every offer let t be the number of rights new to this history and m
+the number among them also absent from this panel's frozen first menu.
+Reward the parent by a B32 exposure bonus times the following credits:
+arm 0 C, m, two allowed and filter on
+arm 1 Y, min(t,1), one allowed and filter off
+arm 2 R, t, two allowed and filter off
+arm 3 F, min(m,1), one allowed and filter on.
+Start from B32 exposure masses and update from cumulative credits every
+50,000 attempts. Share all five quantiles through the shortest history.
+Reset pulls, credits and local seen sets for each stream.
+
+Charge B32 ordinary work plus one membership check per distinct right
+on C and F. Reuse the first history's seen set. Reserve for each due
+rebuild plus the worst-case attempt (40 filtered, 38 unfiltered),
+safety limit 750,000 attempts.
+
+Rebuild and natively verify the union. Check synchronized intersection
+and both differences with B32. Compare the four choices by added named
+winners at matched acquisition limits on each first menu and pooled,
+with the first cost included and as sunk. Report both simple effects,
+their interaction and the corresponding rates with a final forward
+scan. Keep diagnostics separate from the primary comparison.
