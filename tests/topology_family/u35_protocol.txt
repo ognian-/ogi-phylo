@@ -1,0 +1,35 @@
+U35 registration before generating the new starts.
+
+Follow U34 inputs with U35 seeds. The twelve real founder/cold sources
+exclude all eight earlier spans per source where possible, span size 12.
+The twelve eleven-block pre-grant donors use the same ordinal then file
+order on T34 fresh second lanes, excluding U32-U34 donor sources, in
+increasing group and lane order. Use the same fresh span rule as U34.
+Take natural and shuffled trees. Keep all 36 random cases from the U34
+parameter grid with new seeds U35/new-<n>-<width>-<j> and /start.
+The 48 physical starts include related pairs. All 84 are primary.
+Solve from boundary inputs only. Keep the offline literal labels hidden.
+
+Run the four U34 six-block steering queues with U35 seeds at 1,4,16,64
+including blind and full refund before grading. Preserve actual payments.
+
+Run PR as in U34 (P plus three strict SPR scans) with each of:
+ plain, conflict cover, eight rows, selective ninth, strict then equality
+ with selective ninth, best-first 18Q then selective ninth, and uniform
+ insertion restarts with strict descent for 18Q then selective ninth.
+Use the U34 follow/refund and restart rules with U35 tie and draw seeds.
+Charge every fresh price only in its own history. Allow no more than 216Q
+in total including PR and any extra search. A Q is n times 2^(n-1).
+Use cover and exact tables only on the U34-eligible singleton alignments,
+fall back to plain otherwise. Select depth nine at n=12, width=20, eight
+otherwise. The strict arm first completes the chart below the incumbent.
+If empty it may certify that score. Refill at equality with the remaining
+allowance. No partial counts or support may be committed.
+Also run the disjoint one-change ambiguity screen on every physical start
+at the plain PR price. Test the B34 six-port witness in isolation.
+Rotate policy order within each group. Measure cold construction, loads,
+native and whole transaction CPU, elapsed time and peak resident memory.
+Record joins including failed transactions, preprocessing and scalar work
+separately. Verify scores, counts, frequencies, physical grafts, returned
+witnesses and records of paid moves offline. Controls and analyses using
+previous failures never enter these totals.

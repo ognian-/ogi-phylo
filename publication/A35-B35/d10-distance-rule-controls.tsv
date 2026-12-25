@@ -1,0 +1,7 @@
+profile	uses	stage	floor	greedy	paired	value	subsets	probes	masks	splits	column_pairs	split_pairs	edges
+0	1	letters	629	0	0	629	0	0	0	0	0	0	0
+1	1	binary	628	629	0	629	0	1	0	0	0	0	0
+2	1	binary	628	629	0	629	0	1	0	0	0	0	0
+3	1	binary	628	629	0	629	0	1	0	0	0	0	0
+4	1	general	627	628	629	629	15	3	378	186	6	8	3
+5	1	resolved	616	621	621	629	0	45	630	310	45	45	45

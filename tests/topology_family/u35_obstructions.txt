@@ -1,0 +1,45 @@
+U35 recurring walk obstructions. Search definitions before census.
+
+Use every unordered multiset of one through four informative binary
+columns on three through five named tips plus the fixed ancestral row.
+Each column has ancestral A, at least two C and at least one A on the
+other rows. Do not quotient by a tip permutation. Keep all physical
+starts. Grade on literal names, never internal state explanations.
+Use the first witness ordered by tip count, width, mask tuple and then
+physical seed in tuple order. Cover a fixed finite box. Preserve an
+explicit negative outcome when no input satisfies a test.
+
+1. Seed reversal. Offer sorted rooted NNI neighbors in order. At each
+prefix keep the lowest price, retaining earlier offers on ties. Price
+the complete NNI fan of the chosen seed once and keep the incumbent.
+One more initial offer strictly improves the intermediate score and
+strictly worsens the final score. Include a separate SPR comparison.
+2. Misleading counts. Omit the last tip. Solve the projected problem.
+Sum clade or whole rule frequencies on each projected NNI proposal.
+Require multiple projected winners. Every highest-priority proposal
+fails to improve and some lower-priority proposal attains the true,
+strictly lower optimum. Also check the first-hit comparison after
+refunding the full projection to physical trials.
+3. Certification trap. Given an incumbent above the distinct-state
+floor and at the true optimum, the strict chart certifies the price
+more cheaply than direct completion. At the direct completion budget
+the strict-first transaction cannot recover all ties.
+4. Synergy. The same paid first NNI quote crossed with a conflict
+cover in the centroid chart. The combined transaction costs strictly
+fewer vector joins than each of the other three choices including
+neither. Keep scalar charges separate. Require the quote to improve.
+5. Temporal trap. From one starting tree grant two different donors
+and in each branch pay for the other donor's missing productions.
+Require equal payment size, active grammar and price. Grant the same
+current winner to both. Releasing by identity lets exactly one branch
+afford a complete set that strictly lowers the score. Require every
+new rule in that set, no withdrawals and no dormant permissions.
+6. Budget reversal. Reserve one complete NNI fan plus the starting
+price. Spend remaining whole prices on the first scan, stopping at
+a full fan. Compare consecutive budgets. With the larger allowance
+require strictly higher actual expenditure and a worse final score.
+Distinguish this change of policy from a longer prefix of one path.
+
+Also preserve the actual U31 reversal and U33 synergy, reduce the U34
+double refusals, and dissect the unique-winner stall at price 117.
+Exploratory extensions beyond the specified box stay separate.

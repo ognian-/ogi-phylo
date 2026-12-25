@@ -2,36 +2,37 @@
 
 ## Current checkpoint · 24 December 2026
 
-**[U34, S34, A34, B34 and T34](../publication/A34-B34.md)** follow [campaign 33](../publication/A33-B33.md) at `762d9195` on `dev`. The [research archive](../../ogi-phylo-results/larch3-A34-B34.5CDG4dw9/) contains the acquisitions, `integration/files.txt`, `integration/scope.sha256`, the short examples and the 96-test native regression log. The public release, PR and parallel Startmat work are unchanged by this campaign.
+**[U35, S35, A35, B35 and T35](../publication/A35-B35.md)** follow [campaign 34](../publication/A34-B34.md) at `3f1b1473` on `dev`. The [research archive](../../ogi-phylo-results/larch3-A35-B35.uaa3dHT0/) contains acquisitions, `integration/files.txt`, `integration/scope.sha256`, the short examples and the 96-test native regression log. The public release, PR and parallel Startmat work are unchanged by this campaign.
 
-**Keep the classical unified walk central.** Preserve the physical incumbent, ancestor and paid seed. A best price, a proof, a complete family and a future purchase right are separate results. Register the selector and timing rules before choosing inputs. Keep diagnostic oracle prices outside those decisions. See [campaign 35](../publication/A34-B34.md#recommended-campaign-35) and [when to move to learned steering](#when-to-move-to-learned-steering).
+**Keep the classical unified walk central and the small obstructions recurring.** Register each new policy and test population before choosing starts. Preserve the physical incumbent, ancestor, paid seed, active permissions and payment identities. Report a price found, a proof, complete names with support and future purchase rights separately. Keep diagnosis using known optima outside paid decisions. See [campaign 36](../publication/A35-B35.md#recommended-campaign-36) and [when to move to learned steering](#when-to-move-to-learned-steering).
 
-All twenty [score observations](../publication/A34-B34/scores.tsv) on d1–d10 still match R21. The [population ledger](../publication/A34-B34/frontier.tsv) counts rooted, binary, leaf-named topologies. **d10 remains 628–629.** Its 628 candidate set could be empty. Every constructed tree counted at 629 has that verified score. Unrestricted optimal family sizes remain open on the target problems.
+All twenty [score observations](../publication/A35-B35/scores.tsv) on d1–d10 still match R21. The [population ledger](../publication/A35-B35/frontier.tsv) counts rooted, binary, leaf-named topologies. **d10 remains 628–629.** Its 628 candidate set could be empty. Every constructed tree counted at 629 has that verified score. Unrestricted optimal family sizes remain open on the target problems.
 
 | Line | Current evidence | Next comparison |
 |---|---|---|
-| U · unified walk | The [registered selector](../publication/U34.md) closed 77/84 starts at 216Q, including all 48 on physical trees. The subsequent eight-row test took PR from 29 to 35 closures on 36 random starts. | Test eight versus nine rows and compare paid continuations with restarts on fresh starts. Include table build, resident memory and whole transaction time. |
-| S · exact families | [Positive conditioning](../publication/S34-positive.md) recovered all 23,623 small names and handles structured cases through 1,024 tips. [Optional separators](../publication/S34-separators.md) support whole rules through 2,048 tips and the heterogeneous fan through 102 arms. | Seek a proof or counterexample for the pairwise support criterion. Test many uniform children and few variable ones. |
-| A · certification | The [d10 cap](../publication/A34-proof.md) fell 75.45%. The [d2](../publication/A34-d2.md) and [d6](../publication/A34-d6.md) uppers fell 80.80% and 53.04%. | Carry the d10 stacks and test the stronger component row. Prioritize box 3 and leaf 11 of box 91 on d2. Start with the [54 terms](../publication/A34-B34/d6-focus.tsv) on d6. |
-| B · construction and prices | The [grammar](../publication/B34-enrichment.md) contains 2.38215 × 10¹²⁹ trees at 629. The [outside pass](../publication/B34-replies.md) saved 48.8% of integer products across changes. | Try three credits on both draws, follow the fourth payment and [extend coverage](../publication/B34-distance.md) to the B34 starts. |
-| T · steering over time | In [80 new repairs](../publication/T34.md), one donor with a one-rotation tolerance matched four paid attempts 79 times. Four distinct sets of new productions accounted for all 217 productive grants across T33 and T34. | Test complete sets prospectively with matching grammars and actual purchase rights. Preserve the two-rotation failures and the original fixed-purchase opportunity. |
+| U · unified walk | [Eight rows](../publication/U35.md) completed 83 of 84 starts at 216Q. A subsequent partial-profile index after paid search completed 84. | Register the combination on fresh starts. Compare wall time and complete counts against eight alone and direct search. |
+| U · minimal cases | [Six types of obstruction](../publication/U35-obstructions.md) have small witnesses. An additional six-tip SPR trap requires an uphill move. Both paid U34 stalls now yield 116 with the exact count. | Regenerate small cases for changed policies. Cross neutral and uphill work with diversity among equally priced seeds. |
+| S · exact families | [Pairwise support](../publication/S35-separators.md) suffices for one rule but can fail for three nested clades on six tips. [Positive junctions](../publication/S35-positive.md) reached 1,022 children. | Compose adjacent joins and group exceptional children with identical incoming profiles. |
+| A · certification | The [d10 upper](../publication/A35-proof.md) fell 53.35%. The optimal count bounds fell 51.11% at [d2](../publication/A35-d2.md) and 60.93% at [d6](../publication/A35-d6.md). | Replay the one-word inequality on signed prices. Test fixed leaf 11 in d2 and zero allowances in d6. |
+| B · construction and prices | The [grammar](../publication/B35-enrichment.md) contains 2.67798 × 10¹²⁹ names at 629. Four [balanced purchases](../publication/B35-replies.md) can occur at one middle. | Admit sibling continuations with exact shared permissions. Extend [coverage](../publication/B35-distance.md) to the B35 starts. |
+| T · steering over time | [One-rotation tolerance](../publication/T35.md) matched four paid searches on all 80 ordinary repairs. [Equivalent-looking histories](../publication/U35-obstructions.md#when-two-released-slots-double-a-count) differed on 32 follow-up count quotes. | Compare paid whole-return predictions through the next refill. Retain the bank, donor identity and release histories. |
 
 ### Resume the proof and walk
 
-Resume from **`proof/limits.tsv` and `proof/domains.tsv`** in the A34 archive. Retain all 2,092 historical parents, including zeros. The 1,425 positive parents have 1,752 signed addresses. Match rank, box, piece and path, then match the surviving domains and saved stacks. [Ranks 30, 1324, 1518, 1963 and 743](../publication/A34-B34/d10-priorities.tsv) hold 34.67% of the remaining cap. Retain all five children at 30. A cut has to be replayed on an actual branch before it earns credit.
+Resume from **`proof/limits.tsv` and `proof/domains.tsv`** in the A35 archive. Retain all 2,092 historical parents, including zeros. The 1,422 positive parents have 1,747 signed addresses. Match rank, box, piece and path, then match the surviving domains and saved stacks. [Ranks 1303, 2229, 47, 564 and 120](../publication/A35-B35/d10-priorities.tsv) hold 29.98% of the remaining cap. A cut has to be replayed on an actual branch before it earns credit.
 
-Keep the [registered walk](../tests/topology_family/u34_protocol.txt) distinct from the [later table and search experiments](../publication/U34.md#exact-small-exteriors). Full receipts are under `unified/{real,donor,random,regression,recovery}`. Run `/tmp/st34/venv/bin/python -B tests/topology_family/u34_example.py` for the 106-point case, or append `--case test-12-20-0 --edits` for a twelve-tip eight-site reduction. Require both the paid and ideal prices to retain a refusal while reducing intrinsic fill failures. Treat `new-12-20-1` separately. Its unique winner scores 116 and the search stalled at 117.
+The [walk registration](../tests/topology_family/u35_protocol.txt) and [obstruction definitions](../tests/topology_family/u35_obstructions.txt) are separate. Use `unified/{real,donor,random}` and `obstructions/`. The two `new-12-20-1` rows use different seeds. U34 has one optimal tree at 116. U35 has 38 at 117. Preserve the campaign identifier with every input. Run `/tmp/st34/venv/bin/python -B tests/topology_family/u35_examples.py` to replay the small cases from tracked inputs without the sibling archive.
 
 Keep the Strassen [assessment](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/ASSESSMENT.md), [replays](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/REPLAY.md) and [questions](../../ogi-phylo-results/larch3-strassen-xliii-li.90BkZWjS/BRIDGE.md) at `ecbb039` as prior evidence.
 
 ### Verify this checkpoint
 
-From the checkout use the [replay instructions](../publication/A34-B34.md#replay). The interpreter path below is local. The historical production and donor checks retain the pinned baseline. The optional separator index and exterior charts compile separately.
+From the checkout use the [replay instructions](../publication/A35-B35.md#replay). The interpreter path below is local. The historical production and donor checks retain the pinned baseline. The optional separator index and exterior charts compile separately.
 
 ~~~bash
-archive=../ogi-phylo-results/larch3-A34-B34.5CDG4dw9
+archive=../ogi-phylo-results/larch3-A35-B35.uaa3dHT0
 sha256sum --quiet -c "$archive/integration/scope.sha256"
-PYTHON="${PYTHON:-/tmp/st34/venv/bin/python}" bash publication/benchmark-a34-b34.sh --check ../ogi-phylo-results
+PYTHON="${PYTHON:-/tmp/st34/venv/bin/python}" bash publication/benchmark-a35-b35.sh --check ../ogi-phylo-results
 ~~~
 
 ## Historical notes from A12 through A18

@@ -1,0 +1,29 @@
+B35 preregistration. Use B34 physical d10 donors and retain every
+B34 paid permission, including dormant ones. Stop on any strict
+improvement. No B35 price enters acquisition. Every offer giving a
+permission outside B34 is retained, whether or not rewarded.
+
+Cross four unfiltered rules independently on each of the two draws,
+in four panels. Per panel i, first seeds in order are 25fc493018588791
+0cba8b1fd3567585 d92b16e1c0bafc46 70bdafbd7cd8515e. Second seeds in
+order are c6f4777c8820d5c3 12827e19b3fb84f1 ba0550cf82785766
+0d0883b0aaf454b7. SplitMix64, same five random words per attempt across
+all rules on each seed. Stream IDs 4*i+j for first grants and 16+4*i+j
+for second grants, j in 0..3, arm IDs and double credits 1,3,6,9.
+Freeze first histories before starting independent second histories.
+
+Keep the B34 exposure weighting and 50,000-attempt parent updates.
+Fresh pulls, credit and seen-right sets for each stream. Pay nothing
+for zero internally new permissions, one credit for one and the arm
+number for two. Use B34 unfiltered charges and reserve 38 units plus
+any rebuild due before each attempt. Stop within 22 million acquisition
+units per draw, safety limit 750,000 attempts.
+
+At 44 million units per pair compare 3/3 with 1/1 and both larger
+equal-bonus pairs, then all 16 combinations. Compare both individual
+draws and pairs by added named winners at score 629, each panel and
+pooled. Charge zero, one final, or one per-grant scan separately. Assess
+diversity by mixing 1 and 9 against 9/9, by losses on removing each
+stream group and by pooled growth from adding a lower bonus after 9/9.
+Rebuild the union and verify natively. Compute both differences and
+the intersection with B34 by synchronized product.

@@ -1,0 +1,3 @@
+Q	seed	clades	rules	plateau	max_clades	max_rules	absent_clades	absent_rules	exits	peak	distance	paths	first
+18	4095,4063,4061,4057,4049,4033,4032,3520,3392,2368,320	0	0	65	1	1	8	9	0	118	8	18	4
+54	4095,30,28,24,4065,4033,961,833,321,65,3072	1	1	2	1	1	9	10	0	118	9	6	1

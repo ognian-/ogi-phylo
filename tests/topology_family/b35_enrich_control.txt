@@ -1,0 +1,9 @@
+B35 controls fixed before acquisitions. Reconstruct the paid histories
+from B27 offers with a separate novelty set and credit vector. Check
+all shared 50,000-attempt first blocks. Reprice each grant and pair at
+500,000 attempts per history, verify first-versus-second overlap and
+recombination, check the endpoint incidence audit and reply controls.
+Recover literal witnesses for each stream. Test portfolio counts on a
+small complete language. For diversity at high rewards compare adding
+each lower pair to 9/9 and adding 9/9 after that lower pair. No
+diagnostic changes the offers or comparison budgets.

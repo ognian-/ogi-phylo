@@ -1,0 +1,4 @@
+stage	rights	trees	first_inside	next_lower	ties_a	ties_b	winner	gain
+start	0	2	1	1	18	0	a	8
+after_a	4	10	3	3	0	2	b	65
+after_b	8	75	3	3	0	0	-	0

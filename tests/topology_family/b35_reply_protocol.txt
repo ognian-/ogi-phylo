@@ -1,0 +1,37 @@
+B35 d10 purchases and changed offer lists. Freeze before B35 prices.
+Use the B34 chart as a control, then test on B35. Take the initial
+permissions of the preceding chart. Price the complete named bank of
+observed intact doubles. At every round pay the entire reserved balanced
+order, four distinct unpaid names per purchase, then reprice. Stop only
+when there is no such purchase. Check strict growth, isolated and joint
+gains, repeated middles, interruptions in payment and the B34 market
+4640 trace, including payment of the quote after round three. An empty
+order concerns this exact rule and available bank only.
+
+Filter before the outside count. Recompute the exact requested set at
+each payment, including upper parents, then charge dynamic closure and
+all count work. Compare full dense, static envelope, direct demand and
+differential restoration under changed permissions. Use restoration for
+1 to 256 newly active physical products, direct demand otherwise. Retain
+the B34 eight-product split for comparison. Skip ancestor scans at zero
+demand. Include B35 independent first-stream prefixes of 1, 4, 8, 16, 32,
+64, 128, 256, 512 and 1024 distinct rights, plus each of the four full
+first draws of panel zero. No parameter tuning on B35 results.
+
+At a fixed grammar compare a retained dense snapshot, the static envelope,
+the exact current dynamic mask and a growing union of valid coordinates.
+An unchanged query can return its existing answer. Preserve valid inside
+and outside counts while only the offer list changes. Rebuild the eligible
+menus on each changed list. Use the first stream, all first streams, and
+all streams. Run a narrow to wide sequence and a wide to narrow sequence
+that revisits earlier banks and includes an identical request. Include
+the first count, the cost of checking validity, filtering, local prices,
+reservation and activation in comparisons. Apply to the initial grammar
+and after the first payment on each chart and to a B35 first draw.
+Do not recycle fixed-grammar validity across a permission change.
+
+Check all counts and ordered decisions against full native recomputation.
+Reconstruct grant identities, prices and orders independently, including
+an independent physical check of masks and paid counts. Keep timing apart
+from deterministic receipts. Log charges separately for setup, fixed
+queries, changed permissions, first draws and actual payments.

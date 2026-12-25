@@ -1,0 +1,11 @@
+arm	target	site	states	counts	distance
+proof	489	489	3	292,5,1	0
+proof	600	600	3	291,4,3	0
+match1	489	17	3	292,5,1	0
+match1	600	11	3	291,5,2	2
+match2	489	3	3	291,6,1	2
+match2	600	573	3	290,5,3	2
+match3	489	30	3	293,4,1	2
+match3	600	10	3	293,3,2	4
+match4	489	66	3	291,6,1	2
+match4	600	222	3	291,6,1	4

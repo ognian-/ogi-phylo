@@ -1,0 +1,3 @@
+branch	permutations	edges	min_total	min_peak	peak_at_min	min_total_orders	tied	max_total	max_orders
+duo	120	80	4908423	1348243	1348243	1	1	16437403	1
+batch	5040	448	6632095	1348691	1348691	6	6	24491272	4

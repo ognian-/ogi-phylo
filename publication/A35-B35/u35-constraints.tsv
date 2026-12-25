@@ -1,0 +1,13 @@
+Q	feature	policy	reachable	distance
+18	clades	retain_seed	2054	8
+18	clades	nondecreasing	1999	8
+18	clades	retain_each	1961	8
+18	rules	retain_seed	2054	8
+18	rules	nondecreasing	2016	8
+18	rules	retain_each	2009	8
+54	clades	retain_seed	353	10
+54	clades	nondecreasing	611	10
+54	clades	retain_each	314	10
+54	rules	retain_seed	353	10
+54	rules	nondecreasing	503	10
+54	rules	retain_each	314	10

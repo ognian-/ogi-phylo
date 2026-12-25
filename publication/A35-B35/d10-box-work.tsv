@@ -1,0 +1,3 @@
+phase	paths	cells	conflicts	tests	profile_ns	augment_ns	inner_nodes	inner_pivots	inner_ns	inner_strict	inner_complete
+start	169	1474	71	0	19214108840	0	0	0	0	0	0
+finish	118	1061	30	48	14880691059	6650392392	111	24308	45191993855	37	6
