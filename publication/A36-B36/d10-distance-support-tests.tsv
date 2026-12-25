@@ -1,0 +1,5 @@
+ports	patterns	variable	relevant	pairs	conflicts	split_pairs
+3	27	12	0	0	0	0
+4	81	50	6	21	12	21
+5	243	180	50	1275	420	2247
+6	729	602	260	33930	8880	90466

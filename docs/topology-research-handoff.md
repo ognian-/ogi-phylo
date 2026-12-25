@@ -1,6 +1,14 @@
 # Larch3 topology research handoff
 
-## Current checkpoint · 24 December 2026
+## Current checkpoint · 25 December 2026
+
+**[U36, S36, A36, B36 and T36](../publication/A36-B36.md)** follow campaign 35 and the [Strassen extension](../publication/strassen-A36.md). All [twenty score observations](../publication/A36-B36/scores.tsv) remain unchanged. The d10 gap is 628–629. Keep all [six populations](../publication/A36-B36/frontier.tsv) separate.
+
+Use the [next scope](../publication/A36-B36.md#recommended-campaign-37). Select completed all 84 starts, with 27,173,308 charged joins. Reopen the paid decisions on the [four-tip incompatible actions](../publication/U36.md#equal-observations-and-incompatible-choices). Preserve the small regression cases separately from fresh starts. Keep release and Startmat work separate.
+
+Restore the [archive](../../ogi-phylo-results/larch3-A36-B36.csBR6g6O/) with [the driver](../publication/A36-B36.md#replay). Use `proof/limits.tsv` and `proof/domains.tsv` for all 2,092 parents and 1,739 surviving addresses. Retain the A35 d6 row keys and A36 replacements. Unpack `temporal`, `enrichment`, `replies` and `distance` to fresh scratch with `bash tests/topology_family/c36_store.sh extract 36 "$archive/packs" "$scratch"`. Use the complete grammar, dormant rights and `distance/batch/40654-all.tsv`. V has proposals only. No credit until repriced.
+
+## Campaign 35 · 24 December 2026
 
 **[U35, S35, A35, B35 and T35](../publication/A35-B35.md)** follow [campaign 34](../publication/A34-B34.md) at `3f1b1473` on `dev`. The [research archive](../../ogi-phylo-results/larch3-A35-B35.uaa3dHT0/) contains acquisitions, `integration/files.txt`, `integration/scope.sha256`, the short examples and the 96-test native regression log. The public release, PR and parallel Startmat work are unchanged by this campaign.
 

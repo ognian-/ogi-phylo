@@ -1,0 +1,13 @@
+cohort	panel	target	columns	bits	inits	initial_reads	edges	lookups	raw_flips	bit_flips	pairs	raw	coded
+T35	fresh	count	6	2	64	384	960	2220	307	307	21	21	21
+T35	fresh	room	7	2	64	448	960	2220	353	353	22	22	22
+T35	fresh	all	9	2	64	576	960	2220	437	563	44	44	44
+T35	reserve	count	6	2	16	96	240	518	83	83	11	11	11
+T35	reserve	room	7	2	16	112	240	518	83	83	11	11	11
+T35	reserve	all	9	2	16	144	240	518	85	85	13	13	13
+current	fresh	count	6	2	64	384	960	2188	87	87	20	13	13
+current	fresh	room	7	2	64	448	960	2188	91	91	21	13	13
+current	fresh	all	9	2	64	576	960	2188	121	171	35	18	18
+current	reserve	count	6	2	16	96	240	559	30	30	1	1	1
+current	reserve	room	7	2	16	112	240	559	40	40	1	1	1
+current	reserve	all	9	2	16	144	240	559	107	107	6	2	2

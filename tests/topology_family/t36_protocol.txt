@@ -1,0 +1,41 @@
+T36. Before generating any outcomes, retain the T35 physical instrument
+including its fixed four T34 files, controls and resource accounting.
+Replace all random stream prefixes by T36. Use seeds 60101 through
+60140, ten founder groups and two lanes each, cutoff 14, four draws per
+lane. Keep groups 8 and 9 separate in reports. Never drop a trial with
+an unfavourable return. Retain the schema names of T35 within this
+archive. A local state identifier is meaningful only in this archive.
+
+Test the XLVII first offer on every direct start. Keep its three depth
+thresholds 11,17,96 with rewards 6,10,12 and add depth <=17 at reward 9.
+Compare zero reads (skip, buy, buy, skip in this order), both constants,
+one read and the second read after acceptance. Also score the known
+move-depth-one case with a free prior observation, and skip or buy on
+an empty read budget. Exclude overlapping native keys and seed IDs.
+
+Local repair. Compare Tolerance (one lost neutral rotation allowed) with
+buying the extra donor (next cyclic ordinal), the T35 extra attempts and
+four physical attempts. Try both complete paths on Tolerance and the
+next donor, keeping the better incumbent after both continuations. Price
+each attempt and all later work actually performed, share only the prefix
+and the prepaid screen. Compare on primary, previous, mid, half, tight,
+matched and unlimited vector ceilings. Keep complete and incomplete
+purchases separate. No borrowing rights across paths.
+
+Extended access. Before any new archive visit, price each early candidate
+using T34's complete historical returned tree under today's permissions.
+Verify the actual reissue even when it would leave the grammar unchanged.
+Score by lower price, higher count, more room, then shuffled order.
+Freeze choices before observing outcomes. Compare the first file, always
+7ecc0f, the best immediate forecast, the best after a quoted purchase
+through five without withdrawal, an adaptive version quoting only if at
+least one candidate has room after the grant, and four actual attempts.
+Also price a shortlist of the first two by immediate priority, then quote
+their refills. Pay the chart, every literal lookup, ordering and refusal.
+Include a no-purchase comparison and remove the constant file in a
+separate access control. Final evaluation includes the local third grant.
+Compare with the T35 eight reversals. Keep that calibration cohort separate.
+
+Test the fixed T35 literal members and parity pairs for count, room and
+all payment differences. Charge initialization, membership reads, updates
+and the retained bits. The literal ledger alone authorizes grants.

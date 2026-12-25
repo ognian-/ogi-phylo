@@ -1,0 +1,17 @@
+Before any B36 draw, take all paid B35 permissions at 629, including
+the dormant file. Use the paired B35 sampler with 22,000,000 work units
+in each of 32 separate histories. Seed j is the first 16 hex digits of
+SHA256 of "B36/draw/j" with j in decimal from 0 to 7, no newline.
+Credit a two-new offer at 9, 18, 36 or 72 on either draw. Seal first
+permissions before touching j >= 4. Compare all pairings at 44 million
+units per panel against the direct B35 count. Check matched prefixes.
+Compare the incremental gain of a different arm with fresh paid repeats.
+Starting from the two buys under bonus h for panel i, spend another
+44 million either on the two buys at h for a different panel or on the
+two buys at any other bonus using the original panel. Evaluate every
+ordered choice, also pooling complementary halves {0,1} and {2,3}.
+Retain the intersection, both differences, the mixed count and work.
+Use no holdout outcomes to pick a seed or change any sampling parameter.
+Rebuild all union winners at score 629, audit both directions of the
+difference and replay the dense sampler independently. The scored offer
+inventory is fixed while comparing bonus policies.

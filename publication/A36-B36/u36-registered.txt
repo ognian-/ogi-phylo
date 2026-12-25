@@ -1,0 +1,47 @@
+U36 before generation. Seeds prefixed U36. Keep U35's 84 paired and
+synthetic starts on new inputs. For each of twelve founder/cold names
+choose the minimum (old span, paid independent floor, span) boundary of
+size 12. Exclude all nine earlier spans where possible. Take 12 T35
+second donors using ordinal and file order within group and lane.
+Round robin fresh lanes in group and lane order, then reserve lanes if
+necessary, until full. Exclude sources from U32..U35. Keep pre-grant
+records and 11-block spans. Pair each with a shuffled tree. Use the
+same synthetic grid, private draws U36/new-<n>-<width>-<j> with /start
+for the initial tree. Offline grades are independent, never an input to
+any arm. Related starts do not count as independent evidence.
+
+Use the U35 protocol's separate physical PR prefix and 216Q ceiling,
+where Q = n times 2^(n-1). Compare eight rows without the new filter,
+eight with the filter, best-first follow and uniform restart each with
+18Q extra search and filtered selective ninth (9 on eligible size 12
+width 20, 8 on other eligible, plain on ineligible). Compare the
+physical one-change ambiguity screen with PR alone. Add Select, using
+the ambiguity screen on ineligible physical boundaries, filtered
+selective ninth on eligible ones. Buy best-first only for eligible
+n>=11 and width>=16 with a positive paid gap after PR. Order uses the
+same selector and reorders the three arms at a leaf centroid.
+Reassign each legal split once. Try other last arms when all input
+tables are present and a product exceeds 64. Use up to four sampled
+profile joins per order, predicting final work by distinct sampled
+profiles. Include these joins, storage and order overhead. Preserve
+all complete supports. Rotate order within group. Report work, cold
+and repeated table costs, clocks and cutoffs through complete return.
+Fallback before any incomplete chart can claim a grammar.
+
+P-only steering. Use U35 projection and blind order under U36 seeds.
+Test blind, full refund, clades, rules, triples and a mixed queue.
+In the mixed queue take the next unseen triple-priority offer every
+fourth position and the next unseen rule-priority offer otherwise.
+Grade at 1,4,16,64, keeping fresh setup and identical paid projection
+separate. Log priority reads. Compare all six-tip winners and support
+against all 945 literal trees per context. Count only physical gains.
+
+Small tests separate. Cross strict descent, equal-cost paths and a
+one-point allowance with blind, clade-diverse and whole-rule-diverse
+ties. Compare paid prefixes on the six-tip barrier, both U34 stalls and
+the U35 13-site reduction, rerunning any reduced case from its allowed
+information. Search for shared visible price transcripts with disjoint
+successful or minimum-work actions. Include intersections beyond pairs.
+Hold out two-leaf moves from Strassen probe fitting, count overlaps by
+topology. Test differences at equal present grammar and room for price,
+count and through-refill choice separately. Keep every failure visible.

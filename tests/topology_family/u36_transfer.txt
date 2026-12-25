@@ -1,0 +1,13 @@
+U36 tree probes. Keep all 26 original questions and the three frozen
+Strassen repairs (six, staged eight and joint seven). First reproduce
+swaps, nearest-neighbor and single-leaf regrafts on the five 95-tip
+trees. The held edit detaches an existing two-tip clade, suppresses
+the old parent and regrafts it on every edge of the remaining rooted
+tree, including the stem. Extend the stress test to all two-tip sets,
+gathering them into a cherry before regrafting. Keep native cherries and
+new cherries separate. Exclude all five original results. Report each
+raw edit, prior collisions and deduplication by resulting physical
+topology. For the latter take the worst minimum Hamming distance among
+all possible source positions. Charge literal probes on the child and
+all five originals. No fitting or changes to the questions on this set.
+A distance of three concerns correction of one erroneous bit only.

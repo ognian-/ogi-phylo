@@ -1,0 +1,17 @@
+arm	setup	trials	cpu100	cpu500	cpu2000	cpu5000	wall100	wall500	wall2000	wall5000
+eight	warm	84	46	79	79	79	46	79	79	79
+eight	single	84	28	42	79	79	28	42	79	79
+filter	warm	84	45	80	82	82	45	80	82	82
+filter	single	84	28	42	82	82	28	42	82	82
+follow	warm	84	0	12	77	84	0	12	77	84
+follow	single	84	0	0	52	84	0	0	52	84
+restart	warm	84	0	40	83	83	0	40	83	83
+restart	single	84	0	20	70	83	0	20	70	83
+select	warm	84	47	72	81	84	47	72	81	84
+select	single	84	30	42	72	84	30	42	72	84
+order	warm	84	45	72	81	84	45	72	81	84
+order	single	84	30	42	72	84	30	42	72	84
+plain	warm	48	30	48	48	48	30	48	48	48
+plain	single	48	30	48	48	48	30	48	48	48
+ambiguous	warm	48	33	48	48	48	33	48	48	48
+ambiguous	single	48	33	48	48	48	33	48	48	48

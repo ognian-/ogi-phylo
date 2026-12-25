@@ -1,0 +1,14 @@
+tips 14 internal states 89 productions 113 trees 136 masks 4096 B tie counts before and after A 0 2
+baseline Q N0 ND NQ NDQ mixed scans enabled flag_pairs
+- 7,10 2 10 5 17 4 113 107 116
+- 8,11 2 10 21 29 0 113 107 111
+- 8,9,11,12 2 10 67 75 0 113 109 115
+- 7,8,9,10,11,12 2 10 85 117 24 113 111 128
+all tests 2660 positive 1656 zero 1004
+empty tests 63 positive 32 zero 31
+cell tests 9 positive 3 zero 6
+rectangle tests 9 positive 6 zero 3
+disjoint totals for all tests, scans enabled flag_pairs 300580 292856 325394
+overlap_Q N0 ND NQ NDQ new_both duplicate net
+1,4,7 2 10 7 13 1 3 -2
+1,7 2 10 5 13 1 1 0

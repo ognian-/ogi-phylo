@@ -1,0 +1,23 @@
+Finite follow-up to U35. Keep all named starts, masks, and literal
+Sankoff/charged native equality fees in the same 3..5 by 1..4 box.
+Observations are the start price and zero, one or two distinct rooted
+NNI quotes in forward or reverse tree order. Include all charges n per
+price. In the fixed remaining action coordinates either fill with cover
+or pay for one unspecified NNI neighbor then fill with cover at the best
+incumbent. No access to raw columns except the priced discrimination
+experiment. Use all supplied symbols as observations only as stated.
+Report minimum work, and ability to finish within 2Q and 3Q. Examine all
+classes of individually successful states for empty intersections and
+for sets that require more than a pair. Also seek second-order cases
+with the same minimum bill. Charge a disambiguating trial even when the
+answer arrives too late to make the earlier decision.
+
+Use every unordered pair of distinct free donor trees unequal to the
+founder. Check count without improvement under the U35 release rule.
+Separately compare two free files as complete returns plus one optional
+refill. Keep an initial grammar and an equal positive room. Charge each
+distinct additional production once. Enumerate accepting no refill and
+all individual requests by topology. Require a strict reversal comparing
+(score,-count) with the same final score across alternatives. Stop when
+the first size is exhausted. Distinguish immediate prices, counts and
+free release events.
