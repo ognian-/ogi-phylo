@@ -1,0 +1,21 @@
+Fit only on the U36 staged bank's two-leaf deficits. Freeze all 34 original
+and staged features. A column is either a named physical clade or a
+resolved rooted triple. Each distinct legal question costs one bit.
+For every replacement compare it with all four other original trees,
+excluding edits which give an original name. Require distance at least
+three on each pair. A repair can only add questions. Certify the minimum
+by an independent packing or exhaustive integer search if possible.
+Keep both U36 solutions, including the 33 bit simultaneous repair, as
+controls. Seal the repair before pricing any three-leaf edit.
+
+Hold out the 95-tip three-leaf challenge. For each of five originals and
+each existing cherry, take each of 93 other leaves. Prune those three
+leaves, suppress unary vertices, and attach their binary resolution at
+each of the 183 remaining positions, including above the root. Separate
+the original three-leaf clades, all new gathers preserving the cherry,
+and the two changed interior resolutions. Count raw replacements,
+distinct named trees by family, and fresh named trees after excluding
+all previously measured families. Deduplicate by full physical names.
+When there are multiple possible source trees use the worst distance.
+Check the labels of each held edit subgroup and representative responses
+with an independent interpreter.

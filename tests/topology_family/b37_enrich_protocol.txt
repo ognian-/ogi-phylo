@@ -1,0 +1,22 @@
+B37. Carry the entire paid inventory from B36 at score 629, including
+the dormant permissions. Use SHA256 B37/draw/j for j from 0 to 7, the
+first 16 hex digits interpreted as a seed. Use all four bonuses 72,
+144, 288 and 576 on each draw, charging 22 million units separately to
+each seeded history. Use the same physical receiver credit, two-new
+rights condition and CDF fees as B36. Use the same 32 independent
+streams and the B36 pairing and prefix controls. Both samplers must
+give identical grants. Every first-draw grant is frozen before starting
+any second draw. Seal results before pricing. Compare switching bonuses
+on the same pair of draws against repeating the current bonus on a
+different pair with the same additional 44 million units. Include both
+halves. Check full charged work, overlaps, induced mixed counts and
+membership of all prior trees by synchronized grammar product.
+
+Keep B36's complete five-stage reply and reservation policy, charging the
+actual number of stages through exhaustion. Add sibling continuations
+from each side only when the four grants are distinct and affordable.
+Compare the two policies at fixed equal grants after reservations,
+including a second round with the first choice already committed.
+Restrict dependency tests to affected states only when completeness is
+certified, including propagation of both inside and outside dependence.
+Keep a dense comparison on every quoted menu.

@@ -1,0 +1,7 @@
+profile	ports	strict	joint	exact	built	masks	tested	cached	relevant	trees	tests	charged
+0	3	629	0	0	0	0	0	0	0	0	0	0
+1	4	629	0	0	0	0	0	0	0	0	0	0
+2	5	629	0	0	0	0	0	0	0	0	0	0
+3	6	629	0	0	0	0	0	0	0	0	0	0
+4	6	628	629	0	225	378	186	0	4	105	303	0
+5	6	625	625	629	0	630	310	0	10	105	1026	3250

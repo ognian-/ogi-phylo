@@ -1,0 +1,9 @@
+arm	runs	bought	charts	failures	lost	recovered	better
+eight	84	0	84	0	0	0	0
+filter	84	0	84	0	0	0	0
+follow	84	84	84	0	0	0	0
+select	84	12	84	0	0	0	0
+short4	84	12	84	0	0	0	0
+short8	84	12	84	0	0	0	0
+stage12	84	12	96	12	2580446	12	8
+stage48	84	9	93	9	8699904	7	6

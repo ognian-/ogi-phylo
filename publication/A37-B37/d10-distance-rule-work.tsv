@@ -1,0 +1,11 @@
+step	branch	state	subsets	probes	masks	splits	column_pairs	split_pairs	edges
+0	duo	9770	1170	329	1764	868	24	32	16
+1	duo	36314	0	0	0	0	0	0	0
+2	duo	1949	3990	1362	3087	1519	54	87	27
+3	duo	11485	0	5	0	0	0	0	0
+4	duo	43716	315	105	0	0	0	0	0
+5	batch	36683	0	0	0	0	0	0	0
+6	batch	37041	0	0	0	0	0	0	0
+7	batch	1949	3990	1362	3087	1519	54	87	27
+8	batch	11485	0	5	0	0	0	0	0
+9	batch	43716	315	105	0	0	0	0	0

@@ -1,0 +1,11 @@
+cohort	rank	wave	projections	ordinary	tight	slack	higher	deficient0	deficient1	single	solo	joint	negative	pairs	conditions	witness_reads	proposed
+live	855	3	2955	0	7	166	2782	0	0	0	0	0	0	0	0	0	0
+live	855	4	2955	0	10	162	2783	0	0	0	0	0	0	0	0	0	0
+live	855	5	2955	0	10	167	2778	0	0	0	0	0	0	0	0	0	0
+live	855	6	2955	0	2	75	2878	0	0	0	0	0	0	0	0	0	0
+live	855	7	2955	0	1	64	2890	0	0	0	0	0	0	0	0	0	0
+live	855	8	2955	0	1	64	2890	0	0	0	0	0	0	0	0	0	0
+live	854	3	2955	0	2	130	2823	0	4	0	0	0	0	0	14	440	0
+live	854	4	2955	0	2	136	2817	0	6	0	0	0	0	0	18	588	0
+live	830	2	2955	0	1	64	2890	0	0	0	0	0	0	0	0	0	0
+live	1890	3	2955	0	1	68	2886	0	0	0	0	0	0	0	0	0	0

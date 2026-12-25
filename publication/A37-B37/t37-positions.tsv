@@ -1,0 +1,16 @@
+panel	slot	choice	skip	take	read	size	lookups	optional	public	paid	oracle
+all	all	mixed	0	43	10	40	40	0	31	-9	55
+all	0	take	0	17	7	10	10	0	17	7	17
+fresh	all	mixed	0	33	8	32	32	0	23	-9	44
+fresh	0	take	0	13	5	8	8	0	13	5	13
+all	1	take	0	6	-1	10	10	0	6	-4	10
+fresh	1	take	0	6	1	8	8	0	6	-2	9
+all	2	skip	0	12	2	10	10	0	0	-10	14
+fresh	2	skip	0	10	2	8	8	0	0	-8	12
+all	3	take	0	8	2	10	10	0	8	-2	14
+fresh	3	take	0	4	0	8	8	0	4	-4	10
+reserve	all	mixed	0	10	2	8	8	0	8	0	11
+reserve	0	take	0	4	2	2	2	0	4	2	4
+reserve	1	take	0	0	-2	2	2	0	0	-2	1
+reserve	2	skip	0	2	0	2	2	0	0	-2	2
+reserve	3	take	0	4	2	2	2	0	4	2	4

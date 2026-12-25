@@ -2,6 +2,14 @@
 
 ## Current checkpoint · 25 December 2026
 
+**[U37, S37, A37, B37 and T37](../publication/A37-B37.md)** follow campaign 36. All [twenty score observations](../publication/A37-B37/scores.tsv) still match R21. The [six populations](../publication/A37-B37/frontier.tsv) advanced, and the d10 score interval remains 628–629.
+
+Use the [next scope](../publication/A37-B37.md#recommended-campaign-38) and [Strassen LIV pilot](../publication/strassen-A38.md). The four-Q selector returned 84/84 complete families. Keep the 64-join four-tip example, the six-tip parity worlds and both U34 checkpoint reductions outside fresh trials. Keep release and Startmat work separate.
+
+Restore the [archive](../../ogi-phylo-results/larch3-A37-B37.6OgQcjBT/) with [the driver](../publication/A37-B37.md#replay). Follow `proof/limits.tsv` and `proof/domains.tsv` for 2,092 parents and 1,731 live addresses. Use the accumulated d6 replacements. Restore `temporal`, `enrichment`, `replies` and `distance` to fresh scratch with `bash tests/topology_family/c36_store.sh extract 37 "$archive/packs" "$scratch"`. Preserve the paid and dormant inventory, the physical trim and `distance/batch/37041-all.tsv`. Reprice the new menu before updating any certificate.
+
+## Campaign 36 · 25 December 2026
+
 **[U36, S36, A36, B36 and T36](../publication/A36-B36.md)** follow campaign 35 and the [Strassen extension](../publication/strassen-A36.md). All [twenty score observations](../publication/A36-B36/scores.tsv) remain unchanged. The d10 gap is 628–629. Keep all [six populations](../publication/A36-B36/frontier.tsv) separate.
 
 Use the [next scope](../publication/A36-B36.md#recommended-campaign-37). Select completed all 84 starts, with 27,173,308 charged joins. Reopen the paid decisions on the [four-tip incompatible actions](../publication/U36.md#equal-observations-and-incompatible-choices). Preserve the small regression cases separately from fresh starts. Keep release and Startmat work separate.
