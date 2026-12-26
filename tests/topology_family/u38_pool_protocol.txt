@@ -1,0 +1,16 @@
+U38 secondary study, registered after acquisition of the 84 problems.
+Use only the P seed, its paid names, its blind order and the U38 six-block
+projection. The projection is identical across the five baseline queues.
+Use a duplicate-free round robin over blind, clade, rule, triple and mixed
+orders. Consume five times the old limit in distinct proposals. Include
+the old one-in-four mixed tie schedule. Pay for the projection once.
+Try the same scheduler after retaining only majority clades and rules and
+triples supported by more than two thirds of the projected winners. Use
+the exact support count on retained cues. As a separate filter, retain
+only such high-support cues absent at the seed. Rank each distinct
+restriction once and reuse only if the projection is unchanged. Record
+read costs independently of proposal charges. The pooled refund uses
+the blind order up to the same join price, spending all the setup on
+full-resolution prices. It receives no support. The common P work is
+outside this comparison. Reward the best achieved score.
+No result modifies the registered walk.

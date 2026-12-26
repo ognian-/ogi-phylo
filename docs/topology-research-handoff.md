@@ -1,6 +1,18 @@
 # Larch3 topology research handoff
 
-## Current checkpoint · 25 December 2026
+## Current checkpoint · 26 December 2026
+
+**[U38, S38, A38, B38 and T38](../publication/A38-B38.md)** complete the consecutive sequence from [36](../publication/A36-B36.md) and [37](../publication/A37-B37.md). The [six populations](../publication/A38-B38/frontier.tsv) advanced again. The [d1–d10 scores](../publication/A38-B38/scores.tsv) remain at R21. The candidate upper at 628 and the constructed population at 629 have separate meanings. The d10 score interval remains 628–629.
+
+Continue with the [next scope](../publication/A38-B38.md#recommended-campaign-39). Keep 4Q and the minimally reduced stalls, both U34 checkpoints and the five-tip observation problem. For physical starts, hold out whole boundaries and try a [fourth regraft fan](../publication/U38.md#a-fourth-paid-fan-on-physical-windows) after three strict drops. Almost all of the retrospective gain came from one d4 input. Freeze the [distinct-address panel](../publication/strassen-A39.md#a-minimum-common-panel-in-the-61-question-pool) and [third-file trigger](../publication/T38.md#a-candidate-rule-for-t39). Preserve the [joint rule family](../publication/S38.md#a-family-for-every-k) and [linear-price exceptions](../publication/S38-vectors.md) as separate tests. For 628 allocations keep both [four-site disjunctions](../publication/A38-prices.md#the-two-tests), the price setup costs and the 123 historical survivors. Keep release and Startmat work separate.
+
+Run `bash tests/topology_family/a38_verify.sh` for the [standalone d10 allocation check](../publication/A38-prices.md#a-standalone-c20-check). Its C++20 verifier takes the compact projection as input. Use `--audit` to rederive that projection from the original observations and packing receipts.
+
+Run `python3 publication/compare-a36-a38.py --snapshots ../ogi-phylo-results` to [check all three saved runs](../publication/A38-B38.md#recheck-all-three-saved-runs) against the 987 published results. On reacquisition 921 files were byte-identical. The other 66 changed only in measured values, path charges and related receipts. For a new acquisition, [prepare the research environment](../publication/A38-B38.md#preparing-the-research-environment) from the pinned revision. These checks are independent of any previous scratch directory.
+
+Restore the [archive](../../ogi-phylo-results/larch3-A38-B38.XgXx0aFq/) using [the replay instructions](../publication/A38-B38.md#replay). Follow `proof/limits.tsv` and `proof/domains.tsv` for 2,092 parents, 1,405 positive and 1,724 live addresses. Use the accumulated d6 replacements. Restore `temporal`, `enrichment`, `replies` and `distance` to fresh scratch with `bash tests/topology_family/c36_store.sh extract 38 "$archive/packs" "$scratch"`. The earlier donors need [their own restored paths](../tests/topology_family/c38_sources.py). Preserve the dormant grants. Use `distance/plus/prefix.tsv` for the installed five-choice panel, including 25392. The new V menu remains unpriced.
+
+## Campaign 37 · 25 December 2026
 
 **[U37, S37, A37, B37 and T37](../publication/A37-B37.md)** follow campaign 36. All [twenty score observations](../publication/A37-B37/scores.tsv) still match R21. The [six populations](../publication/A37-B37/frontier.tsv) advanced, and the d10 score interval remains 628–629.
 

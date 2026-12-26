@@ -1,0 +1,41 @@
+T38. Before collecting any new outcomes take seeds 80101..80140, ten
+groups of four, the two private lanes and the unaltered T35 transaction
+protocol. Use fresh T38 random labels. Check all previous cohort seeds and
+native identities. Isolate groups eight and nine. Keep literal reissues,
+counterfactuals, attempts, ten funding ceilings, refusals, withdrawals,
+both complete local continuations and the common-prefix rebate.
+
+Use the 141 historical payment contrasts through T37 only. The minimum
+panel file t38_fitted.json has SHA256
+985b9d739198f284ba7c4926bfe0fba7f02256d78822ab625ca7081f919b70fe.
+Retain two fitted bits, the oldest panel and the broad contrast panel.
+Compare every right ever seen in the three historical vocabularies, and
+as a control every local right. Keep kind and production distinct. For
+each physical name use one plus the big-endian first eight SHA256 bytes
+of kind/production modulo 2^b-1, for b=2,4,8. Charge dense initialization
+and a cold sparse traversal including 64-bit payment reads, set-bit
+visits and dictionary probes. Keep all update fees, distinguish missing
+vocabulary from cancellation, never issue from a code. Preserve the XLVII
+actions and reward points. The T35..37 position policy at reward nine
+takes every position, so run an unconditional baseline paying no depth
+or position reads. Compare against full paid depth.
+
+Seal every T37 order and six additional policies before live file visits
+under both full access and removal of the constant. At a score tie, mark
+the top two immediate offers as sensitive if the first count is no more
+than three times the second and the second has at least as much room.
+Also test a narrower version with factor two and strictly more room.
+Mark unequal prices as sensitive. Quote both when marked, otherwise
+commit the immediate leader. Only a strictly positive room permits
+any change under refill, so use the immediate answer at zero room.
+Include the same zero-room check without a sensitivity gate.
+
+Compare with buying initial readings only for the two most frequent
+full-order winners from T36 and T37, ties broken by full identifier.
+Use 7ecc0f and 687a24 on full access, 687a24 and 0669e4 on removal.
+Quote both, and separately apply the factor-three gate within this pair.
+Finally screen all files by number of new productions relative to the
+receiving grammar, then by larger room and earlier ordinal. Price only
+the top two. Charge each screen, the two fresh readings and both refill
+quotes with the zero-room shortcut. Keep verification and actual purchase
+separate. No access to unbought prices, counts or future actions.

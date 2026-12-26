@@ -1,0 +1,22 @@
+B38. Start from the complete B37 paid inventory including dormant
+rights. Hold price 629. Use B38/draw/j for j from 0 to 7, with the
+first 16 SHA256 hex digits as the seed. Repeat each seed at 144, 288,
+576 and 1152 as the bonus on two new rights. Keep physical receiver
+credit, CDF charges, 22 million units per stream, all 32 streams and
+the chronological pairing and prefixes. Freeze the first before the
+second draw, require the independent sampler and seal before pricing.
+Test a switch on the same pair of draws against an independent repeat
+on another pair at equal additional allowance of 44 million units.
+Include both pooled halves, intersections and the mixed term. Check
+the whole inherited language by physical intersection of grammars.
+
+Replay the complete B37 payment, trim, dependency and sibling checks
+through exhaustion. Require dense equality on every stage and a full
+reprice after each of two settlements across both purchasing choices.
+Classify P3 and later as late, using chronology only. Test a reduced
+set of positive dependency witnesses by retaining only a subset of
+products. Failures to demonstrate change do not authorize any reuse.
+Compare with just repricing early steps, separate the cold setup, and
+charge all visits, support checks and grant tests. Retain the B37
+failure where untrimmed free products exceed reached products by one.
+Keep constant-bank comparisons, changed banks and all requests.

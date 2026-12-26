@@ -1,0 +1,6 @@
+n	alignments	families	failing	level1	level2	level3	level4	siblings	chain	disconnected	separate
+4	4	6	0	12	0	0	0	0	0	0	0
+5	8	16	0	100	0	0	0	0	0	0	0
+6	17	53	0	1086	444	8	0	0	0	0	0
+7	38	174	0	7740	6864	48	0	0	0	0	0
+8	88	598	6	52080	101376	6894	80	0	0	56	24

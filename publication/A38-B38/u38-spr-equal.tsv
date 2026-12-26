@@ -1,0 +1,4 @@
+source	target	a	b	c	edge	changed	lost
+4	3	3	9	128	148	52	1
+4	3	3	128	9	148	52	1
+4	3	9	128	3	148	52	1

@@ -1,0 +1,30 @@
+[
+  {
+    "slot": 0,
+    "skip": 0,
+    "take": 32,
+    "read": 9,
+    "choose": "take"
+  },
+  {
+    "slot": 1,
+    "skip": 0,
+    "take": 17,
+    "read": 5,
+    "choose": "take"
+  },
+  {
+    "slot": 2,
+    "skip": 0,
+    "take": 12,
+    "read": -2,
+    "choose": "take"
+  },
+  {
+    "slot": 3,
+    "skip": 0,
+    "take": 11,
+    "read": 5,
+    "choose": "take"
+  }
+]

@@ -1,0 +1,6 @@
+maximum	upper_library	witnesses	directions	actions	maximal	states	minimum
+3	-	76	79	38	20	0	impossible
+4	4	76	239	74	32	33	32
+6	5	76	1199	146	44	306	26
+10	7	76	9279	320	58	9151	22
+unbounded	11	30	-	28	28	85	21

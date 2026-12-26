@@ -1,0 +1,17 @@
+arm	setup	trials	cpu100	cpu500	cpu2000	cpu5000	wall100	wall500	wall2000	wall5000
+eight	warm	84	40	80	82	82	40	80	82	82
+eight	single	84	23	39	78	82	23	39	78	82
+filter	warm	84	37	80	83	83	37	80	83	83
+filter	single	84	22	39	78	83	22	39	78	83
+select	warm	84	41	72	81	84	41	72	81	84
+select	single	84	24	40	71	84	24	40	71	84
+short1	warm	84	40	80	83	83	40	80	83	83
+short1	single	84	24	40	77	83	24	40	77	83
+short2	warm	84	39	78	83	83	40	78	83	83
+short2	single	84	23	40	77	83	23	40	77	83
+short4	warm	84	41	78	84	84	41	78	84	84
+short4	single	84	24	40	77	84	24	40	77	84
+first	warm	84	40	80	83	83	40	80	83	83
+first	single	84	24	40	78	83	24	40	78	83
+second	warm	84	39	79	83	83	41	79	83	83
+second	single	84	24	40	78	83	24	40	78	83

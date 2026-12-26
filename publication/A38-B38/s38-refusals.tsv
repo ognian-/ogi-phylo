@@ -1,0 +1,6 @@
+arm	reason	returned
+patterns	excess subset limit	0
+deletions	weighted deletion budget	0
+joins	excess profile budget	0
+degree	variable live degree	0
+signed	signed assignment limit	0

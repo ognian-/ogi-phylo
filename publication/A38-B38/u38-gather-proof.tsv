@@ -1,0 +1,5 @@
+clade	triple	positive	patterns	greedy	k	found	calls	empty	packing	dominated
+499	415230	70592	1337	3	1	0	1	0	1	0
+499	415230	70592	1337	3	2	0	1	0	1	0
+499	415230	70592	1337	3	3	0	309	0	284	3193
+499	415230	70592	1337	3	4	1	6	0	2	9

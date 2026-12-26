@@ -1,0 +1,9 @@
+columns	policy	cases	partial	strict	winners	retained
+1	distinct	25	0	0	315	315
+1	multiset	25	0	0	315	315
+2	distinct	300	0	0	3825	3825
+2	multiset	325	0	0	4140	4140
+3	distinct	2300	180	0	19500	16080
+3	multiset	2925	180	0	23955	20535
+4	distinct	12650	1800	270	77550	50550
+4	multiset	20475	2340	270	123000	92400

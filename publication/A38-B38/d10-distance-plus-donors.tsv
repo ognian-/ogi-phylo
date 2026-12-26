@@ -1,0 +1,8 @@
+candidate	cost	donor	price	literal	penalty	domains
+0	42	0	42	1	0	-
+1	42	1	42	1	0	-
+2	42	3	42	1	0	-
+3	42	2	42	1	0	-
+4	42	0	42	0	0	202=256
+5	42	0	42	0	0	196=256
+6	42	4	42	1	0	-
