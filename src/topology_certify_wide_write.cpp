@@ -168,9 +168,9 @@ struct emitter {
 
 bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old, const wide_recipe& recipe,
                    const hybrid_packing& packing, unsigned prime, uint64_t extra, memory_budget& memory,
-                   topology_bound_meter& work, error& err, const split_plan* tree) noexcept {
+                   topology_bound_meter& work, error& err, const split_plan* tree, bool retain_operands) noexcept {
   if (!sink) return fail(err, errc::io, 0, "missing widened receipt sink");
-  if ((old.version != 2 && old.version != 3 && old.version != 5 && old.version != 6) || !old.have_lower ||
+  if ((old.version != 2 && old.version != 3 && !hybrid_version(old.version) && old.version != 7) || !old.have_lower ||
       !proof.counts[size_t(row_kind::structure)][0] || !packing.denominator ||
       (prime ? prime != 2 && prime != 3 && prime != 5 : extra != 0) ||
       (tree && (packing.denominator != 1 || prime || extra)))
@@ -182,7 +182,8 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   // floor. The old hybrid endpoint cannot survive removal of its recipe.
   for (const auto& entry : h.entries)
     if (!work.take(2) || !work.take(entry.value.size())) return false;
-  if (!h.number("work", seal, err) || (old.version >= 5 && !h.number("hybrid_prior", prior, err)))
+  if (!h.number("work", seal, err) || (hybrid_version(old.version) && !h.number("hybrid_prior", prior, err)) ||
+      (old.version == 7 && !h.number("dicut_prior", prior, err)))
     return false;
   if (!checked_add(packing.numerator, extra, total))
     return fail(err, errc::overflow, 0, "widened endpoint overflows");
@@ -202,13 +203,19 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
   const auto original = proof.counts[size_t(row_kind::weight)][0];
   auto weights = original;
   if (!work.take(recipe.primitives.size())) return false;
-  // A pair or triple can be selected by a leaf or a rounded cut even
-  // when its component projections have no payment of their own.
+  // A pair or triple can use projections with no payment of their own.
+  // A shorter branch proof can also remove the last use of an operand
+  // from the leaves. On a compact restart keep the tested interactions'
+  // projections available for pricing. They are checked as ordinary
+  // weighted rows and carry no additional payment in the proof.
   for (size_t i = 0; i < recipe.primitives.size(); ++i) {
-    if (!map[i].needed) continue;
     const auto& term = recipe.primitives[i];
-    if (is_projection(term.kind)) map[i].operand = true;
+    if (map[i].needed && is_projection(term.kind)) map[i].operand = true;
     if (term.kind != hybrid_kind::cycle && term.kind != hybrid_kind::triple) continue;
+    if (!map[i].needed && !(tree && retain_operands)) continue;
+    if (term.count != (term.kind == hybrid_kind::cycle ? 1u : 2u) ||
+        term.first > recipe.labels.size() || term.count > recipe.labels.size() - term.first)
+      return fail(err, errc::malformed, i, "invalid interaction extent");
     if (!work.take(term.count)) return false;
     for (size_t j = 0; j < term.count; ++j) {
       const auto label = recipe.labels[term.first + j];
@@ -255,7 +262,7 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
       }
     }
     if (k == "proof_version" || k == "lower_bound" || k == "gap" || k == "globally_optimal" ||
-        k == "status" || k.starts_with("hybrid_") ||
+        k == "status" || k.starts_with("hybrid_") || k.starts_with("dicut_") ||
         (old.version == 2 &&
          (k == "complement_components_rows" || k == "complement_component_rows" || k == "continuation_rows")))
       continue;
@@ -280,7 +287,8 @@ bool write_widened(ogi::io::byte_sink sink, const frame& proof, const claim& old
 
   for (const auto& row : proof.rows) {
     if (!work.take()) return false;
-    if (row.kind == row_kind::hybrid || (weights != original && row.kind == row_kind::dual)) continue;
+    if (row.kind == row_kind::hybrid || row.kind == row_kind::dicut ||
+        (weights != original && row.kind == row_kind::dual)) continue;
     // frame::read preserves the whitespace after the source label and
     // all subsequent fields, including ordinals and coordinate domains.
     if (size_t(row.kind) >= row_kinds || row.payload.empty() || !blank(row.payload[0]))

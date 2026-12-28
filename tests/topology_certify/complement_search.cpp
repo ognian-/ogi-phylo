@@ -498,7 +498,7 @@ void replay(bool cut, bool split) {
   }
   buffer<char> raw{m, true};
   CHECK(write_widened({&raw, append}, start, old, r, packing, 0, 0, m, w, e, split ? &tree : nullptr));
-  const auto verify = [&]() {
+  const auto verify = [&](size_t expected_weights = 3) {
     e = {};
     frame cold{m};
     weighted_check weighted{m};
@@ -507,7 +507,7 @@ void replay(bool cut, bool split) {
     uint64_t floor{};
     bool done{};
     return cold.read({raw.data(), raw.size()}, "S", m, w, e) &&
-           cold.counts[size_t(row_kind::weight)][0] == 3 &&
+           cold.counts[size_t(row_kind::weight)][0] == expected_weights &&
            check_weighted(cold, f.input, structural, m, w, weighted, e) && weighted.complete &&
            check_hybrid(cold, f.input, structural, weighted, m, w, floor, done, e, nullptr) && done &&
            floor == packing.lower;
@@ -517,6 +517,22 @@ void replay(bool cut, bool split) {
   CHECK(pos != ogi::string_view::npos);
   raw[pos + 12] = '3';
   CHECK(!verify());
+  if (split && !cut) {
+    // A single leaf using the original square no longer needs either
+    // generated operand. A compact continuation can still price both.
+    tree.terms[0].row = 0;
+    tree.nodes[0].denominator = 1;
+    packing.numerator = packing.lower = 5;
+    const auto emit = [&](bool retain) {
+      e = {};
+      raw.clear();
+      return write_widened({&raw, append}, start, old, r, packing, 0, 0, m, w, e, &tree, retain);
+    };
+    CHECK(emit(false) && verify(1));
+    CHECK(emit(true) && verify(3));
+    r.primitives[3].first = SIZE_MAX;
+    CHECK(!emit(true) && e.code == errc::malformed && raw.empty());
+  }
 }
 
 } // namespace

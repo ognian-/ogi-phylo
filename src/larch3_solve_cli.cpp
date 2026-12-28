@@ -893,6 +893,10 @@ struct solution {
           a.policy = "grow";
         }
       }
+      // On a large bank a single flat LP pass is common within a
+      // productive campaign. Let a whole stage stall before switching
+      // the active constraints to a new family of joint conflicts.
+      c.defer_joint = !quiet;
       a.cap = q.work;
       certificate_result next{};
       const auto began = clock_ns();

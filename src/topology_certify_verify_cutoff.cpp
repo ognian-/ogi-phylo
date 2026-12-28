@@ -246,9 +246,14 @@ bool check_multiblock(const frame& receipt, topology_bound_input input, uint64_t
     topology_counted_block computed{memory};
     if (!count_topology_block(input,claim.block.sites,claim.block.count,memory,work,computed,err)) return false;
     uint64_t base_score{}, claimed_score{};
-    if (!checked_add(claim.distinct-1,claim.connectors,base_score) ||
-        !checked_add(base_score,claim.chart_gain,claimed_score) || claim.distinct != computed.rows.size() ||
-        claim.components != computed.components || claim.connectors > computed.connectors || claim.lower != claimed_score)
+    if (claim.distinct != computed.rows.size() || claim.components != computed.components ||
+        claim.connectors > computed.connectors || !checked_add(claim.distinct-1,claim.connectors,base_score))
+      return fail(err,errc::malformed,i,"counted topology block census differs from the projection");
+    // Older rows can quote just the contact floor. A connectivity credit
+    // replaces that floor and never stacks with its chart exclusion.
+    if (!claim.chart_gain && claim.lower == computed.connectivity_floor && claim.lower > base_score)
+      base_score = claim.lower;
+    if (!checked_add(base_score,claim.chart_gain,claimed_score) || claim.lower != claimed_score)
       return fail(err,errc::malformed,i,"counted topology block does not match the projected genotype proof");
     if (claim.chart_gain) {
       if (computed.lower < claimed_score) {

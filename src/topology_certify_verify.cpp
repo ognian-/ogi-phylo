@@ -5,6 +5,7 @@
 #include "topology_certify_complement.hpp"
 #include "topology_certify_conflict.hpp"
 #include "topology_certify_connector.hpp"
+#include "topology_certify_dicut.hpp"
 #include "topology_certify_intake.hpp"
 #include "topology_certify_shells.hpp"
 #ifdef LARCH3_RESEARCH_CONTROLS
@@ -59,6 +60,59 @@ namespace matsen::larch3 {
 namespace {
 
 using namespace topology_receipt_detail;
+
+bool check_directed(const frame& proof, topology_bound_input input, uint64_t base,
+                    memory_budget& memory, topology_bound_meter& work, uint64_t& lower, error& err) noexcept {
+  // Read only actual records. No extent from an untrusted header is
+  // used to allocate a vertex table or to enumerate a product alphabet.
+  dicut_certificate partition{memory};
+  fields row{memory};
+  size_t sites{}, cuts{}, vertices{};
+  for (const auto& rec : proof.rows) {
+    if (!work.take()) return false;
+    if (rec.kind != row_kind::dicut) continue;
+    if (!row.parse(rec.payload, rec.offset, work, err)) return false;
+    const auto kind = row.find("kind");
+    if (!sites && !cuts && !vertices) {
+      dicut_block b{};
+      uint64_t width{}, q{}, count{};
+      if (kind != "block" || row.entries.size() != 7 || !row.number("width", width, err) ||
+          !row.number("cuts", q, err) || !row.number("vertices", count, err) ||
+          !row.number("denominator", b.denominator, err) || !row.flag("observed", b.observed, err) ||
+          !width || width > topology_block_sites_max || !q || q > dicut_block::capacity ||
+          !count || count > proof.rows.size())
+        return fail(err, errc::malformed, rec.offset, "invalid directed cut block");
+      b.block.count = uint8_t(sites = size_t(width));
+      b.cuts = cuts = size_t(q);
+      b.vertices = vertices = size_t(count);
+      b.first = partition.vertices.size();
+      if (!partition.blocks.push(b, err)) return false;
+      continue;
+    }
+    auto& b = partition.blocks[partition.blocks.size() - 1];
+    if (sites) {
+      if (kind != "site" || row.entries.size() != 3 ||
+          !row.number("site", b.block.sites[b.block.count - sites], err))
+        return fail(err, errc::malformed, rec.offset, "invalid directed cut site");
+      --sites;
+    } else if (cuts) {
+      if (kind != "cut" || row.entries.size() != 3 || !row.number("mass", b.mass[b.cuts - cuts], err))
+        return fail(err, errc::malformed, rec.offset, "invalid directed cut payment");
+      --cuts;
+    } else {
+      dicut_vertex v{};
+      if (kind != "vertex" || row.entries.size() != 4 + b.chunks() || !row.number("word", v.word, err) ||
+          !row.number("potential", v.potential, err))
+        return fail(err, errc::malformed, rec.offset, "invalid directed cut vertex");
+      for (size_t j = 0; j < b.chunks(); ++j)
+        if (!row.number(dicut_mask::fields[j], v.membership.bits[j], err)) return false;
+      if (!partition.vertices.push(v, err)) return false;
+      --vertices;
+    }
+  }
+  if (sites || cuts || vertices) return fail(err, errc::malformed, 0, "truncated directed cut block");
+  return check_dicut_partition(input, base, partition, memory, work, lower, err);
+}
 
 // v4 is a deterministic proof recipe, not a list of trusted distances.
 // The verifier materializes the complement from this independent section
@@ -681,10 +735,11 @@ struct verification_run {
     // Cutoff transcripts were issued before any mixed packing. Replaying a
     // different target here could reopen an unfinished final attempt.
     auto prior = expected;
-    if (expected.version >= 5) {
-      if (!proof.header.number("hybrid_prior",prior.lower,err)) return error_result();
+    if (hybrid_version(expected.version) || expected.version == 7) {
+      if (!proof.header.number(expected.version == 7 ? "dicut_prior" : "hybrid_prior",prior.lower,err))
+        return error_result();
       if (prior.lower < expected.base || prior.lower > expected.lower) {
-        fail(err,errc::malformed,0,"mixed capacity prior leaves the claimed interval");
+        fail(err,errc::malformed,0,"prior lower bound leaves the claimed interval");
         return error_result();
       }
     }
@@ -694,7 +749,16 @@ struct verification_run {
     if (expected.incumbent == topology_incumbent_kind::refinement && refinement.upper_available)
       upper(refinement.upper,0,false);
     if (!repriced) return error_result();
-    if (expected.version >= 5) {
+    if (expected.version == 7) {
+      uint64_t directed{};
+      if (!check_directed(proof, input, basis.distinct_floor, memory, work, directed, err)) return error_result();
+      if (directed != expected.lower || directed <= prior.lower ||
+          (!unresolved && (!result.lower_available || result.lower_bound < prior.lower))) {
+        fail(err, errc::malformed, 0, "directed cut receipt differs from its checked endpoints");
+        return error_result();
+      }
+      lower(directed);
+    } else if (hybrid_version(expected.version)) {
       if (!structural.complete || !weighted.complete) return complete(expected,true);
       uint64_t mixed{};
       bool finished{};
@@ -727,6 +791,7 @@ struct verification_run {
       opening->input = input;
     }
     if (!discovery || result.status != topology_receipt_status::verified) return true;
+    if (expected.version == 7 && structural.bank.blocks.empty()) return true;
     // A checked literal tree can guide the choice of two-site cores. Its
     // charges never enter the proof or constrain a new topology.
     // Keep witness ordering and its intake cost identical for all arms

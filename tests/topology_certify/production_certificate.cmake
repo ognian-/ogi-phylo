@@ -182,3 +182,5 @@ call(0 verify --source fixture.pb --witness fixture.pb --proof gzip/proof.txt)
 expect(source_sha256 "${source_hash}")
 file(APPEND "${TEST_DIR}/gzip/source.pb" "trailing")
 call(2 verify --certificate gzip)
+
+include("${CMAKE_CURRENT_LIST_DIR}/production_dicut.cmake")

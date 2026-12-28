@@ -2,6 +2,7 @@
 
 #include "topology_certify_wide_write.hpp"
 #include "topology_certify_repack.hpp"
+#include "topology_certify_fixing.hpp"
 
 #include <ogi/sha256.hpp>
 
@@ -40,6 +41,7 @@ struct branch_fixed_audit {
 };
 
 struct branch_experiment {
+  fixing_report fixing{};
   // Trials are LP solves, including unsuccessful attempts. Retained
   // closures count only complete witnesses admitted to the traversal.
   uint64_t candidates{}, trials{}, trial_pivots{}, trial_work{}, trial_closed{}, retained_closed{};
@@ -47,6 +49,7 @@ struct branch_experiment {
   uint64_t root_column{UINT64_MAX}, root_cut{}, root_trials{}, root_overrides{};
 
   void add(const branch_experiment& other) noexcept {
+    fixing.add(other.fixing);
     if (other.root_column != UINT64_MAX) {
       root_column = other.root_column;
       root_cut = other.root_cut;
@@ -209,6 +212,8 @@ struct branch_report : branch_profile {
   bool seeded{};
   bool profile_basis{}, reuse_basis{}, reuse_growth{}, paired_basis{};
   bool strong{}, root_only{}, resolve_children{};
+  bool propagate{};
+  const topology_bound_input* fixing_input{};
   admission_policy admission{};
   branch_experiment experiments{};
   branch_basis* basis{};

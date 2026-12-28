@@ -12,7 +12,9 @@ struct topology_counted_block {
   buffer<uint64_t> rows;
   buffer<uint64_t> names_to_row;
   buffer<uint64_t> row_components;
-  uint64_t components{}, connectors{}, lower{};
+  // connectors and cover_exact describe only the contact-cover problem.
+  // The connectivity bound can be stronger without raising that minimum.
+  uint64_t components{}, connectors{}, connectivity_floor{}, lower{};
   uint64_t boundary_incidences{};
   bool cover_exact{};
 
@@ -25,6 +27,10 @@ struct topology_counted_block {
 // The fixed reference follows the named ranks. Equal projected genomes map
 // to the same index in strictly sorted rows, even when one rank is the UA.
 // An interrupted projection leaves the output empty.
+bool project_topology_block(topology_bound_input, const uint64_t* sites, size_t count,
+                            memory_budget&, topology_bound_meter&, topology_counted_block&,
+                            error&) noexcept;
+
 // A work or memory stop after projection leaves the last completed floor.
 // A nonempty row_components array means the Hamming-1 census completed.
 bool count_topology_block(topology_bound_input, const uint64_t* sites, size_t count,

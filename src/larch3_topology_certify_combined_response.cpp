@@ -242,7 +242,9 @@ bool write_topology_combined_header(topology_receipt_row& row, const topology_ce
   };
   for (const auto& entry : values)
     if (!row.u64(entry.name, entry.value)) return false;
-  if (version >= 4) {
+  if (version == 7 && (!row.u64("dicut_rows", proof.directed.rows()) ||
+                       !row.u64("dicut_prior", proof.directed.prior))) return false;
+  if (version == 4) {
     const auto& s = proof.shell;
     if (!s.complete || !row.u64("shell_radius", proof.shell_radius) ||
         !row.u64("shell_site_rows", proof.shell_sites.size()) ||
@@ -280,6 +282,30 @@ bool write_topology_combined_rows(ogi::io::byte_sink output, const char* source,
         !row.finish()) return false;
   }
   if (!write_complement_components(output,source,proof) || !write_continuations(output,source,proof)) return false;
+  size_t ordinal{};
+  const auto begin = [&](topology_receipt_row& row, const char* kind) noexcept {
+    return row.begin("topology_certify_dicut", source) && row.u64("ordinal", ordinal++) &&
+           row.text("kind", kind);
+  };
+  for (const auto& b : proof.directed.blocks) {
+    topology_receipt_row row{output};
+    if (!begin(row, "block") || !row.u64("width", b.block.count) || !row.u64("cuts", b.cuts) ||
+        !row.u64("vertices", b.vertices) || !row.u64("denominator", b.denominator) ||
+        !row.u64("observed", b.observed) || !row.finish()) return false;
+    for (unsigned j = 0; j < b.block.count; ++j)
+      if (!begin(row, "site") || !row.u64("site", b.block.sites[j]) || !row.finish()) return false;
+    for (size_t j = 0; j < b.cuts; ++j)
+      if (!begin(row, "cut") || !row.u64("mass", b.mass[j]) || !row.finish()) return false;
+    if (b.first > proof.directed.vertices.size() || b.vertices > proof.directed.vertices.size() - b.first)
+      return false;
+    for (size_t j = 0; j < b.vertices; ++j) {
+      const auto v = proof.directed.vertices[b.first + j];
+      if (!begin(row, "vertex") || !row.u64("word", v.word)) return false;
+      for (size_t j = 0; j < b.chunks(); ++j)
+        if (!row.u64(dicut_mask::fields[j], v.membership.bits[j])) return false;
+      if (!row.u64("potential", v.potential) || !row.finish()) return false;
+    }
+  }
   if (proof.shell.complete) {
     for (size_t i = 0; i < proof.shell_sites.size(); ++i)
       if (!emit(output,"topology_certify_shell_site",source,{{"ordinal",i},{"site",proof.shell_sites[i]}}))

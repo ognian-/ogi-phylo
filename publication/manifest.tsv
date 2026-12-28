@@ -261,9 +261,16 @@ src/topology_certify_cycle.cpp	src/topology_certify_cycle.cpp
 src/topology_certify_cycle.hpp	src/topology_certify_cycle.hpp
 src/topology_certify_dependencies.cpp	src/topology_certify_dependencies.cpp
 src/topology_certify_dependencies.hpp	src/topology_certify_dependencies.hpp
+src/topology_certify_dicut.cpp	src/topology_certify_dicut.cpp
+src/topology_certify_dicut.hpp	src/topology_certify_dicut.hpp
+src/topology_certify_dicut_graph.hpp	src/topology_certify_dicut_graph.hpp
+src/topology_certify_dicut_reduce.cpp	src/topology_certify_dicut_reduce.cpp
+src/topology_certify_dicut_search.cpp	src/topology_certify_dicut_search.cpp
 src/topology_certify_discovery_state.cpp	src/topology_certify_discovery_state.cpp
 src/topology_certify_discovery_state.hpp	src/topology_certify_discovery_state.hpp
 src/topology_certify_edit_count.hpp	src/topology_certify_edit_count.hpp
+src/topology_certify_fixing.cpp	src/topology_certify_fixing.cpp
+src/topology_certify_fixing.hpp	src/topology_certify_fixing.hpp
 src/topology_certify_frozen.hpp	src/topology_certify_frozen.hpp
 src/topology_certify_growth.cpp	src/topology_certify_growth.cpp
 src/topology_certify_growth.hpp	src/topology_certify_growth.hpp
@@ -279,6 +286,7 @@ src/topology_certify_hybrid_math.hpp	src/topology_certify_hybrid_math.hpp
 src/topology_certify_hybrid_rows.cpp	src/topology_certify_hybrid_rows.cpp
 src/topology_certify_hybrid_rows.hpp	src/topology_certify_hybrid_rows.hpp
 src/topology_certify_intake.hpp	src/topology_certify_intake.hpp
+src/topology_certify_joint_conflicts.cpp	src/topology_certify_joint_conflicts.cpp
 src/topology_certify_meter.hpp	src/topology_certify_meter.hpp
 src/topology_certify_multiblock.cpp	src/topology_certify_multiblock.cpp
 src/topology_certify_multiblock.hpp	src/topology_certify_multiblock.hpp
@@ -408,10 +416,12 @@ tests/topology_certify/complete.cpp	tests/topology_certify/complete.cpp
 tests/topology_certify/congruence.cpp	tests/topology_certify/congruence.cpp
 tests/topology_certify/connector.cpp	tests/topology_certify/connector.cpp
 tests/topology_certify/dependencies.cpp	tests/topology_certify/dependencies.cpp
+tests/topology_certify/dicut.cpp	tests/topology_certify/dicut.cpp
 tests/topology_certify/discovery_state.cpp	tests/topology_certify/discovery_state.cpp
 tests/topology_certify/hybrid_dp.cpp	tests/topology_certify/hybrid_dp.cpp
 tests/topology_certify/hybrid_math.cpp	tests/topology_certify/hybrid_math.cpp
 tests/topology_certify/hybrid_rows.cpp	tests/topology_certify/hybrid_rows.cpp
+tests/topology_certify/joint_conflicts.cpp	tests/topology_certify/joint_conflicts.cpp
 tests/topology_certify/multiblock.cpp	tests/topology_certify/multiblock.cpp
 tests/topology_certify/near_floor.cpp	tests/topology_certify/near_floor.cpp
 tests/topology_certify/network.cpp	tests/topology_certify/network.cpp
@@ -423,6 +433,7 @@ tests/topology_certify/production_branch.cpp	tests/topology_certify/production_b
 tests/topology_certify/production_branch_bank.cpp	tests/topology_certify/production_branch_bank.cpp
 tests/topology_certify/production_certificate.cmake	tests/topology_certify/production_certificate.cmake
 tests/topology_certify/production_compose.cpp	tests/topology_certify/production_compose.cpp
+tests/topology_certify/production_dicut.cmake	tests/topology_certify/production_dicut.cmake
 tests/topology_certify/production_features.cpp	tests/topology_certify/production_features.cpp
 tests/topology_certify/production_fixture.cmake	tests/topology_certify/production_fixture.cmake
 tests/topology_certify/production_frozen.cpp	tests/topology_certify/production_frozen.cpp
@@ -450,6 +461,7 @@ tests/topology_certify/shell_groups.cpp	tests/topology_certify/shell_groups.cpp
 tests/topology_certify/shells.cpp	tests/topology_certify/shells.cpp
 tests/topology_certify/structure.cpp	tests/topology_certify/structure.cpp
 tests/topology_certify/surplus.cpp	tests/topology_certify/surplus.cpp
+tests/topology_certify/three_site.cpp	tests/topology_certify/three_site.cpp
 tests/topology_certify/verify.cpp	tests/topology_certify/verify.cpp
 tests/topology_certify/weighted.cpp	tests/topology_certify/weighted.cpp
 tests/topology_certify/wide_cuts.cpp	tests/topology_certify/wide_cuts.cpp

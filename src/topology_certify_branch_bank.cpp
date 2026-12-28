@@ -579,6 +579,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   const auto bytes = report.checkpoint_limit;
   const auto dictionary = report.prefix_compact, paired = report.paired_basis;
   const bool strong = report.strong;
+  const auto propagate = report.propagate;
+  const auto* fixing_input = report.fixing_input;
   const auto admission = report.admission;
   if (admission > admission_policy::diverse)
     return fail(err, errc::malformed, 0, "invalid split admission policy");
@@ -667,6 +669,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
       next.reuse_basis = sibling;
       next.paired_basis = paired;
       next.strong = strong;
+      next.propagate = propagate;
+      next.fixing_input = fixing_input;
       if (trial_limit != UINT64_MAX) {
         if (report.experiments.trial_work > trial_limit)
           return fail(reason, errc::invalid_graph, 0, "compact trial allowance exceeded");
@@ -883,6 +887,8 @@ bool compact_branch_hybrid(const frame& proof, const claim& old, const wide_reci
   report.reuse_basis = sibling;
   report.paired_basis = paired;
   report.strong = strong;
+  report.propagate = propagate;
+  report.fixing_input = nullptr;
   report.admission = admission;
   report.trial_limit = trial_limit;
   report.root_only = root_only;

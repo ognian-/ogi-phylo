@@ -194,6 +194,24 @@ def connected_with_minimum(catalog, indexed, minimum, work, width=32):
     return search((1 << len(indexed)) - 1, ())
 
 
+def three_site_floor(projection, work):
+    if projection.width != 3:
+        return 0
+    pending = set(projection.graph)
+    work.take(len(pending) ** 2)
+    total = -3
+    while pending:
+        group = [pending.pop()]
+        for word in group:
+            near = {other for other in pending
+                    if any(((word ^ other) >> shift & 3) == 0 for shift in (0, 2, 4))}
+            pending -= near
+            group.extend(near)
+        components = {projection.component[word] for word in group}
+        total += 3 + len(group) - 1 + len(components) // 2
+    return total
+
+
 def verify_block(projection, claimed, work):
     distinct = len(projection.graph)
     require(claimed["distinct"] == distinct and claimed["components"] == projection.components,
@@ -216,7 +234,9 @@ def verify_block(projection, claimed, work):
                     require(connectors > 0 and cover_possible(indexed, connectors, work), "chart cutoff lacks exact cover proof")
                     require(not connected_with_minimum(catalog, indexed, connectors, work, projection.width),
                             "concrete unit neighbors can reach the purported chart exclusion")
-    require(claimed["lower"] == distinct - 1 + connectors + gain,
+    require(claimed["lower"] == distinct - 1 + connectors + gain or
+            (not gain and claimed["lower"] > distinct - 1 + connectors and
+             claimed["lower"] == three_site_floor(projection, work)),
             "projected block lower ledger differs")
     return claimed["lower"]
 

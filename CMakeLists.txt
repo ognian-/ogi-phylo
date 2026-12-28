@@ -91,6 +91,9 @@ if(NOT LARCH3_PUBLIC_RELEASE)
     src/topology_certify_hybrid_dp.cpp
     src/topology_certify_widen.cpp
     src/topology_certify_repack.cpp
+    src/topology_certify_dicut.cpp
+    src/topology_certify_dicut_search.cpp
+    src/topology_certify_dicut_reduce.cpp
     src/topology_certify_active.cpp
     src/topology_certify_wide_cuts.cpp
     src/topology_certify_shells.cpp src/topology_certify_shell_groups.cpp
@@ -358,6 +361,7 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/larch3_topology_certify_combined_response.cpp src/topology_certify_plan.cpp
     src/larch3_topology_certify_grammar.cpp src/larch3_topology_certify_response.cpp
     src/topology_certify_hybrid.cpp
+    src/topology_family_slack.cpp
     src/topology_certify_paid.cpp
     src/topology_certify_wide.cpp
     src/topology_certify_recover.cpp
@@ -371,8 +375,10 @@ target_sources(ogi_larch3 PRIVATE src/larch3_score_histogram.cpp)
     src/topology_certify_discovery_state.cpp
     src/topology_certify_complement_search.cpp
     src/topology_certify_projection_search.cpp src/topology_certify_branch.cpp
+    src/topology_certify_fixing.cpp
     src/topology_certify_shape_search.cpp
     src/topology_certify_conflicts.cpp
+    src/topology_certify_joint_conflicts.cpp
     src/topology_certify_counter.cpp
     src/topology_certify_counter_bank.cpp
     src/topology_certify_projections.cpp
@@ -2536,7 +2542,7 @@ if(BUILD_TESTING)
   add_executable(test_topology_certify_multiblock tests/topology_certify/multiblock.cpp)
   target_link_libraries(test_topology_certify_multiblock PRIVATE ogi_phylo)
   add_test(NAME TopologyCertify_Multiblock COMMAND test_topology_certify_multiblock)
-  foreach(proof IN ITEMS attachment network surplus weighted congruence refinement structure reprice complement arrangements shells shell_groups
+  foreach(proof IN ITEMS attachment three_site dicut network surplus weighted congruence refinement structure reprice complement arrangements shells shell_groups
                         arrangement_cuts near_floor hybrid_dp hybrid_math hybrid_rows shape_prices widen wide_cuts repack carry active one_spend pivot)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE ogi_phylo)
@@ -2545,7 +2551,7 @@ if(BUILD_TESTING)
   if(LARCH3_BUILD_LARCH3)
     foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
                                 joint_contacts coverage shape shape_verify quartet_prices shape_search
-                                conflicts spread portfolio temporal five window counter bridge probe)
+                                conflicts joint_conflicts spread portfolio temporal five window counter bridge probe)
       add_executable(test_${component} tests/topology_certify/${component}.cpp)
       target_link_libraries(test_${component} PRIVATE ogi_larch3)
       add_test(NAME TopologyCertify_${component} COMMAND test_${component})

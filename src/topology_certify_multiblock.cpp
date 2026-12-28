@@ -132,7 +132,10 @@ struct partition_proof {
       if (counted.components == 1 &&
           !append_topology_block_splits(index, block.count, counted, size_t(input.leaves), split_index, memory, work, err))
         return false;
-      if (counted.cover_exact && counted.components > 1 && counted.components <= 64 &&
+      // The chart can only exclude the exact contact minimum. When the
+      // three-site floor already beats it, there is no further unit to earn.
+      if (counted.cover_exact && counted.lower == counted.rows.size() - 1 + counted.connectors &&
+          counted.components > 1 && counted.components <= 64 &&
           (!scores || witness_score > counted.lower)) {
         targets.priorities[index] = scores ? witness_score - counted.lower : counted.connectors;
         if (!targets.order.push(index, err)) return false;

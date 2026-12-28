@@ -152,6 +152,9 @@ add_library(larch3_core STATIC
   src/topology_certify_hybrid_dp.cpp
   src/topology_certify_widen.cpp
   src/topology_certify_repack.cpp
+  src/topology_certify_dicut.cpp
+  src/topology_certify_dicut_search.cpp
+  src/topology_certify_dicut_reduce.cpp
   src/topology_certify_active.cpp
   src/topology_certify_wide_cuts.cpp
   src/topology_certify_shells.cpp
@@ -201,6 +204,7 @@ add_library(larch3_runtime STATIC
   src/larch3_topology_certify_response.cpp
   src/topology_certify_plan.cpp
   src/topology_certify_hybrid.cpp
+  src/topology_family_slack.cpp
   src/topology_certify_paid.cpp
   src/topology_certify_wide.cpp
   src/topology_certify_recover.cpp
@@ -215,8 +219,10 @@ add_library(larch3_runtime STATIC
   src/topology_certify_complement_search.cpp
   src/topology_certify_projection_search.cpp
   src/topology_certify_branch.cpp
+  src/topology_certify_fixing.cpp
   src/topology_certify_shape_search.cpp
   src/topology_certify_conflicts.cpp
+  src/topology_certify_joint_conflicts.cpp
   src/topology_certify_counter.cpp
   src/topology_certify_counter_bank.cpp
   src/topology_certify_projections.cpp
@@ -371,7 +377,7 @@ if(BUILD_TESTING)
   add_executable(test_topology_bound tests/topology_bound/oracle.cpp)
   target_link_libraries(test_topology_bound PRIVATE larch3_core)
   add_test(NAME TopologyBound_Oracle COMMAND test_topology_bound)
-  foreach(proof IN ITEMS attachment arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
+  foreach(proof IN ITEMS attachment three_site dicut arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
                         hybrid_dp hybrid_math hybrid_rows shape_prices widen wide_cuts repack carry active one_spend pivot refinement reprice shells shell_groups structure surplus weighted)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_core)
@@ -379,7 +385,7 @@ if(BUILD_TESTING)
   endforeach()
   foreach(component IN ITEMS joint_profile joint_guidance joint_condition joint_recover joint_request
                               joint_contacts coverage shape shape_verify quartet_prices shape_search
-                              conflicts spread portfolio temporal five window counter bridge probe)
+                              conflicts joint_conflicts spread portfolio temporal five window counter bridge probe)
     add_executable(test_${component} tests/topology_certify/${component}.cpp)
     target_link_libraries(test_${component} PRIVATE larch3_runtime)
     add_test(NAME TopologyCertify_${component} COMMAND test_${component})

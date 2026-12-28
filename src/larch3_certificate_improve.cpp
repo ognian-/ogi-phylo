@@ -42,7 +42,8 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
   if (verified.status != topology_receipt_status::verified || !verified.lower_available)
     return fail(err, errc::malformed, 0, "missing verified starting bound");
   if (verified.globally_optimal || staged.plan || !staged.improve ||
-      (verified.proof_version != 2 && verified.proof_version != 3 && verified.proof_version != 5 && verified.proof_version != 6))
+      (verified.proof_version != 2 && verified.proof_version != 3 && verified.proof_version != 5 &&
+       verified.proof_version != 6 && verified.proof_version != 7))
     return true;
   if (!work.take(0)) return false;
 
@@ -98,7 +99,14 @@ bool improve_certificate(const certificate_options& staged, const topology_recei
     report.growth = job.growth_kept;
     report.projections = job.separated_kept + automatic.adaptive;
     report.shapes = job.shape_added;
-    report.conflicts = job.conflict_pairs + job.conflict_triangles;
+    report.conflicts = job.conflict_pairs + job.conflict_triangles + job.joint_added +
+                       automatic.details.experiments.fixing.crossings;
+    report.joint_work = job.joint_work;
+    report.joint_triples = job.joint_triples;
+    report.joint_quartets = job.joint_quartets;
+    report.joint_mixed = job.joint_mixed;
+    report.joint_added = job.joint_added;
+    report.joint_stops = job.joint_stops;
     report.cuts = job.cuts;
     report.exchanges = job.exchange_kept;
     report.restored = automatic.restored;

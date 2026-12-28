@@ -277,6 +277,57 @@ distributing a proof. The `discovery` section in the producer's `RESULT.json`
 reports restoration, new rows, branch reuse and any limits encountered.
 Only a completely verified proof can change the reported global interval.
 
+### Projected bounds and integer proofs
+
+The starter checks a connectivity bound on three-site blocks. It also
+tries directed cuts with flow balance on small projections. To nominate
+specific positions on a larger alignment, save a version 2 discovery plan
+such as the following in `blocks.txt`.
+
+~~~text
+topology_certify_plan 2
+discover
+count_block 6 1 2 3 4 5 6
+~~~
+
+~~~sh
+build/larch3 certify --source founder.pb --plan blocks.txt --out projected
+build/larch3 verify --certificate projected
+~~~
+
+The first number after `count_block` is the width. The remaining numbers
+are one-based positions in the original reference. Use disjoint blocks of
+up to 32 positions. The automatic search considers alignments with up to
+128 active sites when the work budget permits. A plan can nominate blocks
+on larger inputs. The producer currently considers at most 257 distinct
+terminal words per block, including the reference, and explores up to
+5,000 words. These search limits can leave a gap open.
+
+The search may retain a stronger existing proof. When directed cuts
+improve the lower bound, a version 7 receipt records the
+cuts, integer weights and any nonzero flow potentials. Replay reconstructs
+the terminals and reference from the observations and checks every affected
+arc, including arcs from outside the search region. Each block replaces
+the single-site contributions on its positions. The verifier takes the
+maximum of this partition bound and the other independent bounds. Use the
+updated verifier for version 7 and for proofs using the stronger three-site
+bound.
+
+When the starter tries directed cuts, `starter_dicut` in `RESULT.json` reports
+the graph size, reductions, ascent and LP work. A `partition_lower`
+of zero means the search returned no improvement over the single-site floor.
+
+During automatic improvement the solver can find three or four characters
+that are compatible in pairs but cannot all attain their individual minima
+on one tree. It checks these constraints on small sets of named tips. During
+integer search it can also tighten variable ranges from exact residual prices
+and propagate them through the inequalities. Each excluded branch still
+requires an ordinary version 6 proof. The `joint_conflict_*` and `fixing_*`
+counters in `discovery` summarize these searches. A split forced at one
+score cutoff need not be forced at a higher score. `fixing_zero_binary`
+counts informative binary columns over the root trials. `fixing_crossings`
+counts independently checkable four-gamete rows added after a trial.
+
 ## Workspace and input preparation
 
 Import an UShER MAT with its reference in the REPL. Both files may be gzip

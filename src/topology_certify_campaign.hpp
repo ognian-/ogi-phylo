@@ -34,7 +34,7 @@ constexpr const char* restore_name(restore_policy p) noexcept {
 struct campaign_options {
   bool paid_projections{}, stagger_widths{}, release{};
   bool dual_shapes{}, star_shapes{}, edited_partners{}, refresh_challengers{};
-  bool fresh_feedback{}, cold{};
+  bool fresh_feedback{}, cold{}, defer_joint{};
   bool compact{}, repeated{}, weighted{}, round_cuts{}, leaf_operands{}, wide_edits{};
   edit_phase edits{};
   uint64_t operand_reserve{}, mutation_cursor{UINT64_MAX}, mutation_period{}, bundle_slots{};

@@ -363,6 +363,7 @@ bool produce(const certificate_options& q, const certificate_options& staged, co
                               report, err))
     return false;
   const auto& b = report.bracket;
+  result.starter_dicut = combined.directed_search;
   if (combined.structure_sealed) {
     result.starter_blocks = combined.structure.blocks.size();
     result.starter_structure = combined.structure.intrinsic;
@@ -719,6 +720,25 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
       json.field("witness", "witness.pb");
     if (r.plan_sha256[0])
       json.field("plan", "plan.txt");
+    const auto& dc = r.starter_dicut;
+    if (dc.work)
+      json.key("starter_dicut").object()
+          .field("work", dc.work)
+          .field("blocks", dc.blocks)
+          .field("charts", dc.charts)
+          .field("vertices", dc.vertices)
+          .field("arcs", dc.arcs)
+          .field("terminal_contractions", dc.contracted)
+          .field("removed_leaves", dc.leaves)
+          .field("shortcuts", dc.shortcuts)
+          .field("parts", dc.parts)
+          .field("small_parts", dc.small_parts)
+          .field("ascents", dc.ascents)
+          .field("solves", dc.solves)
+          .field("pivots", dc.pivots)
+          .field("separated", dc.separated)
+          .field("potentials", dc.potentials)
+          .field("partition_lower", dc.lower).end();
     json.field("certify_work", r.certify_work)
         .field("starter_work_limit", r.starter_limit)
         .field("starter_time_ns", r.starter_time_ns)
@@ -737,6 +757,12 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("projections", d.projections)
         .field("shapes", d.shapes)
         .field("conflicts", d.conflicts)
+        .field("joint_conflict_work", d.joint_work)
+        .field("joint_conflict_triples", d.joint_triples)
+        .field("joint_conflict_quartets", d.joint_quartets)
+        .field("joint_conflict_mixed_proposals", d.joint_mixed)
+        .field("joint_conflict_rows", d.joint_added)
+        .field("joint_conflict_stops", d.joint_stops)
         .field("cuts", d.cuts)
         .field("exchanges", d.exchanges)
         .field("restored", d.restored)
@@ -856,6 +882,23 @@ bool describe(byte_sink output, const certificate_result& r, bool producing) noe
         .field("last_residue", d.pack_extra)
         .field("branch_nodes", d.branch_nodes)
         .field("branch_leaves", d.branch_leaves)
+        .field("fixing_roots", m.experiments.fixing.roots)
+        .field("fixing_zero_sites", m.experiments.fixing.zero_sites)
+        .field("fixing_zero_binary", m.experiments.fixing.zero_binary)
+        .field("fixing_equalities", m.experiments.fixing.equalities)
+        .field("fixing_nodes", m.experiments.fixing.nodes)
+        .field("fixing_positive", m.experiments.fixing.positive)
+        .field("fixing_negative", m.experiments.fixing.negative)
+        .field("fixing_forward", m.experiments.fixing.forward)
+        .field("fixing_reverse", m.experiments.fixing.reverse)
+        .field("fixing_conflicts", m.experiments.fixing.conflicts)
+        .field("fixing_crossings", m.experiments.fixing.crossings)
+        .field("fixing_priced", m.experiments.fixing.priced)
+        .field("fixing_payments", m.experiments.fixing.payments)
+        .field("fixing_splits", m.experiments.fixing.splits)
+        .field("fixing_closed", m.experiments.fixing.closed)
+        .field("fixing_limited", m.experiments.fixing.limited)
+        .field("fixing_work", m.experiments.fixing.work)
         .field("branch_work", d.branch_work)
         .field("branch_percent", d.branch_percent)
         .field("branch_reserved_work", d.branch_reserved_work)

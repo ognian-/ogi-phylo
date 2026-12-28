@@ -181,6 +181,9 @@ add_library(larch3_core STATIC
   src/topology_certify_hybrid_dp.cpp
   src/topology_certify_widen.cpp
   src/topology_certify_repack.cpp
+  src/topology_certify_dicut.cpp
+  src/topology_certify_dicut_search.cpp
+  src/topology_certify_dicut_reduce.cpp
   src/topology_certify_active.cpp
   src/topology_certify_wide_cuts.cpp
   src/topology_certify_shells.cpp
@@ -243,6 +246,7 @@ add_library(larch3_runtime STATIC
   src/topology_certify_complement_search.cpp
   src/topology_certify_shape_search.cpp
   src/topology_certify_conflicts.cpp
+  src/topology_certify_joint_conflicts.cpp
   src/topology_certify_counter.cpp
   src/topology_certify_counter_bank.cpp
   src/topology_certify_round.cpp
@@ -266,6 +270,7 @@ add_library(larch3_runtime STATIC
   src/larch3_solve_guidance.cpp
   src/topology_certify_projection_search.cpp
   src/topology_certify_branch.cpp
+  src/topology_certify_fixing.cpp
   src/larch3_production_optimize.cpp
   src/topology_certify_wide_write.cpp
   src/topology_certify_verify.cpp
@@ -340,7 +345,7 @@ if(BUILD_TESTING)
   add_executable(test_topology_bound tests/topology_bound/oracle.cpp)
   target_link_libraries(test_topology_bound PRIVATE larch3_core)
   add_test(NAME TopologyBound_Oracle COMMAND test_topology_bound)
-  foreach(proof IN ITEMS attachment arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
+  foreach(proof IN ITEMS attachment three_site dicut arrangement_cuts arrangements backbone complement congruence connector multiblock near_floor network
                         hybrid_dp hybrid_math hybrid_rows shape_prices widen wide_cuts repack carry active one_spend pivot refinement reprice shells shell_groups structure surplus weighted)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_core)
@@ -354,7 +359,7 @@ if(BUILD_TESTING)
     "-DTEST_DIR=${CMAKE_CURRENT_BINARY_DIR}/topology-certify-public"
     -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/topology_certify/public_cli.cmake")
 
-  foreach(proof IN ITEMS complement_search recover discovery_state bridge_stream complete dependencies paid)
+  foreach(proof IN ITEMS joint_conflicts complement_search recover discovery_state bridge_stream complete dependencies paid)
     add_executable(test_topology_certify_${proof} tests/topology_certify/${proof}.cpp)
     target_link_libraries(test_topology_certify_${proof} PRIVATE larch3_runtime)
     add_test(NAME TopologyCertify_${proof} COMMAND test_topology_certify_${proof}

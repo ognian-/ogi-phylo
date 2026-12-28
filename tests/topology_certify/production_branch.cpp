@@ -1057,6 +1057,222 @@ void untrusted() {
   CHECK(r.ignored_history && !r.proved && !r.reused_leaves && r.survived && !r.lower);
 }
 
+void price_fixing() {
+  memory_budget memory;
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_bank bank{memory};
+  bank.base = 21;
+  bank.columns = bank.sites = 4;
+  edge(bank, 0, 1, 3);
+  edge(bank, 0, 2);
+  CHECK(bank.rows.push({4, 1, 1, 5}, err));
+  CHECK(bank.coefficients.push({3, 1}, err));
+  buffer<hybrid_range> box{memory, true}, ranges{memory, true};
+  buffer<hybrid_multiplier> terms{memory, true};
+  CHECK(box.resize(4, err));
+  for (auto& r : box) r.high = 2;
+  // The actual target is 23, independent of any higher incumbent.
+  // In recipe units the two prices have different divisors and order.
+  topology_weight_selection pick[]{{2, {5, 1}}, {0, {3, 1}}};
+  const topology_bound_deviation dev[]{{0, 2}, {1, 2}};
+  const topology_bound_column cols[]{{}, {}, {dev, 2, 1}, {}};
+  const topology_bound_input input{cols, 4, 3};
+  fixing_report stats{};
+  fixing_path path{memory};
+  const double lp[]{0.5, 0.5, 0, 1, 256};
+  auto run = [&](const double* point) {
+    stats = {};
+    return fix_hybrid_box(bank, {pick, 2}, terms, 1000, box, 2, point, &input,
+                          memory, work, ranges, path, stats, err);
+  };
+  CHECK(run(lp));
+  CHECK(stats.roots == 1 && stats.zero_binary == 1 && stats.equalities == 2);
+  CHECK(ranges[2].high == 0 && ranges[0].low == 1 && ranges[1].high == 0);
+  CHECK(ranges[3].low == 1 && ranges[3].high == 1 && stats.reverse);
+  CHECK(path.count == 2 && !path.terminal.count);
+  CHECK(path.steps[0].upper && path.steps[0].column == 2 && path.steps[0].cut == 0);
+  CHECK(!path.steps[1].upper && path.steps[1].column == 0 && path.steps[1].cut == 0);
+  const auto a = path.steps[0].discarded, b = path.steps[1].discarded;
+  CHECK(a.count == 2 && path.terms[a.first].row == 0 && path.terms[a.first + 1].row == 2);
+  CHECK(b.count == 1 && path.terms[b.first].row == 1 && path.terms[b.first].multiplier == 3000);
+  for (const auto& r : box) CHECK(!r.low && r.high == 2);
+  // Positive residual does not imply zero when the unrounded slack
+  // is affordable. Here the exact gap is 1/2, just enough for z0 or z1.
+  pick[1].weight = {3, 2};
+  CHECK(run(nullptr));
+  CHECK(ranges[0].high == 1 && ranges[0].low == 1 && ranges[1].high == 1);
+  CHECK(stats.equalities == 1 && stats.zero_binary == 1);
+  // Both conflicts now require positive endpoints of the first row.
+  // That violates its forced equality. The final leaf drops row 0.
+  pick[1].weight = {3, 1};
+  edge(bank, 1, 2);
+  CHECK(run(nullptr));
+  CHECK(stats.conflicts == 1 && path.terminal.count == 1 && path.count == 3);
+  CHECK(path.terms[path.terminal.first].row == 2);
+  work.limit = work.used + 1;
+  CHECK(!run(nullptr) && work.stop == topology_bound_stop::work_limit && !path.count);
+}
+
+void signed_fixing() {
+  memory_budget memory;
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_bank bank{memory};
+  bank.sites = 2;
+  bank.columns = 4;
+  // The node dual has negative residuals at x and occurrence p.
+  // 2x+p >= 3, z-q >= 0. At budget one this implies x=p=1, z=q=0.
+  CHECK(bank.rows.push({0, 2, 3, 7}, err) && bank.rows.push({2, 2, 0, 2}, err));
+  CHECK(bank.coefficients.push({0, 2}, err) && bank.coefficients.push({2, 1}, err));
+  CHECK(bank.coefficients.push({1, 1}, err) && bank.coefficients.push({3, -1}, err));
+  buffer<hybrid_range> box{memory, true}, ranges{memory, true};
+  buffer<hybrid_multiplier> terms{memory, true};
+  CHECK(terms.push({0, 100}, err) && box.resize(4, err));
+  for (auto& r : box) r.high = 1;
+  fixing_path path{memory};
+  fixing_report stats{};
+  const double lp[]{1, 0, 128, 0.75, 0};
+  CHECK(fix_hybrid_box(bank, {}, terms, 100, box, 1, lp, nullptr, memory, work, ranges, path, stats, err));
+  CHECK(stats.negative == 2 && stats.positive == 1 && stats.forward == 1);
+  CHECK(ranges[0].low == 1 && !ranges[1].high && ranges[2].low == 1 && !ranges[3].high);
+  CHECK(path.count == 1 && !path.steps[0].upper && path.steps[0].column == 2);
+  CHECK(path.terms.size() == 1 && path.terms[0].multiplier == 100);
+  box[2].high = 0;
+  CHECK(exclude_hybrid_box(bank, path.terms.data(), 1, 100, box, 1, memory, work, err));
+  path.terms[0].multiplier = 1;
+  CHECK(!exclude_hybrid_box(bank, path.terms.data(), 1, 100, box, 1, memory, work, err));
+  bank.rows[0].rhs = UINT64_MAX;
+  terms[0].multiplier = UINT64_MAX;
+  err = {};
+  CHECK(!fix_hybrid_box(bank, {}, terms, 1, box, 1, lp, nullptr, memory, work, ranges, path, stats, err));
+  CHECK(err.code == errc::overflow);
+}
+
+void fixing_tree() {
+  memory_budget memory;
+  topology_bound_meter work{full};
+  error err{};
+  hybrid_bank bank{memory};
+  bank.sites = bank.columns = 2;
+  for (size_t j = 0; j < 2; ++j) {
+    CHECK(bank.rows.push({j, 1, 1, 3}, err));
+    CHECK(bank.coefficients.push({j, 2}, err));
+  }
+  const topology_weight_selection picks[]{{0, {3, 2}}, {1, {3, 2}}};
+  split_plan plan{memory};
+  branch_report r{memory};
+  CHECK(branch_boxes(bank, {picks, 2}, 1, memory, work, plan, r, err));
+  CHECK(r.proved && r.nodes == 3);
+  r.nodes_limit = 1;
+  r.propagate = true;
+  r.save_checkpoint = true;
+  CHECK(branch_boxes(bank, {picks, 2}, 1, memory, work, plan, r, err));
+  CHECK(r.proved && r.nodes == 1 && r.leaves == 2 && plan.nodes.size() == 3);
+  CHECK(r.experiments.fixing.closed == 2 && r.experiments.fixing.splits == 1);
+  CHECK(!r.experiments.retained_closed && r.checkpoint_nodes == 3);
+  buffer<hybrid_range> box{memory, true};
+  CHECK(box.resize(2, err));
+  for (auto& x : box) x.high = 1;
+  size_t next{};
+  audit(bank, plan, box, 1, next, memory);
+  CHECK(next == 3);
+  r.propagate = false;
+  r.prior = r.checkpoint.data();
+  r.prior_size = r.checkpoint.size();
+  CHECK(branch_boxes(bank, {}, 1, memory, work, plan, r, err));
+  CHECK(r.proved && !r.nodes && r.reused_splits == 1 && r.reused_leaves == 2);
+}
+
+void signed_box_oracle() {
+  // Three sites and two zero-objective occurrence variables. Check every
+  // feasible integer point, including when both signs occur in a row and
+  // when the supplied multipliers are far from an optimal dual.
+  uint64_t state = 0x7d13ccba;
+  const auto draw = [&](unsigned n) {
+    state = state * 2862933555777941757ULL + 3037000493;
+    return unsigned((state >> 32) % n);
+  };
+  constexpr uint64_t d = 10000;
+  unsigned feasible{}, explained{}, tightened{};
+  for (unsigned sample = 0; sample < 512; ++sample) {
+    memory_budget memory{1u<<20};
+    topology_bound_meter work{full};
+    error err{};
+    hybrid_bank bank{memory};
+    bank.sites = 3;
+    bank.columns = 5;
+    const unsigned budget = 2 + draw(2);
+    buffer<hybrid_range> box{memory,true}, ranges{memory,true};
+    buffer<hybrid_multiplier> terms{memory,true};
+    double lp[6]{};
+    for (unsigned j = 0; j < 5; ++j) {
+      const auto lo = draw(5) ? 0u : 1u;
+      CHECK(box.push({lo,budget-draw(2)}, err));
+      lp[j+(j>=3)] = double(draw(2*budget+1))/2;
+    }
+    const auto rows = 1 + draw(5);
+    for (unsigned i = 0; i < rows; ++i) {
+      const auto first = bank.coefficients.size();
+      for (unsigned j = 0; j < 5; ++j) {
+        const auto coefficient = int(draw(5))-2;
+        if (coefficient) CHECK(bank.coefficients.push({j,coefficient}, err));
+      }
+      if (first == bank.coefficients.size()) CHECK(bank.coefficients.push({0,1}, err));
+      CHECK(bank.rows.push({first,bank.coefficients.size()-first,draw(4),1u+draw(5)}, err));
+      if (!i || draw(2)) CHECK(terms.push({i, (1+draw(6)) * (d/4)}, err));
+    }
+    fixing_report stats{};
+    fixing_path path{memory};
+    CHECK(fix_hybrid_box(bank, {}, terms, d, box, budget, lp, nullptr, memory, work,
+                         ranges, path, stats, err));
+    for (unsigned word = 0; word < 1024; ++word) {
+      unsigned x[5]{};
+      bool valid = true;
+      for (unsigned j = 0; j < 5; ++j) {
+        x[j] = (word >> (2*j)) & 3u;
+        valid &= x[j] >= box[j].low && x[j] <= box[j].high;
+      }
+      if (!valid || x[0]+x[1]+x[2] > budget) continue;
+      for (const auto& r : bank.rows) {
+        int64_t value{};
+        for (size_t j = r.first; j < r.first+r.count; ++j) {
+          const auto a = bank.coefficients[j];
+          value += a.value * x[a.column];
+        }
+        valid &= value >= int64_t(r.rhs);
+      }
+      if (!valid) continue;
+      ++feasible;
+      CHECK(!stats.conflicts && !path.terminal.count);
+      for (unsigned j = 0; j < 5; ++j) {
+        CHECK(ranges[j].low <= x[j] && x[j] <= ranges[j].high);
+        tightened += ranges[j].low > box[j].low || ranges[j].high < box[j].high;
+      }
+    }
+    const auto replay = [&](fixing_path::leaf leaf) {
+      CHECK(leaf.count && leaf.first+leaf.count <= path.terms.size());
+      CHECK(exclude_hybrid_box(bank, path.terms.data()+leaf.first, leaf.count, d, box,
+                               budget, memory, work, err));
+      ++explained;
+    };
+    for (size_t k = 0; k < path.count; ++k) {
+      const auto step = path.steps[k];
+      auto& r = box[step.column];
+      const auto before = r;
+      CHECK(r.low <= step.cut && step.cut < r.high);
+      if (step.upper) r.low = step.cut+1;
+      else r.high = step.cut;
+      replay(step.discarded);
+      r = before;
+      if (step.upper) r.high = step.cut;
+      else r.low = step.cut+1;
+    }
+    if (path.terminal.count) replay(path.terminal);
+  }
+  CHECK(feasible && explained && tightened);
+}
+
 void graph_oracle() {
   // Compare exact exclusions and integer challengers against all vertex
   // covers of every nonempty simple graph on five vertices.
@@ -1087,6 +1303,9 @@ void graph_oracle() {
     CHECK(repack_hybrid(bank, memory, work, fit, err, {}, 4096, nullptr, false, nullptr, &source,
                         bank.rows.size(), true));
     report.seed = &source;
+    CHECK(branch_boxes(bank, {}, best - 1, memory, work, plan, report, err));
+    CHECK(report.proved && report.lower == best);
+    report.propagate = true;
     CHECK(branch_boxes(bank, {}, best - 1, memory, work, plan, report, err));
     CHECK(report.proved && report.lower == best);
     report.strong = true;
@@ -1210,6 +1429,23 @@ void encode(bool cut) {
     out.nodes_limit = 8;
     CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, out, err));
     CHECK(out.proved && out.experiments.retained_closed == 2 && replay());
+    // Both fractional sides admit exact residual certificates at the
+    // first basis breakpoints. Neither child needs a fresh simplex fit.
+    hybrid_repack fit{memory};
+    hybrid_carry source{memory};
+    CHECK(repack_hybrid(bank, memory, work, fit, err, {}, 4096, nullptr, false, nullptr, &source,
+                        bank.rows.size(), true));
+    for (unsigned strong = 0; strong <= 1; ++strong) {
+      out.strong = strong;
+      out.propagate = true;
+      out.reuse_basis = false;
+      out.nodes_limit = 1;
+      out.seed = &source;
+      CHECK(branch_hybrid(start, old, recipe, bank, 9, memory, work, out, err));
+      CHECK(out.proved && out.nodes == 1 && out.proof_leaves == 2 && replay());
+      CHECK(out.experiments.fixing.payments == 2 && out.experiments.fixing.closed == 2);
+      CHECK(!out.experiments.trials && !out.experiments.retained_closed);
+    }
   }
   const string_view bytes{reinterpret_cast<const char*>(out.candidate.data()), out.candidate.size()};
   const auto field = bytes.find(" kind=leaf d=");
@@ -1234,6 +1470,10 @@ int main() {
   revalidation();
   codec();
   untrusted();
+  price_fixing();
+  signed_fixing();
+  fixing_tree();
+  signed_box_oracle();
   graph_oracle();
   encode(false);
   encode(true);

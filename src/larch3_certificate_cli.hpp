@@ -2,6 +2,7 @@
 
 #include "topology_certify_verify.hpp"
 #include "topology_certify_campaign.hpp"
+#include "topology_certify_dicut.hpp"
 #ifdef LARCH3_RESEARCH_CONTROLS
 #include "larch3_certificate_portfolio.hpp"
 #endif
@@ -26,6 +27,7 @@ struct certificate_improvement_report {
   uint64_t start_pass{}, passes{}, state_rows{}, state_work{}, active{}, carry{}, zero_basic{};
   uint64_t growth_starts{}, recovered{}, components{}, component_offers{}, dormant{}, lp_restored{}, exact_restored{};
   uint64_t incidence{}, widest{}, pair_probes{}, triple_probes{}, pairs{}, triples{}, survivors_cut{}, survivors{};
+  uint64_t joint_work{}, joint_triples{}, joint_quartets{}, joint_mixed{}, joint_added{}, joint_stops{};
   uint64_t network_probes{}, network_raised{}, branch_work{}, reused_splits{}, reused_leaves{};
   uint64_t repriced{}, stronger{}, aliases{}, regrown_checked{}, regrown_probed{}, regrown_offered{}, network_work{};
   uint64_t branch_percent{}, branch_reserved_ns{}, branch_reserved_work{}, branch_ns{}, seeded{};
@@ -61,6 +63,7 @@ struct certificate_result {
   char source_sha256[65]{}, proof_sha256[65]{}, witness_sha256[65]{}, plan_sha256[65]{};
   uint64_t improvement_work{}, verify_work{}, elapsed_ns{}, replay_ns{};
   uint64_t starter_limit{}, starter_time_ns{}, starter_lower{}, starter_blocks{}, starter_structure{};
+  dicut_search_report starter_dicut{};
   topology_starter starter{topology_starter::automatic};
   bool improved{};
   const char* improvement_status{"skipped"};

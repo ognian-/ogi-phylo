@@ -188,7 +188,7 @@ struct exchange {
       return fail(err, errc::overflow, 0, "projection donor index overflow");
     const auto size = 2 * (target.rows.size() + donor.rows.size()) + 1;
     if (!work.take(size) || !table.resize(size, err) || !known()) return false;
-    if (source.version >= 5) {
+    if (hybrid_version(source.version)) {
       wide_recipe recipe{memory};
       if (!recipe.decode(donor, memory, work, err)) return false;
       for (const auto& p : recipe.primitives) {

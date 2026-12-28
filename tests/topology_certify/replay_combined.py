@@ -11,7 +11,7 @@ from types import SimpleNamespace
 
 from repl import bound, require
 from replay_coherent import spanning_scope_possible
-from replay_multiblock import Projection, verify_block
+from replay_multiblock import Projection, three_site_floor, verify_block
 from replay_refinement_chart import cutoff_minimum
 
 
@@ -243,9 +243,10 @@ def verify_structural(header, rows, basis):
         require(row["distinct"] == distinct and row["components"] == projection.components,
                 "structural genotype or component census differs")
         require(count_floor >= distinct - 1, "invalid structural count floor")
-        verify_block(projection, dict(distinct=distinct, components=projection.components,
-                                     connectors=count_floor-distinct+1, chart_gain=0, lower=count_floor),
-                     basis.work)
+        if count_floor > three_site_floor(projection, basis.work):
+            verify_block(projection, dict(distinct=distinct, components=projection.components,
+                                         connectors=count_floor-distinct+1, chart_gain=0, lower=count_floor),
+                         basis.work)
         singleton = sum(basis.singleton.get(site, 0) for site in coordinates)
         intrinsic = max(count_floor, singleton)
         block = basis.block(index, coordinates, intrinsic)

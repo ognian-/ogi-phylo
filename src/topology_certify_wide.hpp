@@ -71,6 +71,7 @@ struct wide_job {
   uint64_t point_bytes{}, point_count{}, point_covered{}, point_single{};
   uint64_t point_offers{}, point_hits{}, point_kept{}, point_bundles{};
   uint64_t conflict_probes{}, conflict_pairs{}, conflict_triangles{}, spread_moves{};
+  uint64_t joint_work{}, joint_triples{}, joint_quartets{}, joint_mixed{}, joint_added{}, joint_stops{};
   uint64_t price_vectors{}, bundle_rows{}, complementary{}, best_lower{};
   uint64_t tips{}, panels{}, shape_panels{}, shape_candidates{}, shape_added{}, shape_widest{};
   const char* bank_in{};

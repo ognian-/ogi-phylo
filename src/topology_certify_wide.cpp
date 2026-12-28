@@ -213,11 +213,11 @@ struct search {
   uint64_t lower{}, extra{};
 
   bool initialize(const frame& proof, const claim& old) noexcept {
-    if ((old.version != 2 && old.version != 3 && old.version != 5 && old.version != 6) || !old.have_lower ||
+    if ((old.version != 2 && old.version != 3 && !hybrid_version(old.version) && old.version != 7) || !old.have_lower ||
         structure.blocks.empty() || !structure.available)
-      return fail(err, errc::malformed, 0, "widen requires a verified structural v2, v3, v5 or v6 premise");
+      return fail(err, errc::malformed, 0, "widen requires a verified structural v2, v3, v5, v6 or v7 premise");
     job.best_lower = lower = old.lower;
-    if (old.version >= 5 && !rows.decode(proof, memory, work, err)) return false;
+    if (hybrid_version(old.version) && !rows.decode(proof, memory, work, err)) return false;
     const auto previous = rows.primitives.size();
     // Start from every checked ordinary inequality. A sparse paid receipt
     // may omit bridges needed by a projection that has yet to be found.
@@ -449,7 +449,62 @@ struct search {
     return shift(rows.selection, n, delta, work, err) && shift(best, n, delta, work, err);
   }
 
-  bool separate(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass) noexcept {
+  // Optional separators have their own work ceiling. The parent still
+  // pays for an exhausted search and observes deadlines and cancellation.
+  bool charge_search(const topology_bound_meter& local, bool ok, uint64_t& used, uint64_t& stops) noexcept {
+    used += local.used;
+    if (!work.take(local.used)) return false;
+    if (ok) return true;
+    if (local.stop != topology_bound_stop::none && local.stop != topology_bound_stop::work_limit) {
+      work.stop = local.stop;
+      return false;
+    }
+    if (err.code != errc::resource_limit &&
+        (local.stop != topology_bound_stop::work_limit || err.code != errc::none)) return false;
+    err = {};
+    ++stops;
+    return true;
+  }
+
+  bool fixing_conflicts(const hybrid_repack& opt, const buffer<uint32_t>& point, wide_recipe& batch) noexcept {
+    const auto grant = (work.limit - work.used) / 32;
+    if (!job.conflicts || !opt.available || grant < 1024) return true;
+    topology_bound_meter local{grant < 16'000'000 ? grant : 16'000'000};
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    const bool ok = discover_fixing_conflicts(input, opt.packing, lower, point, 128, memory, local, batch, err);
+    auto& stats = job.automatic->details.experiments.fixing;
+    return charge_search(local, ok, stats.work, stats.limited);
+  }
+
+  bool joint_conflicts(const hybrid_repack& opt, uint64_t pass) noexcept {
+    // Sample one fitted point per bank. A later round can revisit a
+    // different face on small projections. Keep an independent ceiling
+    // on discovery, including the intersection-graph backtracking.
+    if (!job.conflicts || (job.joint_work && (input.sites > 1024 || pass % 8 != 1))) return true;
+    if (input.sites > 1024 && job.automatic && job.automatic->options.defer_joint) return true;
+    const auto grant = (work.limit - work.used) / 24;
+    if (grant < 1024) return true;
+    topology_bound_meter local{grant < 200'000'000 ? grant : 200'000'000};
+    local.cancellation = work.cancellation;
+    local.deadline_ns = work.deadline_ns;
+    wide_recipe batch{memory};
+    joint_conflict_report stats{};
+    const bool ok = discover_joint_conflicts(input, opt.dual.data(), opt.dual.size(), 128, pass,
+                                             memory, local, batch, stats, err);
+    if (!charge_search(local, ok, job.joint_work, job.joint_stops)) return false;
+    if (!ok) return true;
+    job.joint_triples += stats.triples;
+    job.joint_quartets += stats.quartets;
+    job.joint_mixed += stats.mixed;
+    const auto before = job.joint_added;
+    if (!merge(batch.primitives, batch.labels, hybrid_kind::shape, job.joint_added)) return false;
+    job.shape_added += job.joint_added - before;
+    return true;
+  }
+
+  bool separate(const hybrid_bank& bank, const hybrid_repack& opt, uint64_t pass,
+                bool joint = true) noexcept {
     const auto* prices = opt.dual.data();
     wide_cuts rounding{memory};
     // The fitted bank still has its original cut suffix. Complements and
@@ -481,7 +536,8 @@ struct search {
     job.circuits += batch.circuits;
     job.duplicates += batch.duplicates;
     job.truncated += batch.truncated;
-    if (!merge(batch.rows, batch.labels, hybrid_kind::incidence, job.added)) return false;
+    if (!merge(batch.rows, batch.labels, hybrid_kind::incidence, job.added) ||
+        (joint && !joint_conflicts(opt, pass))) return false;
     if (job.point_path || (job.automatic && points.count)) {
       const auto n = rows.primitives.size();
       if (!separate_counter(input, bank, job.primitives, opt, points, rows, job, pass, memory, work, err))
@@ -1271,7 +1327,11 @@ struct search {
           points = counter_points{memory};
         }
       }
-      if (!separate(bank, opt, pass + 1)) return false;
+      // Wide matrices can have many interchangeable LP optima. Changing
+      // the active face while its charge is rising displaces productive
+      // incidence rounds, even if a new row excludes the present point.
+      // Price stalled banks and explicit restarts first.
+      if (!separate(bank, opt, pass + 1, input.sites <= 1024 || stale || run.start_pass)) return false;
     }
     if ((structural ? pass % 2 == 0 : pass % 3 == 1) && !price_bounded(opt, pass, true)) return false;
     if (pass < 3 || pass % 3 == 2 || stale) {
@@ -1726,6 +1786,8 @@ struct search {
           (policy == branch_bank_policy::compact ||
            (policy == branch_bank_policy::adaptive && (was_compact != saturated)));
       report.compact = use_compact;
+      report.propagate = true;
+      report.fixing_input = &input;
       report.strong = run.options.strong;
       report.admission = run.options.admission;
       report.root_only = run.options.root_only;
@@ -1817,6 +1879,10 @@ struct search {
         features.point(true, true);
         if (run.options.probe != probe_policy::observe) scheduled_guards = true;
       }
+      wide_recipe mandatory{memory};
+      // Check the full packing even when an integral root needed no
+      // split or the compact traversal omitted a paid site.
+      if (attempt + 1 < attempts && !fixing_conflicts(opt, report.survivor, mandatory)) return false;
       if (run.options.operands) {
         if (!expand_challengers(bank, lower, points, report.survivor, memory, work,
                                 run.details.experiments, err)) return false;
@@ -1835,6 +1901,9 @@ struct search {
       const auto pass = start_pass + run.passes + attempt + 1;
       if (!snapshot(old, bank, pass, 0)) return false;
       if (attempt + 1 == attempts) break;
+      auto& crossings = details.experiments.fixing.crossings;
+      if (!merge(mandatory.primitives, mandatory.labels, hybrid_kind::shape, crossings)) return false;
+      job.shape_added += rows.primitives.size() - n;
       if (!complement(opt, pass) ||
           (broad && !structural && !price_networks(opt, pass)) ||
           !guards(opt, pass) ||
@@ -2108,7 +2177,7 @@ struct search {
     job.reactivate = deep ? 512 : 128;
     if (!run.restored) {
       if (!initialize(proof, old) || !extend_bank(bank, 0) || !strengthen(bank, 0)) return false;
-      if (structural && old.version < 5 && rows.selection.empty()) {
+      if (structural && !hybrid_version(old.version) && rows.selection.empty()) {
         if (!warm_structure(bank, rows, memory, work, rows.selection, err)) return false;
         topology_bound_meter meter{(work.limit - work.used) / 5};
         meter.deadline_ns = work.deadline_ns;

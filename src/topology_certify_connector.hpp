@@ -5,6 +5,9 @@
 
 namespace matsen::topology_certify_detail {
 
+inline constexpr size_t steiner_terminal_limit = 9, steiner_vertex_limit = 4096,
+                        steiner_cell_limit = 1u << 20;
+
 // Exact Steiner pricing is optional during discovery. Replaying a receipt
 // that claims it requires a resource stop if the table cannot fit.
 bool evaluate_topology_connectors(topology_bound_input, const uint8_t* included, memory_budget&,

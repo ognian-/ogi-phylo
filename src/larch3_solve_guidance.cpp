@@ -206,7 +206,8 @@ bool replay(const certificate_options& receipt, const basis& b, buffer<uint64_t>
       b.witness != bool(result.witness_sha256[0]) ||
       !same_hash(b.hash, b.witness ? result.witness_sha256 : result.source_sha256))
     return fail(err, errc::malformed, 0, "guidance graph differs from verified receipt");
-  if (raw.denominator && (v.proof_version < 5 || !v.lower_available || extraction.used != b.sites))
+  if (raw.denominator && (!topology_receipt_detail::hybrid_version(v.proof_version) ||
+                          !v.lower_available || extraction.used != b.sites))
     return fail(err, errc::malformed, 0, "incomplete verified site prices");
   return true;
 }

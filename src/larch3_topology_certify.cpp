@@ -767,6 +767,34 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
   } else {
     names = buffer<uint64_t>{memory, true};
   }
+  // Price a disjoint directed-cut partition before the expensive charts.
+  // An early equality can finish now. Otherwise let the ordinary search
+  // retain its own target throughout, including its cutoff transcripts.
+  dicut_certificate directed{memory};
+  const auto publish_directed = [&]() noexcept {
+    if (!combined || directed.blocks.empty() || directed.lower <= bracket.lower_bound) return true;
+    directed.prior = bracket.lower_bound;
+    if (!run.seal_lower(directed.lower)) return false;
+    combined->directed = static_cast<dicut_certificate&&>(directed);
+    return true;
+  };
+  // Leave very short startup pilots to the existing partition search.
+  // A partial graph build alone provides no reusable cut or checkpoint.
+  const auto dicut_work = capped(run.share(4), 240'000'000);
+  const bool small_partition = !report.plan_available && bracket.active_sites >= 2 &&
+      bracket.active_sites <= 128 && dicut_work >= 250'000 * bracket.active_sites;
+  const auto* nominated = plan.discover && !plan.count_blocks.empty() ? &plan.count_blocks : nullptr;
+  if (automatic && (small_partition || nominated) && !combined->shell.complete &&
+      !run.phase(topology_certify_phase::multiblock, dicut_work, [&]() noexcept {
+        auto& stats = combined->directed_search;
+        const auto began = work.used;
+        const bool ok = discover_dicut_partition(run.input, bracket.distinct_floor, memory, work,
+                                                  directed, stats, err, nominated);
+        stats.work = work.used - began;
+        if (!ok) return false;
+        return !bracket.upper_available || directed.lower < bracket.upper_bound || publish_directed();
+      })) return finish(false);
+  if (bracket.globally_optimal) return finish_optimum();
   if (!run.phase(topology_certify_phase::connectors, capped(run.share(combined ? 12 : 5), 32'000'000),
                  [&]() noexcept { return run.all_connectors(); }))
     return finish(false);
@@ -994,6 +1022,8 @@ bool workspace::topology_certify(object_handle source, object_handle witness, co
     }
     if (!report.plan_available && !proposals.supplied && !portfolio()) return finish(false);
   }
+  if (bracket.globally_optimal) return finish_optimum();
+  if (!publish_directed()) return finish(false);
   if (bracket.globally_optimal) return finish_optimum();
   bool cutoffs_complete = combined && combined->cutoffs.size();
   if (combined) for (size_t i = 0; i < combined->cutoffs.size(); ++i)

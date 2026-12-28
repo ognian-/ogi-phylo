@@ -203,12 +203,48 @@ bool seal_connectors(topology_counted_block& out, uint64_t paid, bool exact, err
   if (!checked_add(out.rows.size() - 1, paid, lower))
     return fail(err, errc::overflow, 0, "topology block connector floor overflows");
   out.connectors = paid;
-  out.lower = lower;
+  out.lower = lower < out.connectivity_floor ? out.connectivity_floor : lower;
   out.cover_exact = exact;
   return true;
 }
 
 constexpr size_t exact_components = 16;
+
+// Althaus and Naujoks, Lemmas 6.2 and 6.3. In three columns two
+// words are within distance two iff they share at least one letter.
+// One representative per unit component projects injectively onto
+// any two columns, so at most 16 bits are needed even with all 64 words.
+bool three_site_floor(topology_counted_block& out, topology_bound_meter& work, error& err) noexcept {
+  if (out.components > 16 || out.rows.size() > 64)
+    return fail(err, errc::invalid_graph, out.components, "invalid three-site component census");
+  if (!work.take(3 * out.rows.size() + 13 * out.components)) return false;
+  unsigned letters[3][4]{};
+  for (size_t i = 0; i < out.rows.size(); ++i)
+    for (unsigned j = 0; j < 3; ++j)
+      letters[j][(out.rows[i] >> (2*j)) & 3] |= 1u << out.row_components[i];
+
+  // Different groups have disjoint alphabets in each column, contributing
+  // three per join. Within a group of k observed components, h unseen
+  // words can supply at most 3h edges after contracting observed components
+  // (one per word per coordinate line). Thus k+h-1 <= 3h.
+  unsigned remaining = (1u << out.components) - 1, groups = 0, hidden = 0;
+  while (remaining) {
+    unsigned pending = remaining & -remaining, reached = 0;
+    while (pending) {
+      const auto bit = pending & -pending;
+      reached |= bit;
+      for (const auto& site : letters)
+        for (auto mask : site) if (mask & bit) pending |= mask;
+      pending &= ~reached;
+    }
+    remaining &= ~reached;
+    ++groups;
+    hidden += unsigned(__builtin_popcount(reached)) / 2;
+  }
+  out.connectivity_floor = out.rows.size() - 1 + 2 * (groups - 1) + hidden;
+  out.lower = out.connectivity_floor;
+  return true;
+}
 
 bool solve_contact_cover(const buffer<uint8_t>& masks, memory_budget& memory,
                          topology_bound_meter& work, topology_counted_block& out, error& err) noexcept {
@@ -268,13 +304,15 @@ bool solve_contact_cover(const buffer<uint8_t>& masks, memory_budget& memory,
   return seal_connectors(out, costs[full], true, err);
 }
 
+} // namespace
+
 bool project_topology_block(topology_bound_input input, const uint64_t* sites, size_t count,
                             memory_budget& memory, topology_bound_meter& work, topology_counted_block& out,
                             error& err) noexcept {
   out.rows = buffer<uint64_t>{memory};
   out.names_to_row = buffer<uint64_t>{memory};
   out.row_components = buffer<uint64_t>{memory};
-  out.components = out.connectors = out.lower = out.boundary_incidences = 0;
+  out.components = out.connectors = out.connectivity_floor = out.lower = out.boundary_incidences = 0;
   out.cover_exact = false;
   buffer<uint64_t> packed{memory, true}, order{memory, true};
   if (!pack_rows(input, sites, count, work, packed, err)) return false;
@@ -307,8 +345,6 @@ bool project_topology_block(topology_bound_input input, const uint64_t* sites, s
   return true;
 }
 
-} // namespace
-
 bool collect_topology_block_contacts(const topology_counted_block& block, size_t sites, memory_budget& memory,
                                      topology_bound_meter& work, buffer<topology_connector_candidate>& output,
                                      error& err) noexcept {
@@ -326,6 +362,7 @@ namespace {
 bool count_projected(size_t count, memory_budget& memory, topology_bound_meter& work,
                      topology_counted_block& out, error& err) noexcept {
   if (!census(count, memory, work, out, err)) return false;
+  if (count == 3 && !three_site_floor(out, work, err)) return false;
   if (out.components <= 1) return seal_connectors(out, 0, true, err);
 
   // Any unseen genome can reach only one observed component per coordinate:
@@ -410,6 +447,7 @@ bool count_topology_edit(topology_bound_input input, const uint64_t* sites, size
   out.components = components;
   out.boundary_incidences = boundary;
   out.row_components = static_cast<buffer<uint64_t>&&>(labels);
+  if (count == 3 && !three_site_floor(out, work, err)) return false;
   if (components == 1) return seal_connectors(out, 0, true, err);
   if (!seal_connectors(out, (components + count - 1) / count, false, err)) return false;
 

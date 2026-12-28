@@ -104,7 +104,7 @@ enum class row_kind : uint8_t {
   weight, weight_site, marker, component, selection, dual, bank, congruence,
   reprice, reprice_case, reprice_cut, catalogue, refinement,
   complement_components, complement_component, continuation,
-  shell_site, shell_group, hybrid,
+  shell_site, shell_group, hybrid, dicut,
   count
 };
 
@@ -127,10 +127,12 @@ inline constexpr row_rule rules[]{
   {"complement_components","complement_components_rows",false},
   {"complement_component","complement_component_rows",true},{"continuation","continuation_rows",false},
   {"shell_site","shell_site_rows",true},{"shell_group","shell_group_rows",true},
-  {"hybrid","hybrid_rows",true}
+  {"hybrid","hybrid_rows",true},{"dicut","dicut_rows",true}
 };
 inline constexpr auto row_kinds = size_t(row_kind::count);
 static_assert(sizeof(rules) / sizeof(*rules) == row_kinds);
+
+inline bool hybrid_version(uint64_t version) noexcept { return version == 5 || version == 6; }
 
 struct record {
   row_kind kind{};
@@ -228,7 +230,11 @@ struct frame {
   bool check_counts(uint64_t version, uint64_t leaves, error& err) const noexcept {
     for (size_t i = 0; i < row_kinds; ++i) {
       const auto actual = counts[i][0] + counts[i][1] + counts[i][2];
-      if (i == size_t(row_kind::hybrid) && version < 5) {
+      if (i == size_t(row_kind::dicut) && version != 7) {
+        if (actual) return fail(err, errc::malformed, i, "directed cuts require a version 7 receipt");
+        continue;
+      }
+      if (i == size_t(row_kind::hybrid) && !hybrid_version(version)) {
         if (actual) return fail(err, errc::malformed, i, "mixed capacity rows require a version 5 or 6 receipt");
         continue;
       }
@@ -285,11 +291,13 @@ struct claim {
         !h.number("cover_floor",cover,err) || !h.number("gap",gap,err) ||
         !h.number("site_coordinate_base",site_base,err) || !h.number("leaf_rank_base",rank_base,err))
       return false;
-    if (version < 1 || version > 6)
+    if (version < 1 || version > 7)
       return fail(err, errc::unsupported, version, "unsupported topology receipt version");
     if (version == 4 && !have_lower)
       return fail(err, errc::malformed, h.offset, "shell proof requires a lower endpoint");
-    if (version >= 5 && (!have_lower || !f.counts[size_t(row_kind::hybrid)][0] ||
+    if (version == 7 && (!have_lower || !f.counts[size_t(row_kind::dicut)][0]))
+      return fail(err, errc::malformed, h.offset, "directed cut receipt requires a bound and rows");
+    if (hybrid_version(version) && (!have_lower || !f.counts[size_t(row_kind::hybrid)][0] ||
                          !f.counts[size_t(row_kind::structure)][0]))
       return fail(err,errc::malformed,h.offset,"mixed capacity proof requires a structural partition and rows");
     for (const auto& entry : h.entries) {
@@ -300,7 +308,10 @@ struct claim {
       if (version == 6 && entry.key.starts_with("hybrid_") && entry.key != "hybrid_prior" &&
           entry.key != "hybrid_lower" && entry.key != "hybrid_rows" && entry.key != "hybrid_nodes")
         return fail(err,errc::malformed,h.offset,"unexpected split proof field");
-      if (version < 5 && entry.key.starts_with("hybrid_"))
+      if (entry.key.starts_with("dicut_") &&
+          (version != 7 || (entry.key != "dicut_rows" && entry.key != "dicut_prior")))
+        return fail(err,errc::malformed,h.offset,"unexpected directed cut proof field");
+      if (!hybrid_version(version) && entry.key.starts_with("hybrid_"))
         return fail(err,errc::malformed,h.offset,"mixed capacity fields require a version 5 or 6 receipt");
     }
     if (!accepted || h.find("scope") != "all_topologies" ||

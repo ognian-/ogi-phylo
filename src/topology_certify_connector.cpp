@@ -355,7 +355,7 @@ struct steiner_axis {
   uint8_t observed{}, reference{};
 };
 
-constexpr size_t terminal_limit = 9;
+constexpr auto terminal_limit = topology_certify_detail::steiner_terminal_limit;
 
 struct steiner_trace {
   uint64_t target;
@@ -451,7 +451,8 @@ bool small_steiner(topology_bound_input input, const uint8_t* included, const pr
                    memory_budget& memory, topology_bound_meter& work,
                    topology_connector_report& report, error& err, steiner_trace* trace = nullptr,
                    bool require_steiner = false) noexcept {
-  constexpr size_t vertex_limit = 4096, cell_limit = 1u << 20;
+  constexpr auto vertex_limit = topology_certify_detail::steiner_vertex_limit;
+  constexpr auto cell_limit = topology_certify_detail::steiner_cell_limit;
   const auto terminals = basis.distinct.size();
   if (terminals > terminal_limit || (!trace && report.components <= 1)) return true;
   steiner_axis axes[12]{};

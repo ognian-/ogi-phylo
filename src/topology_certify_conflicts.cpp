@@ -366,4 +366,57 @@ bool discover_conflicts(topology_bound_input input, const double* prices, size_t
   return true;
 }
 
+bool discover_fixing_conflicts(topology_bound_input input, const hybrid_packing& pack, uint64_t cutoff,
+                               const buffer<uint32_t>& point, size_t cap, memory_budget& memory,
+                               topology_bound_meter& work, wide_recipe& batch, error& err) noexcept {
+  if (!input.columns || !input.sites || input.leaves == UINT64_MAX || point.size() < input.sites ||
+      !pack.denominator || pack.prices.size() < input.sites)
+    return fail(err, errc::malformed, point.size(), "invalid fixing conflict request");
+  wide_recipe proposals{memory};
+  const auto find = [&]() noexcept {
+    const auto limit = __uint128_t(cutoff) * pack.denominator;
+    if (!cap || input.leaves < 4 || limit < pack.numerator || limit - pack.numerator >= UINT64_MAX)
+      return true;
+    const auto gap = uint64_t(limit - pack.numerator);
+    buffer<double> prices{memory, true};
+    if (!work.take(input.sites) || !prices.resize(input.sites, err)) return false;
+    bool forced{};
+    for (size_t j = 0; j < input.sites; ++j) {
+      prices[j] = point[j];
+      forced |= !point[j] && pack.prices[j] > gap;
+    }
+    if (!forced) return true;
+    conflict_report stats{};
+    separator s{input, prices.data(), nullptr, cap, 0, memory, work, proposals, stats, err};
+    if (!s.scan()) return false;
+    if (s.vertices.size() < 2) return true;
+    if (!s.index()) return false;
+    for (const auto& u : s.vertices) {
+      if (!work.take()) return false;
+      if (pack.prices[u.site - 1] <= gap) continue;
+      const auto& col = input.columns[u.site - 1];
+      unsigned other{};
+      if (!work.take(col.size)) return false;
+      for (size_t i = 0; i < col.size; ++i) other |= col.deviations[i].mask;
+      if (__builtin_popcount(other) != 1) continue;
+      // One witness per opposite site suffices. On the next fit the
+      // ordinary row worklist can infer z_v >= 1 whenever z_u = 0.
+      for (auto& v : s.vertices) {
+        if (!work.take()) return false;
+        if (u.site == v.site || v.used) continue;
+        edge e{};
+        if (!s.crossing(u, v, e)) return false;
+        if (!e.a) continue;
+        if (!s.append(e)) return false;
+        v.used = true;
+        if (stats.pairs == cap) return true;
+      }
+    }
+    return true;
+  };
+  if (!find()) return false;
+  batch = static_cast<wide_recipe&&>(proposals);
+  return true;
+}
+
 } // namespace matsen::larch3::topology_receipt_detail

@@ -4,6 +4,7 @@
 #include "larch3_discovery.hpp"
 #include "topology_certify_complement.hpp"
 #include "topology_certify_continuation.hpp"
+#include "topology_certify_dicut.hpp"
 #include "topology_certify_refinement.hpp"
 #include "topology_certify_reprice.hpp"
 #include "topology_certify_shells.hpp"
@@ -69,6 +70,8 @@ struct topology_certify_combined {
   // complement, even if one of the two projections has a higher floor.
   buffer<uint64_t> shell_sites;
   buffer<topology_certify_detail::topology_shell_group> shell_groups;
+  dicut_certificate directed;
+  dicut_search_report directed_search{};
   topology_certify_detail::topology_shell_report shell{};
   uint64_t shell_radius{};
   // Internal joint producer option. No effect on receipt format or replay.
@@ -78,7 +81,7 @@ struct topology_certify_combined {
 
   explicit topology_certify_combined(memory_budget& m) noexcept
       : structure{m}, surplus{m}, weighted{m}, continuations{m}, complement_component_rows{m},
-        shell_sites{m}, shell_groups{m} {}
+        shell_sites{m}, shell_groups{m}, directed{m} {}
 };
 
 bool build_certification_structure(topology_bound_input, const certification_plan&,

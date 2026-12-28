@@ -244,13 +244,15 @@ struct row_builder {
       if (kind == hybrid_kind::network) {
         uint64_t goal{};
         bool capped{};
-        if (!checked_add(base, debit, goal) || goal <= floor ||
+        // A saved network row can now be discharged directly by the
+        // three-site floor. Keep the original contact and metric checks.
+        if (!checked_add(base, debit, goal) || goal <= distinct + computed.connectors || goal <= metric ||
             goal - distinct > topology_network_arity + 1)
           return fail(err, errc::malformed, debit, "invalid network projection target");
         // Fresh edits and restored operands can earn the requested debit
         // directly from the observed words. A shortfall leaves the original
         // floor intact for network enumeration.
-        if (computed.components >= 3 && computed.components <= 8 && computed.rows.size() <= 512) {
+        if (floor < goal && computed.components >= 3 && computed.components <= 8 && computed.rows.size() <= 512) {
           topology_attachment_result bound{};
           if (!topology_attachment_floor(computed.rows.data(), computed.rows.size(), count,
                                          memory, work, bound, err)) return false;
