@@ -2047,4 +2047,5 @@ increase in the reported lower bound.
 
 ## License
 
-Larch3 is distributed under the BSD 2-Clause License. See [LICENSE](LICENSE).
+Larch3 is distributed under the [MIT License](LICENSE). See
+[third-party notices](THIRD_PARTY_NOTICES.md) for dependency licenses.

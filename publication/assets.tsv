@@ -1,7 +1,7 @@
 cmake/public/CMakeLists.txt	CMakeLists.txt
-publication/LICENSE	LICENSE
-LICENSE	LICENSE.research
+LICENSE	LICENSE
 README.production.md	README.md
+THIRD_PARTY_NOTICES.md	THIRD_PARTY_NOTICES.md
 cmake/CheckPublicLarch3.cmake	cmake/CheckPublicLarch3.cmake
 cmake/Larch3Bootstrap.cmake	cmake/Larch3Bootstrap.cmake
 cmake/Larch3Production.cmake	cmake/Larch3Production.cmake

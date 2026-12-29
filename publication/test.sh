@@ -75,7 +75,9 @@ mkdir "$out"
 cmp "$tmp/preview" "$tmp/plan"
 "$script" --check --dest "$out"
 cmp "$out/README.md" README.production.md
-cmp "$out/LICENSE.research" LICENSE
+cmp "$out/LICENSE" LICENSE
+cmp "$out/THIRD_PARTY_NOTICES.md" THIRD_PARTY_NOTICES.md
+[[ ! -e $out/LICENSE.research ]]
 [[ -e $out/include/larch3/second.hpp && -e $out/tests/topology_certify/production_two.cmake ]]
 [[ ! -e $out/src/private.cpp && ! -e $out/src/unused.hpp && ! -e $out/private.py ]]
 [[ ! -e $out/include/larch3/private.inc && -f $out/include/larch3/production.inc ]]
@@ -126,6 +128,7 @@ git -C "$repo" update-ref refs/remotes/origin/main "$base"
 "$script" --sync --dest "$repo" > "$tmp/changes"
 grep -q $'^M\tREADME.md$' "$tmp/changes"
 grep -q $'^D\ttools/larch3_public.cpp$' "$tmp/changes"
+grep -q $'^D\tLICENSE[.]research$' "$tmp/changes"
 [[ $(< "$repo/README.md") == previous ]]
 echo dirty > "$repo/README.md"
 reject "$script" --sync --dest "$repo" --apply

@@ -97,7 +97,8 @@ bin=$prefix/bin/larch3
 cmake "-DREADELF=$readelf" "-DBINARY=$bin" -P "$src/cmake/CheckPublicLarch3.cmake"
 "$readelf" -W -d "$bin" > "$work/elf.txt"
 cmp "$src/LICENSE" "$prefix/share/larch3/LICENSE"
-cmp "$src/LICENSE.research" "$prefix/share/larch3/LICENSE.research"
+cmp "$src/THIRD_PARTY_NOTICES.md" "$prefix/share/larch3/THIRD_PARTY_NOTICES.md"
+[[ ! -e $prefix/share/larch3/LICENSE.research ]] || die 'obsolete project license installed'
 cmp "$src/README.md" "$prefix/share/doc/Larch3/README.md"
 if [[ -n $(find "$prefix" -iname '*.py*' -print -quit) ]]; then die 'unexpected Python payload'; fi
 "$bin" --help > "$work/help.txt"

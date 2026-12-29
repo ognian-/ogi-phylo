@@ -34,10 +34,10 @@ remain in `topology_certify_wide.cpp` without a public manual entry point.
 The [source scan](../../ogi-phylo-results/larch3-r20.Dx7Dhp29/setup/review-758d5279-signals.tsv)
 found no benchmark identifiers, founder hashes or selected record targets.
 
-The export preserves the upstream Matsen Group MIT [LICENSE](LICENSE)
-byte for byte. It adds Ognian Milanov’s [BSD 2-Clause notice](../LICENSE)
-as `LICENSE.research`. The [install rules](../cmake/Larch3Production.cmake)
-place both under `share/larch3` by default.
+The R20 export preserved the upstream Matsen Group MIT notice and installed
+Ognian Milanov’s BSD 2-Clause notice as `LICENSE.research`. Current exports
+use a single project [MIT license](../LICENSE) and separate
+[third-party notices](../THIRD_PARTY_NOTICES.md).
 
 ## Retirements and compatibility
 

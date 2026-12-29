@@ -1,3 +1,4 @@
+LICENSE.research
 cmake/Larch3Public.cmake
 tests/larch3_plateau/cli.py
 tests/larch3_plateau/registration.cmake

@@ -408,6 +408,8 @@ topology_verify(S, "proof.txt", 24000000000, 1073741824, 80000);
 an external plan. To also compare the plan digest against a file, use
 `larch3 verify --plan PATH` with the source, proof and any witness.
 
-## License notices
+## License
 
-See [LICENSE](LICENSE) and [LICENSE.research](LICENSE.research).
+Larch3 is distributed under the [MIT License](LICENSE). See
+[third-party notices](THIRD_PARTY_NOTICES.md) for Ckit, libogi and the
+adapted GCC header in libogi.
