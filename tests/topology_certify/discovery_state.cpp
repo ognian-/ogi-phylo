@@ -326,47 +326,42 @@ void many_cuts(const char* path) {
   fixture f{path};
   auto& r = f.before.rows;
   auto& bank = f.before.bank;
-  // Repeat a valid rounded inequality. Exercise both spare capacity and
-  // the exact-reserve fallback, without changing any serialized ordinals.
+  // Measure the cost of constructing the cuts with exact reservations.
+  const auto initial = f.memory.tracked_copy_bytes();
+  const auto before = f.work.used;
   for (size_t i = 0; i < 512; ++i) {
     const auto at = r.inputs.size();
     CHECK(r.inputs.push({0, 1}, f.err) && r.inputs.push({1, 1}, f.err));
     CHECK(r.cuts.push({at, 2, 2}, f.err));
     CHECK(append_hybrid_cut(bank, r.inputs.data() + at, 2, 2, f.memory, f.work, f.err));
   }
+  const auto copied = f.memory.tracked_copy_bytes() - initial;
+  const auto exact_work = f.work.used - before;
   CHECK(f.before.keep.resize(bank.rows.size(), f.err));
   f.carry = hybrid_carry{f.memory};
   CHECK(f.save());
-  const auto initial = f.memory.tracked_copy_bytes();
-  CHECK(f.load());
-  const auto ordinary = f.work.used;
-  const auto copied = f.memory.tracked_copy_bytes() - initial;
-  const auto fast = [&](uint64_t cap) {
-    f.work = topology_bound_meter{cap};
-    f.err = {};
-    return load_discovery(path, f.old, f.input, f.structure, f.weights, f.after, f.memory, f.work, f.err,
-                          nullptr, false, true);
-  };
+  // Even without operand mode (price-split and refit), the entire restore
+  // must cost less than appending the cuts one exact reservation at a time.
   const auto start = f.memory.tracked_copy_bytes();
-  CHECK(fast(full));
+  CHECK(f.load(exact_work));
   const auto cost = f.work.used;
-  CHECK(cost < ordinary && f.memory.tracked_copy_bytes() - start < copied / 4);
+  CHECK(cost < exact_work && f.memory.tracked_copy_bytes() - start < copied / 4);
   CHECK(f.after.bank.coefficients.size() == bank.coefficients.size());
   CHECK(f.after.bank.rows.size() == bank.rows.size() && f.after.packing.lower == 15);
-  CHECK(!fast(cost - 1) && f.work.stop == topology_bound_stop::work_limit);
-  CHECK(fast(cost));
+  CHECK(!f.load(cost - 1) && f.work.stop == topology_bound_stop::work_limit);
+  CHECK(f.load(cost));
   // An equivalent out-of-order cut requires the full duplicate mask.
   // A repeated operand in a freshly saved frame must still be rejected.
   const auto last = r.cuts[r.cuts.size() - 1].first;
   r.inputs[last].row = 1;
   r.inputs[last + 1].row = 0;
-  CHECK(f.save() && fast(full) && f.work.used > cost);
+  CHECK(f.save() && f.load() && f.work.used > cost);
   r.inputs[last + 1].row = 1;
-  CHECK(f.save() && !fast(full) && f.err.code == errc::malformed);
+  CHECK(f.save() && !f.load() && f.err.code == errc::malformed);
   r.inputs[last].row = 0;
   // A changed matrix pin must fail after exactly the same reconstruction.
   ++bank.rows[bank.rows.size() - 1].rhs;
-  CHECK(f.save() && !fast(full) && f.err.code == errc::malformed);
+  CHECK(f.save() && !f.load() && f.err.code == errc::malformed);
 }
 
 void extents(const char* path) {
