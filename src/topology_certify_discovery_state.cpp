@@ -371,7 +371,7 @@ static bool read_discovery(const char* path, const claim& old, topology_bound_in
                     const topology_structure_bank& structure, const topology_weighted_bank& weights,
                     discovery_state& out, memory_budget& memory, topology_bound_meter& work,
                     error& err, const char* retain_path, bool keep_rounded_basis, wide_recipe* menu,
-                    bool operand_restore = false) noexcept {
+                    bool prefer_fast_restore = false) noexcept {
   buffer<uint8_t> bytes{memory, true};
   if (!read_file(path, bytes, work, err))
     return false;
@@ -518,10 +518,12 @@ static bool read_discovery(const char* path, const claim& old, topology_bound_in
 
   // End of decoding. Neither the file checksum nor the bank pin supplies
   // evidence. Reconstruct every primitive and every cut from verified inputs.
-  // A large cut bank can pass from an operand stage to price-split or refit.
-  // Choose the growth policy from the checkpoint, independent of the next search.
-  bool grow_cuts = r.cuts.size() >= 16;
-  const bool fast_restore = operand_restore || grow_cuts;
+  // A refit can inherit a large bank even with paid projections off.
+  // At 4096 cuts, exact growth can copy over eight million coefficients
+  // even for single-column cuts. Preserve the usual work charges on
+  // smaller banks unless the caller requests the fast path.
+  const bool fast_restore = prefer_fast_restore || r.cuts.size() >= 4096;
+  bool grow_cuts = fast_restore && r.cuts.size() >= 16;
   auto& bank = s.bank;
   if (!work.take(0) || !build_hybrid_rows(input, structure, weights, r.primitives.data(), r.primitives.size(),
                                           r.labels.data(), r.labels.size(), memory, work, bank, err, nullptr,
@@ -589,9 +591,9 @@ bool read_discovery_menu(const char* path, const claim& old, topology_bound_inpu
 bool load_discovery(const char* path, const claim& old, topology_bound_input input,
                     const topology_structure_bank& structure, const topology_weighted_bank& weights,
                     discovery_state& out, memory_budget& memory, topology_bound_meter& work,
-                    error& err, const char* retain_path, bool keep_rounded_basis, bool operand_restore) noexcept {
+                    error& err, const char* retain_path, bool keep_rounded_basis, bool prefer_fast_restore) noexcept {
   return read_discovery(path, old, input, structure, weights, out, memory, work, err,
-                        retain_path, keep_rounded_basis, nullptr, operand_restore);
+                        retain_path, keep_rounded_basis, nullptr, prefer_fast_restore);
 }
 
 } // namespace matsen::larch3::topology_receipt_detail

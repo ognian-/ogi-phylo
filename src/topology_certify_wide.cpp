@@ -921,7 +921,8 @@ struct search {
     const auto ok = load_discovery(run.prior_state, old, input, structure, weights,
                                    state, memory, meter, local,
                                    mode == restore_policy::full ? run.next_state : nullptr,
-                                   false, run.options.operands || run.options.fixed_bank) &&
+                                   false, run.options.operands || run.options.fixed_bank ||
+                                          run.options.paid_projections) &&
                     select_restore(state, mode, run.details, memory, meter, local);
     run.state_work += meter.used;
     if (!budget.settle(work, run.details)) return false;
