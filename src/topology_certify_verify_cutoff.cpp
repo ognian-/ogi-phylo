@@ -593,8 +593,12 @@ bool check_reprices(const frame& receipt, const claim& expected, topology_bound_
     if (measured.excluded && target+1 > lower) lower = target+1;
     if (continuation.method != topology_continuation_method::none) {
       topology_cutoff_continuation proof{};
+      // The pivot tests all validated candidates against its arrangements,
+      // including splits that repricing neither required nor forbade.
+      measured.cuts = static_cast<buffer<uint64_t>&&>(offered.cuts);
       if (!prove_topology_cutoff_continuation(request,measured,ordinal ? &previous : nullptr,
                                               lower,memory,work,proof,err)) return false;
+      measured.cuts = buffer<uint64_t>{memory,true}; // Not part of the next attempt's scope.
       if (proof.method == topology_continuation_method::none) { unresolved = true; return true; }
       if (proof.method != continuation.method || proof.pivot != continuation.pivot || proof.lower != continuation.lower)
         return fail(err,errc::malformed,ordinal,"continuation receipt differs from the checked cutoff proof");

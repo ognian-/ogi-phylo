@@ -161,11 +161,69 @@ void complementary_split() {
   replay_case("site=2 required=0 target=6 omission_floor=4 presence_floor=5 lower=4",false);
 }
 
+void pivot_candidates() {
+  using namespace topology_receipt_detail;
+  // The first two sites have eight distinct words including the reference,
+  // so cost at least seven. The last two splits {3,7} and {4,7} cross and
+  // cost at least three together. Tips 8 through 19 all match the reference.
+  const topology_bound_deviation x[]{{2,2},{3,2},{4,2},{5,4},{6,4}},
+                                 y[]{{0,2},{1,4},{3,2},{4,4},{6,2}},
+                                 a[]{{3,2},{7,2}}, b[]{{4,2},{7,2}};
+  const topology_bound_column columns[]{{x,5,1},{y,5,1},{a,2,1},{b,2,1}};
+  const auto replay_case = [&](ogi::string_view candidate, topology_receipt_status status) {
+    memory_budget memory{bytes_cap};
+    topology_bound_meter work{10'000'000};
+    error problem{};
+    structural_check structure{memory};
+    weighted_check weighted{memory};
+    structure.complete = weighted.complete = true;
+    CHECK(structure.bank.blocks.push({{{1,2},2},7},problem));
+    frame proof{memory};
+    proof.counts[size_t(row_kind::reprice)][0] = 2;
+    const auto add = [&](row_kind kind, ogi::string_view body) {
+      CHECK(proof.rows.push({kind,0,0,body},problem));
+    };
+    // The earlier exclusion nominates the first block as a pivot. Its
+    // catalogue checks that requiring {3,8} raises the block cost to eight.
+    add(row_kind::reprice,"target=9 lower=10 scope_lower=10 cases=1 cuts=1 required=1 forbidden=0 "
+                          "catalogues=1 complete=1 excluded=1");
+    add(row_kind::reprice_cut,"attempt=0 cut=0 word=0 mask=264");
+    add(row_kind::reprice_case,"attempt=0 ordinal=0 site=0 cut=0 prior_required=0 prior_forbidden=0 "
+                               "present_lower=9 omitted_lower=10 admitted=1 palettes=0");
+    add(row_kind::catalogue,"attempt=0 ordinal=0 block=0 prior_required=1 prior_forbidden=0 "
+                            "lower=8 exact_graphs=1 next_graphs=0");
+
+    // At cost seven the pivot forbids {3,7} and {4,7}. Testing {3,7}
+    // rules it out and forces {4,7} to keep the total at ten. The next
+    // pass excludes that split too. Neither was decided by a reprice case.
+    add(row_kind::reprice,"target=10 lower=0 scope_lower=9 cases=0 cuts=1 required=0 forbidden=0 "
+                          "catalogues=0 complete=0 excluded=0");
+    add(row_kind::reprice_cut,candidate);
+    add(row_kind::continuation,"ordinal=1 target=10 method=2 lower=11 pivot=1");
+    claim expected{};
+    expected.lower = 11;
+    uint64_t lower = 10;
+    bool unresolved{};
+    refinement_check refinement{};
+    const bool okay = check_reprices(proof,expected,{columns,4,20},structure,weighted,memory,work,
+                                      lower,refinement,unresolved,problem);
+    CHECK(work.stop == topology_bound_stop::none);
+    CHECK(okay == (status != topology_receipt_status::invalid));
+    CHECK(problem.code == (okay ? errc::none : errc::invalid_graph));
+    CHECK(unresolved == (status == topology_receipt_status::unresolved));
+    CHECK(lower == (status == topology_receipt_status::verified ? 11u : 10u));
+  };
+  replay_case("attempt=1 cut=0 word=0 mask=136",topology_receipt_status::verified); // {3,7}
+  replay_case("attempt=1 cut=0 word=0 mask=3",topology_receipt_status::unresolved); // {0,1}
+  replay_case("attempt=1 cut=0 word=0 mask=1",topology_receipt_status::invalid);
+}
+
 } // namespace
 
 int main() {
   required_steiner();
   complementary_split();
+  pivot_candidates();
   constexpr auto valid = topology_receipt_status::verified;
   constexpr auto invalid = topology_receipt_status::invalid;
   constexpr auto unresolved = topology_receipt_status::unresolved;
