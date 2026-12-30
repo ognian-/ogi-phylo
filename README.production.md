@@ -328,6 +328,61 @@ score cutoff need not be forced at a higher score. `fixing_zero_binary`
 counts informative binary columns over the root trials. `fixing_crossings`
 counts independently checkable four-gamete rows added after a trial.
 
+<details>
+<summary>Joint conflict measurements on the Explore panel and four viral datasets</summary>
+
+A triple can be compatible in every pair yet require at least one extra
+change on any tree. Its row is **violated** at a fitted LP solution when
+the three site excesses sum to less than `1 − 10⁻⁷`. The same test applies
+to a minimal quartet. Different optimal solutions can violate different rows.
+
+In both tables, `a + b` counts `a` triples with three multistate sites and
+`b` triples with two multistate sites and one binary site. A multistate site
+has at least three observed states. An independent scan tested all
+pairwise-compatible triples of these types on parsimony-informative sites.
+It also checked quartets of multistate sites with at least one four-state
+site and all proper subsets compatible. It found **no minimal quartets**
+in this class on any of the twelve datasets.
+
+| Explore alignment | Incompatible triples | Violated at first native fit | Violated at independent refit |
+| --- | ---: | ---: | ---: |
+| E03 · OrthoMaM 100131137 | 14 + 3 | 2 + 0 | 6 + 0 |
+| E04 · OrthoMaM 55128 | 47 + 49 | 1 + 1 | 19 + 42 |
+| E05 · OrthoMaM 5897 | 30 + 29 | 5 + 9 | 28 + 25 |
+| E06 · OrthoMaM 84189 | 66 + 39 | 2 + 2 | 60 + 36 |
+| E07 · PANDIT PF08079 | 6 + 0 | 0 + 0 | 5 + 0 |
+| E08 · PANDIT PF00957 | 24 + 0 | 0 + 0 | 4 + 0 |
+| E09 · PANDIT PF02912 | 1 + 0 | 0 + 0 | 0 + 0 |
+| E10 · PANDIT PF04143 | 0 + 0 | 0 + 0 | 0 + 0 |
+| **Explore total** | **188 + 120** | **10 + 12** | **122 + 103** |
+
+The Explore inputs match the cleaned FASTA and observation hashes from
+`larch2-chart-experiments` (`2026-12-21-orca05`). Each star tree used the
+first taxon as both the reference and a named tip. The survey captured
+the first converged hybrid LP before joint pricing in `certify` with
+12 billion work units. E04 and E05 needed a continuation with 120 billion
+units to reach that fit. HiGHS dual simplex (SciPy 1.18.1) independently
+solved the same LPs. With a limit of 1,024 rows per call, the separator
+found all 22 violations at the native fits and all 225 at the refits.
+The production runs added 18 rows. The search deferred joint pricing on
+E06, where the survey found four violations at the first native fit.
+
+| Viral dataset | Incompatible triples | Violated at refit of saved hybrid LP |
+| --- | ---: | ---: |
+| Dengue | 52 + 224 | 19 + 80 |
+| WNV | 0 + 0 | 0 + 0 |
+| Hepatitis B | 2 + 8 | 1 + 3 |
+| Rotavirus A | 0 + 0 | 0 + 0 |
+
+The viral measurements use the final saved LPs. On Explore, the verifier
+accepted all 308 triples as ordinary version 5 shape rows and rejected
+each test receipt with a duplicated tip. Exact rational checks confirmed
+that adding all candidate rows left the continuous optimum unchanged on
+each of the twelve LPs. A violated row excludes one fitted solution.
+Another solution can attain the same score while satisfying every row.
+
+</details>
+
 ## Workspace and input preparation
 
 Import an UShER MAT with its reference in the REPL. Both files may be gzip

@@ -78,6 +78,34 @@ void example(const char* const* states, unsigned width, unsigned n, bool mixed) 
   }
 }
 
+void reprice_overlapping_triples() {
+  // The first and last sites complete two different obstructions with
+  // sites 2 and 3. Moving excess between them preserves the total price.
+  const char* states[]{"00122","02011","21001","00111"};
+  const alignment a{states,4,5,0,false};
+  memory_budget memory{4u<<20};
+  topology_bound_meter work{full};
+  wide_recipe rows{memory};
+  error err{};
+  const auto check = [&](double first, double last, unsigned first_site) {
+    double prices[]{first,0.125,0.375,last};
+    joint_conflict_report stats{};
+    CHECK(discover_joint_conflicts(a.input,prices,4,8,1,memory,work,rows,stats,err));
+    CHECK(rows.primitives.size() == unsigned(first_site != 0));
+    CHECK(stats.offered == rows.primitives.size() && stats.mixed == unsigned(first_site == 2));
+    if (!first_site) return;
+    const auto& term = rows.primitives[0];
+    CHECK(term.count == term.index + 3);
+    const auto* sites = rows.labels.data() + term.first + term.index;
+    for (unsigned j = 0; j < 3; ++j) CHECK(sites[j].block == first_site + j);
+  };
+  check(0.25,0.75,1);
+  check(0.75,0.25,2);
+  // A deficit smaller than the 1e-7 pricing tolerance is ignored.
+  check(0.5 - 5e-8,0.5 + 5e-8,0);
+  check(0.5 - 2e-7,0.5 + 2e-7,1);
+}
+
 void five_taxa() {
   // All informative two- and three-state partitions of five observations
   // up to renaming states. Name the first state zero and introduce each
@@ -212,6 +240,7 @@ int main() {
   example(l3,3,5,true);
   example(l4,3,5,false);
   example(f4,4,6,false);
+  reprice_overlapping_triples();
   compatible();
   mandatory();
   five_taxa();
